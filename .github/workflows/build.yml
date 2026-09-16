@@ -148,9 +148,26 @@ jobs:
         with:
           args: --file=./NetCoreAngularApp.Template.sln --severity-threshold=critical
           
+      - name: Verify backend formatting
+        run: dotnet format ./NetCoreAngularApp.Template.sln --verify-no-changes --no-restore
+
+      - name: Install frontend dependencies
+        working-directory: src/NetCoreAngularApp.Template.Client
+        run: npm ci
+
+      - name: Lint frontend
+        working-directory: src/NetCoreAngularApp.Template.Client
+        run: |
+          npm run format:check
+          npm run lint
+
+      - name: Test frontend
+        working-directory: src/NetCoreAngularApp.Template.Client
+        run: npm run test:ci
+
       - name: Create wwwroot directory
         run: mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot
-        
+
       - name: Build frontend
         run: |
           cd src/NetCoreAngularApp.Template.Client
