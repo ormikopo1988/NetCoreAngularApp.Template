@@ -9,5 +9,8 @@ public static class LogEventId
     public static readonly EventId WeatherForecastServiceGetAllFailed =
         new(10, nameof(WeatherForecastServiceGetAllFailed));
 
+    public static readonly EventId WeatherForecastServiceGetAllInvalidQuery =
+        new(11, nameof(WeatherForecastServiceGetAllInvalidQuery));
+
     #endregion
 }

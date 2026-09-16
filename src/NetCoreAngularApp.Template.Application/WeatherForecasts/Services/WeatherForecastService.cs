@@ -34,6 +34,13 @@ public class WeatherForecastService : IWeatherForecastService
             BasePaginationQuery queryOptions,
             CancellationToken ct = default)
     {
+        if (queryOptions.Validate() is { } validationError)
+        {
+            return Results.ValidationFailed<PaginatedList<WeatherForecastDto>>(
+                validationError,
+                LogEventId.WeatherForecastServiceGetAllInvalidQuery);
+        }
+
         List<WeatherForecast> weatherForecasts;
         int totalCount;
 
