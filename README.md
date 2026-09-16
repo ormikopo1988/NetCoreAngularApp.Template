@@ -137,7 +137,7 @@ dotnet sonarscanner begin /k:"netcoreangularapp-template" /d:sonar.host.url="htt
 
 dotnet build .\NetCoreAngularApp.Template.sln --no-incremental
 
-dotnet-coverage collect "dotnet test NetCoreAngularApp.Template.sln" -f xml -o "coverage.xml"
+dotnet-coverage collect "dotnet test --solution NetCoreAngularApp.Template.sln" -f xml -o "coverage.xml"
 
 dotnet sonarscanner end /d:sonar.token="{yourSonarToken}"
 ```

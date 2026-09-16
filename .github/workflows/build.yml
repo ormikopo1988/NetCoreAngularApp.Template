@@ -117,7 +117,7 @@ jobs:
           dotnet build ./NetCoreAngularApp.Template.sln --configuration Release --no-restore
 
           ${{ runner.temp }}/scanner/dotnet-coverage collect \
-            "dotnet test NetCoreAngularApp.Template.sln --configuration Release --no-restore --no-build" \
+            "dotnet test --solution NetCoreAngularApp.Template.sln --configuration Release --no-restore --no-build" \
             -f xml -o "coverage.xml"
 
           ${{ runner.temp }}/scanner/dotnet-sonarscanner end /d:sonar.token="${{ env.SONAR_TOKEN }}"
@@ -138,7 +138,7 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         if: ${{ env.SONAR_TOKEN == '' }}
-        run: dotnet test NetCoreAngularApp.Template.sln --configuration Release --no-restore --no-build
+        run: dotnet test --solution NetCoreAngularApp.Template.sln --configuration Release --no-restore --no-build
 
       - name: Run Snyk to check for vulnerabilities
         env:
