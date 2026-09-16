@@ -5,7 +5,7 @@ The surfaces the security pass checks a change against. **Threat-model first:** 
 ## This platform's surfaces
 
 - **Inputs / injections:** controller `[FromQuery]`/`[FromBody]` binding; EF LINQ only, no raw SQL - keep it that way.
-- **Secrets & credentials:** Key Vault when `AZURE_KEY_VAULT_ENDPOINT` set (`Api/DependencyInjection.cs`); CI secrets in GitHub. Dev-only `postgres/postgres` in `appsettings.json`, `docker-compose.yml` - never real values.
+- **Secrets & credentials:** Key Vault when `AZURE_KEY_VAULT_ENDPOINT` set (`Api/DependencyInjection.cs`); CI secrets in GitHub. Dev-only `postgres/postgres` in `Api/appsettings.json`, `docker-compose.yml` - never real values.
 - **URL / SSRF trust:** no outbound calls; `HttpClient` defaults in `ServiceDefaults/Extensions.cs`.
 - **Access control:** none - no authentication; `IUser`/`CurrentUser` is an unset stub. Target: any endpoint exposing or mutating user data needs an auth decision (ADR) first.
 - **CORS:** `AllowCors` origins with `AllowCredentials` - never a wildcard.

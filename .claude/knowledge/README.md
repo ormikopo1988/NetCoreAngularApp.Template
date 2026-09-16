@@ -10,6 +10,8 @@
 - `dotnet test` fixed first: `global.json` opts into Microsoft.Testing.Platform; `build.yml` uses `--solution`. Unproven: `dotnet-coverage collect` wrapper in CI - confirm on next PR run.
 - Anti-pattern: FluentAssertions only; service catch-all, EF `DbSet` in Application, `IApplicationDbContext` substitutes are house style.
 - Ticketing read + link only; isolation `branch`; ADRs default `docs/adr/`; review mode advisory; concern set large only; no DoD hooks.
+- Review checkpoint: inferred lines confirmed - EF in-memory providers banned; concern rows accessibility, security/auth ADR, schema migration (observability/performance rows dropped); draft PRs; perf ledger in PR description; alert gap closes before any real deployment.
+- `.claude/settings.json`: kit baseline + `dotnet format ... --verify-no-changes`, `gh issue view` allowed (Bash tool only).
 
 ## Gap fixes (2026-09-16)
 
