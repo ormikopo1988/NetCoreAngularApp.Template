@@ -36,8 +36,8 @@ public class WeatherForecastServiceTests
         result.Data.Should().BeNull();
         result.EventId.Should().Be(LogEventId.WeatherForecastServiceGetAllFailed);
         result.Error.Should().NotBeNull();
-        result.Error!.Code.Should().Be(ErrorCode.InternalServerError);
-        result.Error!.Exception!.Message.Should().Contain("DB error");
-        result.Error!.Message.Should().Contain("Unhandled error");
+        result.Error.Code.Should().Be(ErrorCode.InternalServerError);
+        result.Error.Exception!.Message.Should().Contain("DB error");
+        result.Error.Message.Should().Contain("Unhandled error");
     }
 }

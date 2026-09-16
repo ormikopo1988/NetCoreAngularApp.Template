@@ -87,7 +87,7 @@ public class ResultsTests
         result.IsError.Should().BeTrue();
         result.Data.Should().BeNull();
         result.Error.Should().NotBeNull();
-        result.Error!.Code.Should().Be(ErrorCode.Unspecified);
+        result.Error.Code.Should().Be(ErrorCode.Unspecified);
         result.Error.Message.Should().Be(message);
         result.Error.Exception.Should().BeNull();
         result.EventId.Should().Be(TestEventId);
@@ -106,7 +106,7 @@ public class ResultsTests
         result.IsError.Should().BeTrue();
         result.Data.Should().BeNull();
         result.Error.Should().NotBeNull();
-        result.Error!.Code.Should().Be(ErrorCode.NotFound);
+        result.Error.Code.Should().Be(ErrorCode.NotFound);
         result.Error.Message.Should().Be(message);
         result.Error.Exception.Should().BeNull();
         result.EventId.Should().Be(TestEventId);
@@ -125,7 +125,7 @@ public class ResultsTests
         result.IsError.Should().BeTrue();
         result.Data.Should().BeNull();
         result.Error.Should().NotBeNull();
-        result.Error!.Code.Should().Be(ErrorCode.BadRequest);
+        result.Error.Code.Should().Be(ErrorCode.BadRequest);
         result.Error.Message.Should().Be(message);
         result.Error.Exception.Should().BeNull();
         result.EventId.Should().Be(TestEventId);
@@ -144,7 +144,7 @@ public class ResultsTests
         result.IsError.Should().BeTrue();
         result.Data.Should().BeNull();
         result.Error.Should().NotBeNull();
-        result.Error!.Code.Should().Be(ErrorCode.InternalServerError);
+        result.Error.Code.Should().Be(ErrorCode.InternalServerError);
         result.Error.Message.Should().Be("Unhandled error");
         result.Error.Exception.Should().BeSameAs(exception);
         result.EventId.Should().Be(TestEventId);
@@ -163,7 +163,7 @@ public class ResultsTests
         result.IsError.Should().BeTrue();
         result.Data.Should().BeNull();
         result.Error.Should().NotBeNull();
-        result.Error!.Code.Should().Be(ErrorCode.InternalServerError);
+        result.Error.Code.Should().Be(ErrorCode.InternalServerError);
         result.Error.Message.Should().Be(message);
         result.Error.Exception.Should().BeNull();
         result.EventId.Should().Be(TestEventId);
@@ -181,7 +181,7 @@ public class ResultsTests
         // Assert
         result.IsError.Should().BeTrue();
         result.Error.Should().NotBeNull();
-        result.Error!.Code.Should().Be(ErrorCode.NotFound);
+        result.Error.Code.Should().Be(ErrorCode.NotFound);
         result.Error.Message.Should().Be(message);
         result.Error.Exception.Should().BeNull();
         result.EventId.Should().Be(TestEventId);
@@ -199,7 +199,7 @@ public class ResultsTests
         // Assert
         result.IsError.Should().BeTrue();
         result.Error.Should().NotBeNull();
-        result.Error!.Code.Should().Be(ErrorCode.BadRequest);
+        result.Error.Code.Should().Be(ErrorCode.BadRequest);
         result.Error.Message.Should().Be(message);
         result.Error.Exception.Should().BeNull();
         result.EventId.Should().Be(TestEventId);
@@ -217,7 +217,7 @@ public class ResultsTests
         // Assert
         result.IsError.Should().BeTrue();
         result.Error.Should().NotBeNull();
-        result.Error!.Code.Should().Be(ErrorCode.InternalServerError);
+        result.Error.Code.Should().Be(ErrorCode.InternalServerError);
         result.Error.Message.Should().Be("Unhandled error");
         result.Error.Exception.Should().BeSameAs(exception);
         result.EventId.Should().Be(TestEventId);
@@ -236,7 +236,7 @@ public class ResultsTests
         // Assert
         result.IsError.Should().BeTrue();
         result.Error.Should().NotBeNull();
-        result.Error!.Code.Should().Be(ErrorCode.InternalServerError);
+        result.Error.Code.Should().Be(ErrorCode.InternalServerError);
         result.Error.Message.Should().Be(message);
         result.Error.Exception.Should().BeSameAs(exception);
         result.EventId.Should().Be(TestEventId);
@@ -254,7 +254,7 @@ public class ResultsTests
         // Assert
         result.IsError.Should().BeTrue();
         result.Error.Should().NotBeNull();
-        result.Error!.Code.Should().Be(ErrorCode.BadGateway);
+        result.Error.Code.Should().Be(ErrorCode.BadGateway);
         result.Error.Message.Should().Be(message);
         result.Error.Exception.Should().BeNull();
         result.EventId.Should().Be(TestEventId);
@@ -272,7 +272,7 @@ public class ResultsTests
         // Assert
         result.IsError.Should().BeTrue();
         result.Error.Should().NotBeNull();
-        result.Error!.Code.Should().Be(ErrorCode.Unauthorized);
+        result.Error.Code.Should().Be(ErrorCode.Unauthorized);
         result.Error.Message.Should().Be(message);
         result.Error.Exception.Should().BeNull();
         result.EventId.Should().Be(TestEventId);
@@ -355,7 +355,7 @@ public class ResultsTests
         // Assert
         result.IsError.Should().BeTrue();
         result.Error.Should().NotBeNull();
-        result.Error!.Code.Should().Be(ErrorCode.InternalServerError);
+        result.Error.Code.Should().Be(ErrorCode.InternalServerError);
         result.Error.Exception.Should().BeSameAs(exception);
         result.EventId.Should().Be(TestEventId);
     }

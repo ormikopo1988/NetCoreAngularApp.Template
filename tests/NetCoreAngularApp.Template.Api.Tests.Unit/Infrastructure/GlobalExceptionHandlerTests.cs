@@ -52,7 +52,7 @@ public class GlobalExceptionHandlerTests
             TestContext.Current.CancellationToken);
 
         problemDetails.Should().NotBeNull();
-        problemDetails!.Status.Should().Be(StatusCodes.Status500InternalServerError);
+        problemDetails.Status.Should().Be(StatusCodes.Status500InternalServerError);
         problemDetails.Title.Should().Be("Server failure");
         problemDetails.Type.Should().Be("https://datatracker.ietf.org/doc/html/rfc7231#section-6.6.1");
         problemDetails.Extensions.Should().ContainKey("traceId");

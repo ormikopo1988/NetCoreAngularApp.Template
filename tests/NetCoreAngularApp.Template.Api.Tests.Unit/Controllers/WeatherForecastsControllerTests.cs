@@ -78,6 +78,6 @@ public class WeatherForecastsControllerTests
         result.Value.Should().BeOfType<PaginatedList<WeatherForecastDto>>();
         var value = result.Value as PaginatedList<WeatherForecastDto>;
         value.Should().NotBeNull();
-        value!.Items.Should().BeEquivalentTo(_expectedWeatherForecastDtos);
+        value.Items.Should().BeEquivalentTo(_expectedWeatherForecastDtos);
     }
 }
