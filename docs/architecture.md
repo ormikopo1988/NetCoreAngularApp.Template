@@ -92,7 +92,7 @@ Manual mapping via extension methods (e.g., `ToWeatherForecastDtos()`) rather th
 `AuditableEntityInterceptor` hooks into `SaveChanges`/`SaveChangesAsync` to automatically populate `Created`, `CreatedBy`, `LastModified`, `LastModifiedBy` on entities that extend `BaseAuditableEntity`.
 
 ### Pagination
-Standardized via `PaginatedList<T>` with `Items`, `Page`, `PageSize`, `Total`, and computed `HasNextPage`.
+Standardized via `PaginatedList<T>` with `Items`, `Page`, `PageSize`, `Total`, and computed `HasNextPage`. `BasePaginationQuery.Validate()` enforces `Page >= 1` and `1 <= PageSize <= MaxPageSize` (100); list services return `Results.ValidationFailed` (400) when it fails.
 
 ### Layered Dependency Injection
 Each layer exposes an `Add*()` extension method. The API's `Program.cs` chains them:

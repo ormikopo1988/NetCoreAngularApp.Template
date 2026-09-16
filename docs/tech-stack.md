@@ -1,119 +1,125 @@
 # Technology Stack
 
+Exact versions live in the source of truth, not here: `global.json` (.NET SDK), `Directory.Packages.props` (NuGet), `src/NetCoreAngularApp.Template.Client/package.json` (npm).
+
 ## Backend
 
-| Technology | Version | Purpose |
-|-----------|---------|---------|
-| .NET | 10.0 (SDK 10.0.100) | Runtime and SDK |
-| ASP.NET Core | 10.0 | Web API framework |
-| C# | 13 | Programming language |
-| Entity Framework Core | 10.0.5 | ORM / data access |
-| Npgsql | 10.0.1 | PostgreSQL EF Core provider |
-| EFCore.NamingConventions | 10.0.1 | Snake_case database naming |
+| Technology | Purpose |
+|-----------|---------|
+| .NET | Runtime and SDK |
+| ASP.NET Core | Web API framework |
+| C# | Programming language |
+| Entity Framework Core | ORM / data access |
+| Npgsql | PostgreSQL EF Core provider |
+| EFCore.NamingConventions | Snake_case database naming |
 
 ## Frontend
 
-| Technology | Version | Purpose |
-|-----------|---------|---------|
-| Angular | 19.2.18 | SPA framework |
-| Angular CLI | 19.2.20 | Build tooling |
-| TypeScript | 5.7.3 | Language |
-| RxJS | 7.8.2 | Reactive programming |
-| Zone.js | 0.15.1 | Change detection |
-| Node.js | 24.x | Runtime (build and dev server) |
+| Technology | Purpose |
+|-----------|---------|
+| Angular | SPA framework |
+| Angular CLI | Build tooling |
+| TypeScript | Language |
+| RxJS | Reactive programming |
+| Zone.js | Change detection |
+| Node.js | Runtime (build and dev server) |
 
 ## Database
 
-| Technology | Version | Purpose |
-|-----------|---------|---------|
-| PostgreSQL | 17 | Primary database |
-| EF Core Migrations | - | Schema versioning |
+| Technology | Purpose |
+|-----------|---------|
+| PostgreSQL | Primary database |
+| EF Core Migrations | Schema versioning |
 
 ## Cloud & Azure
 
-| Technology | Version | Purpose |
-|-----------|---------|---------|
-| Azure App Service | - | Application hosting |
-| Azure PostgreSQL Flexible Server | - | Managed database |
-| Azure Key Vault | - | Secrets management |
-| Azure Application Insights | - | APM and telemetry |
-| Azure Log Analytics | - | Centralized logging |
-| Azure Bicep | - | Infrastructure as Code |
-| Azure Developer CLI (azd) | - | Deployment orchestration |
-| Azure.Identity | 1.20.0 | Managed identity auth |
-| Azure.Extensions.AspNetCore.Configuration.Secrets | 1.5.0 | Key Vault config provider |
+| Technology | Purpose |
+|-----------|---------|
+| Azure App Service | Application hosting |
+| Azure PostgreSQL Flexible Server | Managed database |
+| Azure Key Vault | Secrets management |
+| Azure Application Insights | APM and telemetry |
+| Azure Log Analytics | Centralized logging |
+| Azure Bicep | Infrastructure as Code |
+| Azure Developer CLI (azd) | Deployment orchestration |
+| Azure.Identity | Managed identity auth |
+| Azure.Extensions.AspNetCore.Configuration.Secrets | Key Vault config provider |
 
 ## Observability
 
-| Technology | Version | Purpose |
-|-----------|---------|---------|
-| OpenTelemetry (OTLP) | 1.15.2 | Distributed tracing and metrics |
-| OpenTelemetry ASP.NET Core instrumentation | 1.15.1 | HTTP request tracing |
-| OpenTelemetry HTTP instrumentation | 1.15.0 | Outbound HTTP tracing |
-| OpenTelemetry Runtime instrumentation | 1.15.0 | Runtime metrics |
-| Azure Monitor OpenTelemetry | 1.4.0 | Azure Monitor exporter (Application Insights) |
+| Technology | Purpose |
+|-----------|---------|
+| OpenTelemetry (OTLP) | Distributed tracing and metrics |
+| OpenTelemetry ASP.NET Core instrumentation | HTTP request tracing |
+| OpenTelemetry HTTP instrumentation | Outbound HTTP tracing |
+| OpenTelemetry Runtime instrumentation | Runtime metrics |
+| Azure Monitor OpenTelemetry | Azure Monitor exporter (Application Insights) |
 
 ## Orchestration
 
-| Technology | Version | Purpose |
-|-----------|---------|---------|
-| .NET Aspire | 13.2.2 | Local dev orchestration |
-| Aspire.Hosting.PostgreSQL | 13.2.2 | DB provisioning |
-| Aspire.Hosting.JavaScript | 13.2.2 | Angular dev server management |
-| Aspire.Hosting.Azure.ApplicationInsights | 13.2.2 | Telemetry provisioning |
+| Technology | Purpose |
+|-----------|---------|
+| .NET Aspire | Local dev orchestration |
+| Aspire.Hosting.PostgreSQL | DB provisioning |
+| Aspire.Hosting.JavaScript | Angular dev server management |
+| Aspire.Hosting.Azure.ApplicationInsights | Telemetry provisioning |
 
 ## Resilience & Service Discovery
 
-| Technology | Version | Purpose |
-|-----------|---------|---------|
-| Microsoft.Extensions.Http.Resilience | 10.4.0 | HTTP resilience policies |
-| Microsoft.Extensions.ServiceDiscovery | 10.4.0 | Service discovery |
+| Technology | Purpose |
+|-----------|---------|
+| Microsoft.Extensions.Http.Resilience | HTTP resilience policies |
+| Microsoft.Extensions.ServiceDiscovery | Service discovery |
 
 ## Testing (Backend)
 
-| Technology | Version | Purpose |
-|-----------|---------|---------|
-| xUnit | 3.2.2 | Test framework |
-| xunit.runner.visualstudio | 3.1.5 | Test runner |
-| NSubstitute | 5.3.0 | Mocking |
-| FluentAssertions | 8.9.0 | Assertion library |
-| Microsoft.NET.Test.Sdk | 18.4.0 | Test SDK |
-| coverlet.collector | 8.0.1 | Code coverage |
-| Testcontainers | 4.11.0 | Docker-based integration tests |
-| Microsoft.AspNetCore.Mvc.Testing | 10.0.5 | WebApplicationFactory |
+| Technology | Purpose |
+|-----------|---------|
+| xUnit | Test framework |
+| xunit.runner.visualstudio | Test runner |
+| NSubstitute | Mocking |
+| AwesomeAssertions | Assertion library (new tests) |
+| FluentAssertions | Assertion library (existing tests; commercial license, being replaced) |
+| Microsoft.NET.Test.Sdk | Test SDK |
+| coverlet.collector | Code coverage |
+| Testcontainers | Docker-based integration tests |
+| Microsoft.AspNetCore.Mvc.Testing | WebApplicationFactory |
 
 ## Testing (Frontend)
 
-| Technology | Version | Purpose |
-|-----------|---------|---------|
-| Karma | 6.4.x | Test runner |
-| Jasmine | 5.1.x | Test framework |
-| karma-chrome-launcher | 3.2.x | Browser launcher |
-| karma-coverage | 2.2.x | Coverage reporting |
+| Technology | Purpose |
+|-----------|---------|
+| Karma | Test runner |
+| Jasmine | Test framework |
+| karma-chrome-launcher | Browser launcher |
+| karma-coverage | Coverage reporting |
 
 ## Code Quality
 
-| Technology | Version | Purpose |
-|-----------|---------|---------|
-| SonarAnalyzer.CSharp | 10.23.0 | Static analysis (.NET) |
-| SonarCloud | - | Continuous code quality |
-| Snyk | - | Dependency vulnerability scanning |
-| CodeQL | - | Security vulnerability scanning |
+| Technology | Purpose |
+|-----------|---------|
+| SonarAnalyzer.CSharp | Static analysis (.NET) |
+| SonarCloud | Continuous code quality |
+| Snyk | Dependency vulnerability scanning |
+| CodeQL | Security vulnerability scanning |
+| dotnet format | .NET formatting check (`--verify-no-changes`, CI) |
+| angular-eslint | Frontend lint incl. template accessibility rules (`npm run lint`, CI) |
+| Prettier | Frontend formatting check (`npm run format:check`, CI) |
 
 ## Containerization
 
-| Technology | Version | Purpose |
-|-----------|---------|---------|
-| Docker | - | Container runtime |
-| Docker Compose | - | Multi-container orchestration |
-| Multi-stage Dockerfile | - | Optimized image builds |
+| Technology | Purpose |
+|-----------|---------|
+| Docker | Container runtime |
+| Docker Compose | Multi-container orchestration |
+| Multi-stage Dockerfile | Optimized image builds |
 
 ## CI/CD
 
 | Technology | Purpose |
 |-----------|---------|
 | GitHub Actions | CI/CD pipeline |
-| `build.yml` | Build, test, SonarCloud, Snyk |
+| `build.yml` | Build, test, format/lint checks, SonarCloud, Snyk |
 | `azure-dev.yml` | Azure deployment with azd |
 | `codeql.yml` | CodeQL security analysis |
 | `jekyll-gh-pages.yml` | Documentation site |

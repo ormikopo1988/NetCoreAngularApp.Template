@@ -36,7 +36,7 @@ BaseEntity (abstract)
 
 | Method | Route | Query Params | Response |
 |--------|-------|-------------|----------|
-| GET | `/api/weather-forecasts` | `page` (default 1), `pageSize` (default 10) | `PaginatedList<WeatherForecastDto>` |
+| GET | `/api/weather-forecasts` | `page` (default 1, min 1), `pageSize` (default 10, 1-100) | `PaginatedList<WeatherForecastDto>` |
 
 **Success Response (200):**
 ```json
@@ -56,6 +56,8 @@ BaseEntity (abstract)
   "hasNextPage": false
 }
 ```
+
+**Validation Error Response (400)** - `page` < 1 or `pageSize` outside 1-100: same Problem Details shape with `"title": "BadRequest"`, `"status": 400`, `"detail": "pageSize must be between 1 and 100"` (or `"page must be >= 1"`), `eventId` 11.
 
 **Error Response (500, RFC 7807 Problem Details):**
 ```json
@@ -105,12 +107,13 @@ BaseEntity (abstract)
 - Displays forecasts in an HTML table (Date, Temp C, Temp F, Summary)
 - Shows loading indicator during fetch
 
-### Modules
+### Bootstrap (standalone, no NgModules)
 
-| Module | Purpose |
-|--------|---------|
-| `AppModule` | Root module, bootstraps AppComponent |
-| `AppRoutingModule` | Routing configuration (currently empty) |
+| File | Purpose |
+|------|---------|
+| `main.ts` | `bootstrapApplication(AppComponent, appConfig)` |
+| `app/app.config.ts` | Root providers: `provideHttpClient`, `provideRouter` |
+| `app/app.routes.ts` | Route table (currently empty) |
 
 ### TypeScript Interfaces
 
@@ -170,7 +173,7 @@ interface PaginatedList<T> {
 
 ### Identity
 - Minimal abstraction: `IUser` interface with `Id` property
-- `CurrentUser` implementation reads from `IHttpContextAccessor`
+- `CurrentUser` implementation is a stub: a settable `Id` property that nothing populates yet (no `IHttpContextAccessor` wiring)
 - No full authentication system is configured -- this is a placeholder for teams to add their own
 
 ## Background Jobs / Scheduled Tasks

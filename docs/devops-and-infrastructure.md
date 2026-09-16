@@ -14,11 +14,13 @@
 4. Cache SonarCloud packages and scanner
 5. Install and run SonarCloud scanner (begin analysis)
 6. Build solution
-7. Run xUnit tests with coverage collection
+7. Run xUnit tests with coverage collection (`dotnet test --solution`, Microsoft.Testing.Platform runner set in `global.json`)
 8. Complete SonarCloud analysis
 9. Run Snyk vulnerability scan
-10. Build Angular frontend (`npm run build`)
-11. Optionally publish build artifacts:
+10. Verify .NET formatting (`dotnet format --verify-no-changes`; `.gitattributes` forces CRLF on `*.cs` so the Linux runner matches `.editorconfig`)
+11. Install frontend dependencies (`npm ci`), check formatting (`npm run format:check`), lint (`npm run lint`), run unit tests headless (`npm run test:ci`)
+12. Build Angular frontend (`npm run build`)
+13. Optionally publish build artifacts:
     - Website zip (published .NET app)
     - EF Core migrations bundle
 
@@ -169,5 +171,7 @@ The `AppHost` project orchestrates local development:
 | SonarAnalyzer | Build-time (NuGet) | In-IDE static analysis |
 | Snyk | GitHub Actions (build.yml) | Dependency vulnerability scanning |
 | CodeQL | GitHub Actions (codeql.yml) | Security vulnerability detection |
-| EditorConfig | IDE | Code formatting consistency |
+| EditorConfig | IDE + `dotnet format --verify-no-changes` (build.yml) | Code formatting consistency |
+| angular-eslint | GitHub Actions (build.yml, `npm run lint`) | Frontend lint incl. template accessibility rules |
+| Prettier | GitHub Actions (build.yml, `npm run format:check`) | Frontend formatting |
 | Warnings as Errors | Build (Directory.Build.props) | Strict compilation |
