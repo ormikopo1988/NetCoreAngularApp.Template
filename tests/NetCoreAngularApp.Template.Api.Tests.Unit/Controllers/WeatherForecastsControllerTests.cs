@@ -16,7 +16,7 @@ namespace NetCoreAngularApp.Template.Api.Tests.Unit.Controllers;
 public class WeatherForecastsControllerTests
 {
     private readonly WeatherForecastsController _sut;
-    private readonly IWeatherForecastService _weatherForecastService = 
+    private readonly IWeatherForecastService _weatherForecastService =
         Substitute.For<IWeatherForecastService>();
     private readonly List<WeatherForecastDto> _expectedWeatherForecastDtos = [
         new WeatherForecastDto
@@ -53,9 +53,9 @@ public class WeatherForecastsControllerTests
             Page = 1,
             PageSize = 10
         };
-        
+
         var cancellationToken = TestContext.Current.CancellationToken;
-        
+
         _weatherForecastService
             .GetAllAsync(basePaginationQuery, cancellationToken)
             .Returns(Results.Ok(

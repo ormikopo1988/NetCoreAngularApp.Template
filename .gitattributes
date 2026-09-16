@@ -1,0 +1,2 @@
+# Match .editorconfig [*.cs] end_of_line = crlf on every OS (CI runs on Linux)
+*.cs text eol=crlf
