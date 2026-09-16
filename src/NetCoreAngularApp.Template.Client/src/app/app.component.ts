@@ -1,3 +1,4 @@
+import { NgFor, NgIf } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit } from '@angular/core';
 
@@ -18,9 +19,9 @@ interface PaginatedList<T> {
 
 @Component({
   selector: 'app-root',
+  imports: [NgFor, NgIf],
   templateUrl: './app.component.html',
   styleUrl: './app.component.css',
-  standalone: false,
 })
 export class AppComponent implements OnInit {
   public forecasts: WeatherForecast[] = [];
