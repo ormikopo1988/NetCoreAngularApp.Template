@@ -1,7 +1,7 @@
 # Project Knowledge - the ADLC concept contract
 
 **Owner:** Orestis-Ierotheos Meikopoulos
-**Kit schema:** sdlc-build-adlc 6.4.0
+**Kit schema:** sdlc-build-adlc 6.5.0
 
 ## Adoption decisions (2026-09-16, bootstrap)
 
@@ -20,11 +20,22 @@
 - Pagination: `page >= 1`, `pageSize` 1-100 -> 400 via `Results.ValidationFailed`; AwesomeAssertions added.
 - Docs: tech-stack versions replaced by pointers; `CurrentUser` stub, bootstrap, pagination, CI steps corrected. (`proxy.conf.js` exists in `src/` - earlier drift claim was wrong.)
 
+## Refresh (2026-09-17, kit 6.4.0 -> 6.5.0)
+
+- Approved by Orestis-Ierotheos Meikopoulos, 2026-09-17.
+
+- Schema: `dod` Disclosure + per-skill `omit`; `workflow-overrides` per-template `omit`, Lane ceiling 5 (kit default); `verification-tooling` Baselines (dated), integration runs-on, per-phase green = per-task.
+- Drift: dev proxy (`proxy.conf.js`) lists only `/api/weather-forecasts` -> added to architecture; `[ProducesResponseType]` (5d15c31) -> api-conventions; `azure-dev.yml` failed every run since 2026-04-11 (5), not "last 3".
+- Judgments: CORS inert by design (no `app.UseCors()`), was recorded as active; `claude.yml` recorded as untrusted-input surface + gap.
+- Sanity ticket (optional forecast `Location`): plannable from folder; only miss was the migration command -> concern-set points at root `README.md`. Max length etc. are ticket questions, not Knowledge.
+- Baselines re-run: Domain 21, Application 13, Api 6, client 2 unchanged. Integration not re-run (Docker down).
+
 ## Open gaps (owner: Orestis-Ierotheos Meikopoulos)
 
-- Unproven until next CI run: `dotnet-coverage collect` with MTP; new CI steps on Linux runner.
+- Unproven until next CI run: `dotnet-coverage collect` with MTP; new CI steps on Linux runner. As of 2026-09-17 `feature/weather-forecast-location` (15 commits, incl. this folder) is not pushed; last CI run 2026-05-14.
+- `claude.yml`: confirm `claude-code-action` rejects actors without write access, else add an `author_association` filter (logged 2026-09-17).
 - No auth, no alert rules, no prod health probe, no backend perf budget, no runtime a11y audit.
-- `azure-dev.yml` "Run what-if" failing on `main` (last 3 runs; logs expired).
+- `azure-dev.yml` failing on `main` - every run since 2026-04-11 (5); logs expired.
 - `npm audit` reports vulnerabilities in client deps.
 
 Copy this folder to `.claude/knowledge/` and fill each stub for your platform. The `adlc-knowledge-bootstrap` skill automates the fill: it derives the evidence-backed stubs from the repo and interviews you only on the judgments the code cannot settle. The ADLC skills consult Knowledge **by concept** (never by file path); these stubs enumerate every concept a skill may ask for, so nothing has to be reverse-engineered from the skill texts.
@@ -63,7 +74,7 @@ Open only the stubs whose *Consulted by* column names your skill; the rest on a 
 | `localization.md` | localization catalog and key conventions | spec-to-plan |
 | `ticketing.md` | work-item / design / attachment tooling; the integration branch; PR creation; the AI-disclosure wording | scope-change, quick-change, plan-to-code, change-reviewer |
 | `dod.md` | per-step Definition-of-Done closing actions | every skill except `explain` and `red-green` (no artifact of their own); `poc` included |
-| `workflow-overrides.md` | "our `<thing>`" template overrides; the isolation default; the review mode | idea-to-spec, scope-change, spec-to-plan, plan-to-code, quick-change, change-reviewer |
+| `workflow-overrides.md` | "our `<thing>`" template overrides; the isolation default; the review mode; the lane ceiling | idea-to-spec, scope-change, spec-to-plan, plan-to-code, quick-change, change-reviewer |
 | `code-conventions.md` | file header, concurrency model, subsystem maps | spec-to-plan, plan-to-code, explain |
 | `testing-principles.md` | what a good test looks like (sizes, state-not-interaction, doubles ladder) | spec-to-plan, plan-to-code, change-reviewer, debug |
 | `observability.md` | logging/metrics/tracing/alerting bar + pre-launch gate | idea-to-spec, spec-to-plan, change-reviewer |

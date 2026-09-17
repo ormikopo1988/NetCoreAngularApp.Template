@@ -13,4 +13,4 @@ Generic bar: kit default (`conventions/bars/api-conventions.md`) - Hyrum's law, 
 - **Consumer contracts:** `app.component.ts` GETs `/api/weather-forecasts` without params, reads `items`; pinned by `app.component.spec.ts`.
 - **Compatibility policy:** new optional response field compatible; removed/renamed/retyped field, new required param, changed error shape breaking.
 - **Auth pattern:** none - see threat-surface.
-- **Contract artifacts:** `Microsoft.AspNetCore.OpenApi`, mapped in Development only; no codegen.
+- **Contract artifacts:** `Microsoft.AspNetCore.OpenApi`, mapped in Development only; controllers declare `[ProducesResponseType]` per status; no codegen.
