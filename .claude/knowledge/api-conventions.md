@@ -4,7 +4,7 @@ How APIs and consumed interfaces are designed here.
 
 Generic bar: kit default (`conventions/bars/api-conventions.md`) - Hyrum's law, additive first, one version, contract first, one error shape, validate at boundaries, paginate from day one. The specifics below bind over it.
 
-## Platform specifics
+## Platform specifics (fill in)
 
 - **Error shape + status mapping:** RFC 7807 `ProblemDetails` - `title` = `ErrorCode` name, `status` = its value, `detail` = message, extensions `eventId`, `traceId` (`Api/Extensions/ResultExtensions.cs`). Unhandled -> 500 "Server failure" + `traceId` (`Api/Infrastructure/GlobalExceptionHandler.cs`).
 - **`errors[].field` value convention:** none - validation failures are one `detail` string via `Results.ValidationFailed` (400), wire name in the message (`"pageSize must be ..."`).

@@ -4,7 +4,7 @@ How tests are *written* here. Commands and green policy: `verification-tooling.m
 
 Generic bar: kit default (`conventions/bars/testing-principles.md`) - sizes by resources, state not interactions, DAMP, real over doubles, mock at boundaries, failing-first regression tests. The specifics below bind over it.
 
-## Platform specifics
+## Platform specifics (fill in)
 
 - **Assertion style:** AwesomeAssertions for new tests, in files that don't import FluentAssertions (ambiguous `Should()`); mirror `Application.Tests.Unit/Common/Models/BasePaginationQueryTests.cs`. Client: Jasmine `expect` + `HttpTestingController`.
 - **Test data:** inline object initializers in Arrange; integration tests add rows via `TestBase.DbContext` and remove them in `DisposeAsync` (`Application.Tests.Integration/WeatherForecasts/Services/WeatherForecastServiceTests.cs`). No builders.

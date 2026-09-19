@@ -4,7 +4,7 @@ What instrumented-for-production means here.
 
 Generic bar: kit default (`conventions/bars/observability.md`) - on-call questions first, structured logging, RED/USE metrics, tracing, symptom alerts, the pre-launch gate. The specifics below bind over it.
 
-## Platform specifics
+## Platform specifics (fill in)
 
 - **Log aggregator:** OpenTelemetry logs -> Application Insights / Log Analytics (`infra/core/monitor`) when `APPLICATIONINSIGHTS_CONNECTION_STRING` set; Aspire dashboard locally (`ServiceDefaults/Extensions.cs`). Structured `ILogger` templates with a `Domain/Constants/LogEventId.cs` id per failure.
 - **Metrics + dashboards:** OTel ASP.NET Core, HttpClient, runtime metrics; `infra/core/monitor/applicationinsights-dashboard.bicep`.

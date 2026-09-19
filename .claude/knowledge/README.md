@@ -1,7 +1,8 @@
 # Project Knowledge - the ADLC concept contract
 
 **Owner:** Orestis-Ierotheos Meikopoulos
-**Kit schema:** sdlc-build-adlc 6.5.0
+**Kit schema:** 6.8.0
+**Decision log:** this file - the Adoption decisions, Gap fixes, Refresh and Open gaps sections below.
 
 ## Adoption decisions (2026-09-16, bootstrap)
 
@@ -30,19 +31,29 @@
 - Sanity ticket (optional forecast `Location`): plannable from folder; only miss was the migration command -> concern-set points at root `README.md`. Max length etc. are ticket questions, not Knowledge.
 - Baselines re-run: Domain 21, Application 13, Api 6, client 2 unchanged. Integration not re-run (Docker down).
 
+## Refresh (2026-09-19, kit 6.5.0 -> 6.8.0)
+
+- Approved by Orestis-Ierotheos Meikopoulos, 2026-09-19.
+
+- Schema: `Decision log:` line (this file); `Platform specifics (fill in)` / `This platform's surfaces (fill in - ...)` headings to template text; `adr` kit prose restored; glossary format line split out; concern-set Observability/Performance and Batch rows in template row shape; threat-surface CORS folded into Access control (no template field); Per task cells name the Single test form (6.6.0).
+- Drift (manual edit d4cf43d, 2026-09-18): Baselines garbled ("Applicatioation 2"), Unit tests glob `*.Tests.Unit` fails ("Specify either the project, solution, directory, or test modules option"), Single test `tests/…` not runnable -> fixed; client cwd noted on Unit tests; client single-spec `--include` added; Domain/Api rows merged and Per PR = "every check above" to fit 200 words. *Kit schema* now bare `6.8.0` - the diff script compares the exact version.
+- No code drift: `git diff 79f2b0b HEAD` over `src tests .github infra` empty.
+- Baselines re-run 2026-09-19, all tiers incl. Integration: unchanged.
+
 ## Open gaps (owner: Orestis-Ierotheos Meikopoulos)
 
-- Unproven until next CI run: `dotnet-coverage collect` with MTP; new CI steps on Linux runner. As of 2026-09-17 `feature/weather-forecast-location` (15 commits, incl. this folder) is not pushed; last CI run 2026-05-14.
+- Unproven until next CI run: `dotnet-coverage collect` with MTP; new CI steps on Linux runner. As of 2026-09-19 none of the ADLC branches is pushed (only `main` on origin); last CI run 2026-05-14.
 - `claude.yml`: confirm `claude-code-action` rejects actors without write access, else add an `author_association` filter (logged 2026-09-17).
 - No auth, no alert rules, no prod health probe, no backend perf budget, no runtime a11y audit.
 - `azure-dev.yml` failing on `main` - every run since 2026-04-11 (5); logs expired.
 - `npm audit` reports vulnerabilities in client deps.
+- Sanity ticket 2026-09-19 (real forecasts from Open-Meteo), unanswered by the folder: where outbound API clients live (architecture names no Infrastructure role; empty untracked `Infrastructure/WeatherForecasts/OpenMeteo/` hints at it); how tests stub outbound HTTP (no precedent); allowed-host rule once URL/SSRF stops being "no outbound calls". Settle at scope-change, then write back.
 
 Copy this folder to `.claude/knowledge/` and fill each stub for your platform. The `adlc-knowledge-bootstrap` skill automates the fill: it derives the evidence-backed stubs from the repo and interviews you only on the judgments the code cannot settle. The ADLC skills consult Knowledge **by concept** (never by file path); these stubs enumerate every concept a skill may ask for, so nothing has to be reverse-engineered from the skill texts.
 
 Rules:
 
-- **Pointer, not truth.** Knowledge points at the live code; where they disagree, the code wins and the drift gets flagged. Keep entries short - names, paths, commands, one-line judgments.
+- **Pointer, not truth.** Knowledge points at the live code; where they disagree, the code wins and the drift gets flagged. Keep entries short - names, paths, commands, one-line judgments; names and paths over line numbers; a doc that already says it gets a link.
 - **Waive, don't delete.** A concept that doesn't apply gets `Not applicable: <why>` as its body, so a skill consulting it gets an explicit answer instead of silence.
 - **One concept per file.** Add project-specific concepts as new files; don't overload these.
 - **At most 200 words per stub** (the kit lint holds the templates to it; bootstrap VERIFY holds the fill). A stub is re-read on most turns of most skills - point at a doc instead of restating it.
