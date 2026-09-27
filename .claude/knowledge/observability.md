@@ -11,4 +11,5 @@ Generic bar: kit default (`conventions/bars/observability.md`) - on-call questio
 - **Tracing backend:** Application Insights (Azure Monitor exporter) or OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` set.
 - **Correlation:** `Activity.Current.Id` returned as `traceId` in every ProblemDetails; join on operation id in App Insights.
 - **Alert channels + runbook home:** no alert rules or runbooks yet - target; owner Orestis-Ierotheos Meikopoulos; close before any real deployment.
+- **Sensor:** none.
 - **House deviations from the generic bar:** health endpoints mapped in Development only, so no production liveness probe (target).

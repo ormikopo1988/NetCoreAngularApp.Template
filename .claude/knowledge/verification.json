@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "commands": {
+    "build": {
+      "cmd": "dotnet build NetCoreAngularApp.Template.sln"
+    },
+    "lint": {
+      "cmd": "dotnet format NetCoreAngularApp.Template.sln --verify-no-changes"
+    },
+    "lintFile": {
+      "cmd": "dotnet format whitespace --folder --verify-no-changes --include {file}",
+      "perFile": true,
+      "globs": [
+        "src/**/*.cs",
+        "tests/**/*.cs"
+      ],
+      "timeoutSec": 20
+    },
+    "formatFile": {
+      "cmd": "src/NetCoreAngularApp.Template.Client/node_modules/.bin/prettier --check {file}",
+      "perFile": true,
+      "globs": [
+        "src/NetCoreAngularApp.Template.Client/src/**/*.ts",
+        "src/NetCoreAngularApp.Template.Client/src/**/*.html",
+        "src/NetCoreAngularApp.Template.Client/src/**/*.css",
+        "src/NetCoreAngularApp.Template.Client/src/**/*.js"
+      ],
+      "timeoutSec": 20
+    },
+    "domainUnitTests": {
+      "cmd": "dotnet test --project tests/NetCoreAngularApp.Template.Domain.Tests.Unit"
+    },
+    "applicationUnitTests": {
+      "cmd": "dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit"
+    },
+    "apiUnitTests": {
+      "cmd": "dotnet test --project tests/NetCoreAngularApp.Template.Api.Tests.Unit"
+    },
+    "integrationTests": {
+      "cmd": "dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Integration"
+    },
+    "singleTest": {
+      "cmd": "dotnet test --project {project} --filter-class {filter}"
+    },
+    "clientBuild": {
+      "cmd": "npm --prefix src/NetCoreAngularApp.Template.Client run build"
+    },
+    "clientLint": {
+      "cmd": "npm --prefix src/NetCoreAngularApp.Template.Client run lint"
+    },
+    "clientFormat": {
+      "cmd": "npm --prefix src/NetCoreAngularApp.Template.Client run format:check"
+    },
+    "clientTests": {
+      "cmd": "npm --prefix src/NetCoreAngularApp.Template.Client run test:ci"
+    },
+    "clientSingleTest": {
+      "cmd": "npm --prefix src/NetCoreAngularApp.Template.Client run test:ci -- --include {filter}"
+    },
+    "npmAudit": {
+      "cmd": "npm --prefix src/NetCoreAngularApp.Template.Client audit --omit=dev --audit-level=critical"
+    },
+    "nugetVulnerable": {
+      "cmd": "dotnet list src/NetCoreAngularApp.Template.Api package --vulnerable --include-transitive"
+    }
+  },
+  "green": [
+    {
+      "id": "domain",
+      "touched": [
+        "src/NetCoreAngularApp.Template.Domain/**",
+        "tests/NetCoreAngularApp.Template.Domain.Tests.Unit/**"
+      ],
+      "perTask": ["domainUnitTests"],
+      "perPhase": ["domainUnitTests"],
+      "perPR": ["build", "lint", "domainUnitTests", "applicationUnitTests", "apiUnitTests", "integrationTests", "clientFormat", "clientLint", "clientTests", "clientBuild"]
+    },
+    {
+      "id": "application",
+      "touched": [
+        "src/NetCoreAngularApp.Template.Application/**",
+        "tests/NetCoreAngularApp.Template.Application.Tests.Unit/**"
+      ],
+      "perTask": ["applicationUnitTests"],
+      "perPhase": ["applicationUnitTests", "integrationTests"],
+      "perPR": ["build", "lint", "domainUnitTests", "applicationUnitTests", "apiUnitTests", "integrationTests", "clientFormat", "clientLint", "clientTests", "clientBuild"]
+    },
+    {
+      "id": "api",
+      "touched": [
+        "src/NetCoreAngularApp.Template.Api/**",
+        "tests/NetCoreAngularApp.Template.Api.Tests.Unit/**"
+      ],
+      "perTask": ["apiUnitTests"],
+      "perPhase": ["apiUnitTests"],
+      "perPR": ["build", "lint", "domainUnitTests", "applicationUnitTests", "apiUnitTests", "integrationTests", "clientFormat", "clientLint", "clientTests", "clientBuild"]
+    },
+    {
+      "id": "persistence",
+      "touched": [
+        "src/NetCoreAngularApp.Template.Persistence/**",
+        "src/NetCoreAngularApp.Template.Migrations/**",
+        "src/NetCoreAngularApp.Template.Infrastructure/**",
+        "tests/NetCoreAngularApp.Template.Application.Tests.Integration/**"
+      ],
+      "perTask": [],
+      "perPhase": ["integrationTests"],
+      "perPR": ["build", "lint", "domainUnitTests", "applicationUnitTests", "apiUnitTests", "integrationTests", "clientFormat", "clientLint", "clientTests", "clientBuild"],
+      "note": "per task: singleTest on the Integration project (Docker) - no hook runs it"
+    },
+    {
+      "id": "host",
+      "touched": [
+        "src/NetCoreAngularApp.Template.AppHost/**",
+        "src/NetCoreAngularApp.Template.ServiceDefaults/**",
+        "Directory.*"
+      ],
+      "perTask": ["build"],
+      "perPhase": ["build"],
+      "perPR": ["build", "lint", "domainUnitTests", "applicationUnitTests", "apiUnitTests", "integrationTests", "clientFormat", "clientLint", "clientTests", "clientBuild"]
+    },
+    {
+      "id": "client",
+      "touched": [
+        "src/NetCoreAngularApp.Template.Client/**"
+      ],
+      "perTask": ["clientFormat"],
+      "perPhase": ["clientFormat", "clientLint", "clientTests", "clientBuild"],
+      "perPR": ["build", "lint", "domainUnitTests", "applicationUnitTests", "apiUnitTests", "integrationTests", "clientFormat", "clientLint", "clientTests", "clientBuild"],
+      "note": "per task also clientSingleTest on the spec touched"
+    },
+    {
+      "id": "docs",
+      "touched": [
+        "**/*.md"
+      ],
+      "perTask": [],
+      "perPhase": [],
+      "perPR": [],
+      "note": "no check - state so in the PR"
+    }
+  ]
+}

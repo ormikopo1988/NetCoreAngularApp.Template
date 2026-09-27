@@ -25,3 +25,7 @@ Review mode: advisory
 ## Lane ceiling
 
 Lane ceiling: 5
+
+## Harness threshold
+
+Harness threshold: omit

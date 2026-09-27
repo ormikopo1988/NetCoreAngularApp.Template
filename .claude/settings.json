@@ -28,6 +28,13 @@
       "Bash(npm run test:*)",
       "Bash(npm run build:*)",
       "Bash(npm run format:check:*)",
+      "Bash(dotnet format whitespace --folder --verify-no-changes:*)",
+      "Bash(npm --prefix src/NetCoreAngularApp.Template.Client run build:*)",
+      "Bash(npm --prefix src/NetCoreAngularApp.Template.Client run lint:*)",
+      "Bash(npm --prefix src/NetCoreAngularApp.Template.Client run format:check:*)",
+      "Bash(npm --prefix src/NetCoreAngularApp.Template.Client run test:ci:*)",
+      "Bash(npm --prefix src/NetCoreAngularApp.Template.Client audit --omit=dev --audit-level=critical)",
+      "Bash(src/NetCoreAngularApp.Template.Client/node_modules/.bin/prettier --check:*)",
       "Bash(npx tsc:*)",
       "Bash(npm ci)",
       "Bash(gh issue view:*)"

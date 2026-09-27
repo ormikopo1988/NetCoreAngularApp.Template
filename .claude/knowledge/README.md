@@ -1,8 +1,9 @@
 # Project Knowledge - the ADLC concept contract
 
 **Owner:** Orestis-Ierotheos Meikopoulos
-**Kit schema:** 6.8.0
+**Kit schema:** 6.14.0
 **Decision log:** this file - the Adoption decisions, Gap fixes, Refresh and Open gaps sections below.
+**Overlays:** none
 
 ## Adoption decisions (2026-09-16, bootstrap)
 
@@ -40,13 +41,25 @@
 - No code drift: `git diff 79f2b0b HEAD` over `src tests .github infra` empty.
 - Baselines re-run 2026-09-19, all tiers incl. Integration: unchanged.
 
+## Refresh (2026-09-27, kit 6.8.0 -> 6.14.0)
+
+- Approved by Orestis-Ierotheos Meikopoulos, 2026-09-27.
+
+- Schema: commands and Definition of green moved to `verification.json` (ADR 0001); stub lines and table marked `retired by kit 6.14.0`. `health-sensors.md` added. Gained fields: Sensor (seeded stubs), architecture Rules, anti-patterns Classes + Enforced by, Structural tests / Mutation (not run), Harness threshold (omit = 2 in 90), Overlays (none - piraeus skipped 2026-09-16).
+- Drift: green table sent Infrastructure to Api unit; only `Application.Tests.Integration/Infrastructure` covers it -> `persistence` row. New `host` row (AppHost, ServiceDefaults, `Directory.*`) - no row before.
+- Judgments (owner, 2026-09-27): per task = the layer's unit key, not `singleTest` (hooks skip `{filter}`); `npmAudit` prod-only, critical; health sensors every 30 days -> harness log.
+- Harnessability promote (2026-09-27): `structuralTests` (NetArchTest) accepted -> Open gaps. Declined, lines as printed: "typeCheck (Node/TypeScript) - tsc --noEmit - config change to an installed tool"; "depScan (.NET + Node/TypeScript) - dotnet list package --vulnerable + npm audit - config change to an installed tool"; "coverage (.NET + Node/TypeScript) - coverlet + karma-coverage - config change to an installed tool"; "deadCode (.NET + Node/TypeScript) - IDE0051/IDE0052 as error + knip - config change to an installed tool". FluentAssertions ban stays review only.
+- `.claude/settings.json`: allow added for `dotnet format whitespace`, the `npm --prefix` client scripts, `npmAudit`, prettier per file.
+- Proven 2026-09-27: `lintFile` (`dotnet format whitespace --folder`, 3 s) and `formatFile` (prettier, 1.4 s) red on a scratch file, green on repo files; ESLint per file 69 s -> not perFile. `npmAudit` exit 0 (prod: 7 high, 0 critical); full tree 64 (3 critical). `nugetVulnerable` exit 0, none; solution-wide scan exits 1 on the client `.esproj`. Unit baselines unchanged.
+
 ## Open gaps (owner: Orestis-Ierotheos Meikopoulos)
 
 - Unproven until next CI run: `dotnet-coverage collect` with MTP; new CI steps on Linux runner. As of 2026-09-19 none of the ADLC branches is pushed (only `main` on origin); last CI run 2026-05-14.
 - `claude.yml`: confirm `claude-code-action` rejects actors without write access, else add an `author_association` filter (logged 2026-09-17).
 - No auth, no alert rules, no prod health probe, no backend perf budget, no runtime a11y audit.
 - `azure-dev.yml` failing on `main` - every run since 2026-04-11 (5); logs expired.
-- `npm audit` reports vulnerabilities in client deps.
+- Add NetArchTest `structuralTests` for the Domain/Application reference rules (architecture Rules), then point their `Enforced by:` at it (logged 2026-09-27).
+- `npm audit`: 7 high in prod deps, 3 critical in dev deps (2026-09-27); sensor gates prod critical only.
 - Sanity ticket 2026-09-19 (real forecasts from Open-Meteo), unanswered by the folder: where outbound API clients live (architecture names no Infrastructure role; empty untracked `Infrastructure/WeatherForecasts/OpenMeteo/` hints at it); how tests stub outbound HTTP (no precedent); allowed-host rule once URL/SSRF stops being "no outbound calls". Settle at scope-change, then write back.
 
 Copy this folder to `.claude/knowledge/` and fill each stub for your platform. The `adlc-knowledge-bootstrap` skill automates the fill: it derives the evidence-backed stubs from the repo and interviews you only on the judgments the code cannot settle. The ADLC skills consult Knowledge **by concept** (never by file path); these stubs enumerate every concept a skill may ask for, so nothing has to be reverse-engineered from the skill texts.
