@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NetCoreAngularApp.Template.Domain.Entities;
 
 namespace NetCoreAngularApp.Template.Domain.Tests.Unit.Entities;
