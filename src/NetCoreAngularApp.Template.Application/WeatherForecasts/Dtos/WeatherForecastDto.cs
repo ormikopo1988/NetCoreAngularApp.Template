@@ -10,7 +10,7 @@ public class WeatherForecastDto
 
     public int TemperatureC { get; set; }
 
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+    public int TemperatureF => 32 + (int)Math.Round(TemperatureC * 9 / 5.0);
 
     public string? Summary { get; set; }
 }
