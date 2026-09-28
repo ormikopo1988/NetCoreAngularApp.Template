@@ -1,0 +1,11 @@
+$ dotnet test --project tests/NetCoreAngularApp.Template.Api.Tests.Unit --filter-class "*WeatherForecastsControllerTests"
+  failed: 0
+  total: 3
+
+## red: controller forwards a rebuilt query without Location (restored after)
+failed WeatherForecastsControllerTests.GetAll_ShouldReturnBadGatewayProblem_WhenServiceReturnsBadGateway (251ms)
+failed WeatherForecastsControllerTests.GetAll_ShouldReturnNotFoundProblem_WhenServiceReturnsNotFound (3ms)
+failed WeatherForecastsControllerTests.GetAll_ShouldReturnWeatherForecasts_WhenCalled (9ms)
+C:\Users\ormik\source\repos\NetCoreAngularApp.Template\tests\NetCoreAngularApp.Template.Api.Tests.Unit\bin\Debug\net10.0\NetCoreAngularApp.Template.Api.Tests.Unit.dll (net10.0|x64) failed with 3 error(s) (934ms)
+  total: 3
+  failed: 3

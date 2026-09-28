@@ -165,7 +165,7 @@ builder
   - Reserved labels: n/a - no output vocabulary
 
 ## Phase 2: Live forecasts through the endpoint
-Status: Not started
+Status: Complete
 _Slice: `GET /api/weather-forecasts[?location=]` geocodes, fetches, stores and serves real forecasts, end to end from the controller to Postgres and Open-Meteo, demoable with curl. The provider (2.2) is folded in because it can't be demoed alone._   -   _Concern gates: Security/auth - the threat surface above is walked in review; no auth ADR is owed (no user data)._
 
 ### Task 2.1: WMO weather-code descriptions
@@ -192,7 +192,7 @@ public static string? Describe(int code) => code switch
 - Step 2.1.2 - Tests (AwesomeAssertions, mirroring `BasePaginationQueryTests.cs:1-24`). Expected strings are literals from the Open-Meteo docs table.
   - `Describe_ShouldReturnText_WhenCodeIsKnown`: Theory `(0,"Clear sky")`, `(3,"Overcast")`, `(45,"Fog")`, `(61,"Slight rain")`, `(95,"Thunderstorm")`, `(99,"Thunderstorm with heavy hail")`
   - `Describe_ShouldReturnNull_WhenCodeIsUnknown`: Theory `4`, `-1`, `100`
-- [ ] Step 2.1.3 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit --filter-class "*WeatherCodeDescriptionsTests"` -> expect `failed: 0`, `total: 9`
+- [x] Step 2.1.3 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit --filter-class "*WeatherCodeDescriptionsTests"` -> expect `failed: 0`, `total: 9`
 
 ### Task 2.2: Open-Meteo forecast provider
 **Files:**
@@ -220,7 +220,7 @@ public sealed record DailyForecast(DateOnly Date, double TemperatureMaxC, int We
 public sealed record ForecastResult(int UtcOffsetSeconds, IReadOnlyList<DailyForecast> Days);
 ```
 
-- Step 2.2.2 - The Infrastructure csproj gets `<FrameworkReference Include="Microsoft.AspNetCore.App" />` (F7, `Persistence.csproj:8`).
+- Step 2.2.2 - The Infrastructure csproj gets `<FrameworkReference Include="Microsoft.AspNetCore.App" />` (F7, `Persistence.csproj:8`). (added at build 2026-09-28) Its `Microsoft.Extensions.DependencyInjection.Abstractions` PackageReference is removed: the framework supplies it, and keeping it fails the build with `NU1510` (warnings are errors). `Persistence.csproj` has the same shape.
 - Step 2.2.3 - `public class OpenMeteoForecastProvider(HttpClient httpClient) : IForecastProvider` (public like `CurrentUser.cs:5`). Constants (F12):
   - `GeocodingUrl = "https://geocoding-api.open-meteo.com/v1/search"`
   - `ForecastUrl = "https://api.open-meteo.com/v1/forecast"`
@@ -246,7 +246,7 @@ public sealed record ForecastResult(int UtcOffsetSeconds, IReadOnlyList<DailyFor
   9. `GetDailyForecastAsync_ShouldThrow_WhenDailyMissing` -> body `{}` -> `FormatException` (not `NullReferenceException`)
   10. `GetDailyForecastAsync_ShouldThrow_WhenStatusIsBadRequest` -> 400 body -> `HttpRequestException`
   11. `GetDailyForecastAsync_ShouldFormatCoordinatesInvariantly_WhenCultureUsesComma` -> set `CultureInfo.CurrentCulture = new("el-GR")` (restore in `finally`); the query contains `latitude=37.98376` and not `37,98376`
-- [ ] Step 2.2.6 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Integration --filter-class "*OpenMeteoForecastProviderTests"` -> expect `failed: 0`, `total: 11`; run `dotnet build NetCoreAngularApp.Template.sln` -> expect `0 Warning(s)`, `0 Error(s)` (this decides S1075/CA2000)
+- [x] Step 2.2.6 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Integration --filter-class "*OpenMeteoForecastProviderTests"` -> expect `failed: 0`, `total: 11`; run `dotnet build NetCoreAngularApp.Template.sln` -> expect `0 Warning(s)`, `0 Error(s)` (this decides S1075/CA2000)
 
 ### Task 2.3: `location` query model
 **Files:** `src/NetCoreAngularApp.Template.Application/WeatherForecasts/Models/WeatherForecastsQuery.cs` (new), `tests/NetCoreAngularApp.Template.Application.Tests.Unit/WeatherForecasts/Models/WeatherForecastsQueryTests.cs` (new)  -  **Blocked by:** Phase 1  -  **Why:** SF3, F2, F4
@@ -285,14 +285,14 @@ private static string Normalize(string value) =>
     - `("athens\t","ATHENS")`
     - `("athens​","ATHENS")`
     - `("Athéns","ATHÉNS")` (NFD -> NFC)
-- [ ] Step 2.3.3 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit --filter-class "*WeatherForecastsQueryTests"` -> expect `failed: 0`, `total: 13`; run `dotnet build NetCoreAngularApp.Template.sln` -> expect `0 Warning(s)`, `0 Error(s)`
+- [x] Step 2.3.3 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit --filter-class "*WeatherForecastsQueryTests"` -> expect `failed: 0`, `total: 13`; run `dotnet build NetCoreAngularApp.Template.sln` -> expect `0 Warning(s)`, `0 Error(s)`
 
 ### Task 2.4: `location` on the response row
 **Files:** `src/NetCoreAngularApp.Template.Application/WeatherForecasts/Dtos/WeatherForecastDto.cs`, `.../Mappings/WeatherForecastExtensions.cs`, `tests/NetCoreAngularApp.Template.Application.Tests.Unit/WeatherForecasts/Mappings/WeatherForecastExtensionsTests.cs`  -  **Blocked by:** Phase 1  -  **Why:** SF14
 - Step 2.4.1 - Add `public string? Location { get; set; }` after `Summary` (`WeatherForecastDto.cs:15`). No offset field.
 - Step 2.4.2 - Add `Location = wf.Location` in `WeatherForecastExtensions.cs:23-29`.
 - Step 2.4.3 - In `WeatherForecastExtensionsTests.cs:15-40`, set `Location = "Athens"` and `Summary = "Sunny"` on the entity; assert `dto.Location.Should().Be("Athens")`. The distinct values catch a swapped binding. The file stays on FluentAssertions.
-- [ ] Step 2.4.4 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit --filter-class "*WeatherForecastExtensionsTests"` -> expect `failed: 0`, `total: 4`
+- [x] Step 2.4.4 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit --filter-class "*WeatherForecastExtensionsTests"` -> expect `failed: 0`, `total: 4`
 
 ### Task 2.5: Options and wiring
 **Files:** `src/NetCoreAngularApp.Template.Application/WeatherForecasts/WeatherForecastOptions.cs` (new), `src/NetCoreAngularApp.Template.Application/DependencyInjection.cs`, `src/NetCoreAngularApp.Template.Api/Program.cs`, `src/NetCoreAngularApp.Template.Api/appsettings.json`, `tests/NetCoreAngularApp.Template.Application.Tests.Integration/NetCoreAngularAppTemplateFixture.cs`, `tests/NetCoreAngularApp.Template.Application.Tests.Unit/DependencyInjectionTests.cs` (new)  -  **Blocked by:** 2.2  -  **Why:** SF4, SF7 "configurable"; F8
@@ -308,7 +308,7 @@ private static string Normalize(string value) =>
   - `AddApplication_ShouldBindOptions_WhenSectionPresent` -> in-memory `WeatherForecasts:DefaultLocation=Paris`, `StaleAfterMinutes=5` -> the resolved options are `Paris`, `5`
   - `AddApplication_ShouldUseDefaults_WhenSectionAbsent` -> `Athens`, `60`
   - `AddApplication_ShouldThrow_WhenOptionsInvalid`: Theory (`""`, 60), (101 chars, 60), (`"Athens"`, 0)
-- [ ] Step 2.5.5 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit --filter-class "*DependencyInjectionTests"` -> expect `failed: 0`, `total: 5`; run `dotnet build NetCoreAngularApp.Template.sln` -> expect `0 Error(s)`. Build only: the service signature lands in 2.6, so the Integration run waits for 2.6.
+- [x] Step 2.5.5 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit --filter-class "*DependencyInjectionTests"` -> expect `failed: 0`, `total: 5`; run `dotnet build NetCoreAngularApp.Template.sln` -> expect `0 Error(s)`. Build only: the service signature lands in 2.6, so the Integration run waits for 2.6.
 
 ### Task 2.6: Refresh-on-read service
 **Files:** `src/NetCoreAngularApp.Template.Application/WeatherForecasts/Services/WeatherForecastService.cs`, `.../Interfaces/IWeatherForecastService.cs`, `src/NetCoreAngularApp.Template.Domain/Constants/LogEventId.cs`, `tests/NetCoreAngularApp.Template.Application.Tests.Unit/WeatherForecasts/Services/WeatherForecastServiceTests.cs`, `.../WeatherForecastServiceValidationTests.cs`, `tests/NetCoreAngularApp.Template.Application.Tests.Integration/WeatherForecasts/Services/WeatherForecastServiceTests.cs`  -  **Blocked by:** 2.1, 2.3, 2.4, 2.5  -  **Why:** SF2, SF6-SF11, F1-F3, F10, F16
@@ -396,7 +396,7 @@ catch (Exception ex) { /* unchanged house style -> 500 id 10 (WeatherForecastSer
     - `Now-60min` -> calls 0
     - `Now-60min-1µs` -> calls 1
     - mixed rows `Now-2h` + `Now-5min` -> calls 0 (latest wins)
-- [ ] Step 2.6.6 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Integration --filter-class "*WeatherForecastServiceTests"` -> expect `failed: 0`, `total: 36`; run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit --filter-class "*WeatherForecastService*"` -> expect `failed: 0`, `total: 3`
+- [x] Step 2.6.6 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Integration --filter-class "*WeatherForecastServiceTests"` -> expect `failed: 0`, `total: 36`; run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit --filter-class "*WeatherForecastService*"` -> expect `failed: 0`, `total: 3`
 
 ### Task 2.7: Controller binds `location`
 **Files:** `src/NetCoreAngularApp.Template.Api/Controllers/WeatherForecastsController.cs`, `tests/NetCoreAngularApp.Template.Api.Tests.Unit/Controllers/WeatherForecastsControllerTests.cs`  -  **Blocked by:** previous  -  **Why:** SF3, SF6, SF9 at the HTTP edge
@@ -404,12 +404,12 @@ catch (Exception ex) { /* unchanged house style -> 500 id 10 (WeatherForecastSer
 - Step 2.7.2 - In the tests, `:51-72` uses `WeatherForecastsQuery { Location = "Paris" }`, and the substitute matches that exact instance, so the query reaches the service unchanged. Add:
   - `GetAll_ShouldReturnNotFoundProblem_WhenServiceReturnsNotFound` -> status 404, `Title "NotFound"`
   - `GetAll_ShouldReturnBadGatewayProblem_WhenServiceReturnsBadGateway` -> status 502, `Title "BadGateway"`
-- [ ] Step 2.7.3 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Api.Tests.Unit --filter-class "*WeatherForecastsControllerTests"` -> expect `failed: 0`, `total: 3`
+- [x] Step 2.7.3 - Verify: run `dotnet test --project tests/NetCoreAngularApp.Template.Api.Tests.Unit --filter-class "*WeatherForecastsControllerTests"` -> expect `failed: 0`, `total: 3`
 
 ### Task 2.8: Remove the fake seed
 **Files:** `src/NetCoreAngularApp.Template.Persistence/ApplicationDbContextInitialiser.cs`  -  **Blocked by:** previous  -  **Why:** SF15
 - Step 2.8.1 - Remove the seed block (`:72-113`). `TrySeedAsync` becomes `Task.CompletedTask` with the `// Seed, if necessary` comment; `InitialiseDatabaseAsync` (`:24`) is unchanged. Drop the unused `using`s.
-- [ ] Step 2.8.2 - Verify: run `dotnet build NetCoreAngularApp.Template.sln` -> expect `0 Warning(s)`, `0 Error(s)`; run `git grep -n "Freezing\|Chilly" -- src` -> expect no output
+- [x] Step 2.8.2 - Verify: run `dotnet build NetCoreAngularApp.Template.sln` -> expect `0 Warning(s)`, `0 Error(s)`; run `git grep -n "Freezing\|Chilly" -- src` -> expect no output
 
 ### Verification Plan
 - run `dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit` -> expect `failed: 0`

@@ -1,0 +1,30 @@
+$ dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Integration --filter-class "*OpenMeteoForecastProviderTests"
+Running tests from C:\Users\ormik\source\repos\NetCoreAngularApp.Template\tests\NetCoreAngularApp.Template.Application.Tests.Integration\bin\Debug\net10.0\NetCoreAngularApp.Template.Application.Tests.Integration.dll (net10.0|x64)
+C:\Users\ormik\source\repos\NetCoreAngularApp.Template\tests\NetCoreAngularApp.Template.Application.Tests.Integration\bin\Debug\net10.0\NetCoreAngularApp.Template.Application.Tests.Integration.dll (net10.0|x64) passed (12s 253ms)
+Test run summary: Passed!
+  total: 11
+  failed: 0
+  succeeded: 11
+  skipped: 0
+  duration: 12s 606ms
+exit: 0
+
+## red: mutated no EscapeDataString, CurrentCulture, results[^1], no length check, no dedupe (restored after)
+failed NetCoreAngularApp.Template.Application.Tests.Integration.Infrastructure.OpenMeteo.OpenMeteoForecastProviderTests.GetDailyForecastAsync_ShouldThrow_WhenArraysDifferInLength (173ms)
+failed NetCoreAngularApp.Template.Application.Tests.Integration.Infrastructure.OpenMeteo.OpenMeteoForecastProviderTests.GetDailyForecastAsync_ShouldThrow_WhenDateRepeats (2ms)
+failed NetCoreAngularApp.Template.Application.Tests.Integration.Infrastructure.OpenMeteo.OpenMeteoForecastProviderTests.GetDailyForecastAsync_ShouldFormatCoordinatesInvariantly_WhenCultureUsesComma (4ms)
+failed NetCoreAngularApp.Template.Application.Tests.Integration.Infrastructure.OpenMeteo.OpenMeteoForecastProviderTests.GeocodeAsync_ShouldEscapeName_WhenNameHasQueryCharacters (1ms)
+failed NetCoreAngularApp.Template.Application.Tests.Integration.Infrastructure.OpenMeteo.OpenMeteoForecastProviderTests.GeocodeAsync_ShouldReturnFirstResult_WhenSeveralPresent (21ms)
+C:\Users\ormik\source\repos\NetCoreAngularApp.Template\tests\NetCoreAngularApp.Template.Application.Tests.Integration\bin\Debug\net10.0\NetCoreAngularApp.Template.Application.Tests.Integration.dll (net10.0|x64) failed with 5 error(s) (5s 328ms)
+  total: 11
+  failed: 5
+  succeeded: 6
+
+## after restore
+$ dotnet build NetCoreAngularApp.Template.sln
+    0 Error(s)
+    1 Warning(s)
+C:\Users\ormik\.nuget\packages\aspire.hosting.apphost\13.5.4\build\Aspire.Hosting.AppHost.targets(157,5): warning ASPIRE010: NetCoreAngularApp.Template.AppHost is configured with AspireUseCliBundle=false. Some Aspire features require the Aspire CLI bundle. Set AspireUseCliBundle=true to enable those features, or suppress ASPIRE010 to continue without the bundle. See https://aka.ms/aspire/diagnostics/aspire010 for more information.
+$ dotnet test ... --filter-class "*OpenMeteoForecastProviderTests"
+  total: 11
+  failed: 0

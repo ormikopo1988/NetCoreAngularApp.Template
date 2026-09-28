@@ -23,7 +23,8 @@ public class WeatherForecastExtensionsTests
                 Id = id,
                 Date = new DateOnly(2025, 9, 6),
                 TemperatureC = 25,
-                Summary = "Sunny"
+                Summary = "Sunny",
+                Location = "Athens"
             }
         };
 
@@ -38,6 +39,7 @@ public class WeatherForecastExtensionsTests
         dto.Date.Should().Be(new DateOnly(2025, 9, 6));
         dto.TemperatureC.Should().Be(25);
         dto.Summary.Should().Be("Sunny");
+        dto.Location.Should().Be("Athens");
     }
 
     [Fact]

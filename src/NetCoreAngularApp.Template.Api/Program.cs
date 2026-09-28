@@ -13,7 +13,7 @@ builder.AddKeyVaultIfConfigured();
 
 builder.Services
     .AddPresentation(builder.Configuration)
-    .AddApplication()
+    .AddApplication(builder.Configuration)
     .AddPersistence(builder.Configuration)
     .AddInfrastructure();
 

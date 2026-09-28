@@ -3,7 +3,9 @@ using System.Threading.Tasks;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NetCoreAngularApp.Template.Application.Common.Interfaces;
-using NetCoreAngularApp.Template.Application.Common.Models;
+using NetCoreAngularApp.Template.Application.WeatherForecasts;
+using NetCoreAngularApp.Template.Application.WeatherForecasts.Interfaces;
+using NetCoreAngularApp.Template.Application.WeatherForecasts.Models;
 using NetCoreAngularApp.Template.Application.WeatherForecasts.Services;
 using NetCoreAngularApp.Template.Domain.Common;
 using NetCoreAngularApp.Template.Domain.Constants;
@@ -22,9 +24,12 @@ public class WeatherForecastServiceTests
 
         var service = new WeatherForecastService(
             NullLogger<WeatherForecastService>.Instance,
-            dbContext);
+            dbContext,
+            Substitute.For<IForecastProvider>(),
+            new WeatherForecastOptions(),
+            TimeProvider.System);
 
-        var queryOptions = new BasePaginationQuery { Page = 1, PageSize = 2 };
+        var queryOptions = new WeatherForecastsQuery { Page = 1, PageSize = 2 };
 
         // Act
         var result = await service.GetAllAsync(

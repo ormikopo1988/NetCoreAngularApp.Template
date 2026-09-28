@@ -6,6 +6,7 @@ using NetCoreAngularApp.Template.Api.Extensions;
 using NetCoreAngularApp.Template.Application.Common.Models;
 using NetCoreAngularApp.Template.Application.WeatherForecasts.Dtos;
 using NetCoreAngularApp.Template.Application.WeatherForecasts.Interfaces;
+using NetCoreAngularApp.Template.Application.WeatherForecasts.Models;
 
 namespace NetCoreAngularApp.Template.Api.Controllers;
 
@@ -23,9 +24,11 @@ public class WeatherForecastsController : ControllerBase
     [HttpGet]
     [ProducesResponseType<PaginatedList<WeatherForecastDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]
     public async Task<ActionResult<PaginatedList<WeatherForecastDto>>>
-        GetAll([FromQuery] BasePaginationQuery request, CancellationToken ct)
+        GetAll([FromQuery] WeatherForecastsQuery request, CancellationToken ct)
     {
         return await _weatherForecastService
             .GetAllAsync(request, ct)

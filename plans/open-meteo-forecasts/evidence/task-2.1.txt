@@ -1,0 +1,12 @@
+$ dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit --filter-class "*WeatherCodeDescriptionsTests"
+Test run summary: Passed!
+  total: 9
+  failed: 0
+  succeeded: 9
+exit: 0
+
+## red: mutated 0 => "Clear", _ => "?" (restored after)
+Test run summary: Failed!
+  total: 9
+  failed: 4
+  succeeded: 5

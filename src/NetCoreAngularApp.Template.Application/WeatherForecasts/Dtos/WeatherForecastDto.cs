@@ -13,4 +13,6 @@ public class WeatherForecastDto
     public int TemperatureF => 32 + (int)Math.Round(TemperatureC * 9 / 5.0);
 
     public string? Summary { get; set; }
+
+    public string? Location { get; set; }
 }

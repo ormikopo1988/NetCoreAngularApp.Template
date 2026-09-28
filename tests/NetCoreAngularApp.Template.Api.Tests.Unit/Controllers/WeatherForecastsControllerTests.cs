@@ -8,6 +8,7 @@ using NetCoreAngularApp.Template.Api.Controllers;
 using NetCoreAngularApp.Template.Application.Common.Models;
 using NetCoreAngularApp.Template.Application.WeatherForecasts.Dtos;
 using NetCoreAngularApp.Template.Application.WeatherForecasts.Interfaces;
+using NetCoreAngularApp.Template.Application.WeatherForecasts.Models;
 using NetCoreAngularApp.Template.Domain.Common;
 using NSubstitute;
 
@@ -48,10 +49,11 @@ public class WeatherForecastsControllerTests
     public async Task GetAll_ShouldReturnWeatherForecasts_WhenCalled()
     {
         // Arrange
-        var basePaginationQuery = new BasePaginationQuery
+        var basePaginationQuery = new WeatherForecastsQuery
         {
             Page = 1,
-            PageSize = 10
+            PageSize = 10,
+            Location = "Paris"
         };
 
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -79,5 +81,48 @@ public class WeatherForecastsControllerTests
         var value = result.Value as PaginatedList<WeatherForecastDto>;
         value.Should().NotBeNull();
         value.Items.Should().BeEquivalentTo(_expectedWeatherForecastDtos);
+    }
+
+    [Fact]
+    public async Task GetAll_ShouldReturnNotFoundProblem_WhenServiceReturnsNotFound()
+    {
+        // Arrange
+        var query = new WeatherForecastsQuery { Page = 1, PageSize = 10, Location = "zzqxqzzq" };
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        _weatherForecastService
+            .GetAllAsync(query, cancellationToken)
+            .Returns(Results.NotFound<PaginatedList<WeatherForecastDto>>("location 'ZZQXQZZQ' not found"));
+
+        // Act
+        var response = await _sut.GetAll(query, cancellationToken);
+
+        // Assert
+        var result = response.Result.Should().BeOfType<ObjectResult>().Subject;
+        result.StatusCode.Should().Be((int)HttpStatusCode.NotFound);
+        result.Value.Should().BeOfType<ProblemDetails>()
+            .Which.Title.Should().Be("NotFound");
+    }
+
+    [Fact]
+    public async Task GetAll_ShouldReturnBadGatewayProblem_WhenServiceReturnsBadGateway()
+    {
+        // Arrange
+        var query = new WeatherForecastsQuery { Page = 1, PageSize = 10 };
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        _weatherForecastService
+            .GetAllAsync(query, cancellationToken)
+            .Returns(Results.Error<PaginatedList<WeatherForecastDto>>(
+                Results.BadGateway("Weather provider unavailable")));
+
+        // Act
+        var response = await _sut.GetAll(query, cancellationToken);
+
+        // Assert
+        var result = response.Result.Should().BeOfType<ObjectResult>().Subject;
+        result.StatusCode.Should().Be((int)HttpStatusCode.BadGateway);
+        result.Value.Should().BeOfType<ProblemDetails>()
+            .Which.Title.Should().Be("BadGateway");
     }
 }

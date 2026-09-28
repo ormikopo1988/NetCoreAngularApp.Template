@@ -1,0 +1,32 @@
+## red (negative control, test i): uniqueness dropped in config, migration, Designer, snapshot (restored after via git checkout)
+failed WeatherForecastServiceTests.GetAllAsync_ShouldServeOtherWriterRows_WhenConcurrentRefreshConflicts (543ms)
+  Expected Page(result).Items to contain 7 item(s), but found 10:
+C:\Users\ormik\source\repos\NetCoreAngularApp.Template\tests\NetCoreAngularApp.Template.Application.Tests.Integration\bin\Debug\net10.0\NetCoreAngularApp.Template.Application.Tests.Integration.dll (net10.0|x64) failed with 1 error(s) (5s 825ms)
+  total: 1
+  failed: 1
+
+## red (service mutants): < -> <=, offset * 0, NotFound regardless of stored, truncate instead of round (restored after)
+failed WeatherForecastServiceTests.GetAllAsync_ShouldRefreshOnlyWhenOlderThanStaleAge(agesInMicroseconds: [3600000000], expectedForecastCalls: 0) (38ms)
+failed WeatherForecastServiceTests.GetAllAsync_ShouldReplaceRows_WhenStale (33ms)
+failed WeatherForecastServiceTests.GetAllAsync_ShouldUsePlaceLocalToday_WhenOffsetShiftsDate(clock: "2026-09-28T02:00:00Z", offset: -14400, expectedDates: "2026-09-27,2026-09-28") (15ms)
+failed WeatherForecastServiceTests.GetAllAsync_ShouldUsePlaceLocalToday_WhenOffsetShiftsDate(clock: "2026-09-27T22:00:00Z", offset: 10800, expectedDates: "2026-09-28") (11ms)
+failed WeatherForecastServiceTests.GetAllAsync_ShouldServeStale_WhenGeocodingFindsNothingButRowsStored (10ms)
+C:\Users\ormik\source\repos\NetCoreAngularApp.Template\tests\NetCoreAngularApp.Template.Application.Tests.Integration\bin\Debug\net10.0\NetCoreAngularApp.Template.Application.Tests.Integration.dll (net10.0|x64) failed with 5 error(s) (6s 438ms)
+        Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.
+        Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.
+  total: 36
+  failed: 5
+
+## green (after restore)
+$ dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Integration --filter-class "*WeatherForecastServiceTests"
+  total: 36
+  failed: 0
+$ dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Unit --filter-class "*WeatherForecastService*"
+  total: 3
+  failed: 0
+
+## red (unit): ValidateLocation branch disabled (restored after)
+failed WeatherForecastServiceValidationTests.GetAllAsync_ShouldReturnBadRequest_WhenLocationExceedsMax (45ms)
+C:\Users\ormik\source\repos\NetCoreAngularApp.Template\tests\NetCoreAngularApp.Template.Application.Tests.Unit\bin\Debug\net10.0\NetCoreAngularApp.Template.Application.Tests.Unit.dll (net10.0|x64) failed with 1 error(s) (878ms)
+  total: 3
+  failed: 1

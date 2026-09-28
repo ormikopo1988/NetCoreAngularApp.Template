@@ -25,7 +25,8 @@ public static class WeatherForecastExtensions
                     Id = wf.Id,
                     Date = wf.Date,
                     TemperatureC = wf.TemperatureC,
-                    Summary = wf.Summary
+                    Summary = wf.Summary,
+                    Location = wf.Location
                 });
             }
         }
