@@ -432,7 +432,7 @@ catch (Exception ex) { /* unchanged house style -> 500 id 10 (WeatherForecastSer
   - Reserved labels: n/a - no output vocabulary
 
 ## Phase 3: Client location column and docs
-Status: Not started
+Status: Complete
 _Slice: the user sees where each forecast is for; the docs match the new flow. It depends on Phase 2's shipped `location` field._   -   _Concern gates: Accessibility - the new column has a `<th>` header, `npm run lint` (templateAccessibility) is green, and the WCAG checklist is walked in review._
 
 ### Task 3.1: Location column
@@ -446,7 +446,7 @@ _Slice: the user sees where each forecast is for; the docs match the new flow. I
   4. assert the header texts include `'Location'` and the first row's last cell text is `'Athens'`
 
   Do not also call `component.ngOnInit()`: that makes a second, unflushed request, and `verify()` fails.
-- [ ] Step 3.1.4 - Verify: run `npm --prefix src/NetCoreAngularApp.Template.Client run test:ci -- --include src/app/app.component.spec.ts` -> expect exit 0 and output containing `TOTAL: 3 SUCCESS`; run `npm --prefix src/NetCoreAngularApp.Template.Client run format:check` -> expect exit 0
+- [x] Step 3.1.4 - Verify: run `npm --prefix src/NetCoreAngularApp.Template.Client run test:ci -- --include src/app/app.component.spec.ts` -> expect exit 0 and output containing `TOTAL: 3 SUCCESS`; run `npm --prefix src/NetCoreAngularApp.Template.Client run format:check` -> expect exit 0
 
 ### Task 3.2: Docs and Knowledge
 **Files:** `docs/architecture.md`, `docs/domain-and-features.md`, `.claude/knowledge/threat-surface.md`, `.claude/knowledge/api-conventions.md`, `.claude/knowledge/glossary.md`  -  **Blocked by:** previous  -  **Why:** the drift ANALYSIS lists
@@ -459,7 +459,7 @@ _Slice: the user sees where each forecast is for; the docs match the new flow. I
   - `threat-surface.md` "URL / SSRF trust": outbound to fixed Open-Meteo hosts, caller `location` escaped and normalized, no rate limit (residual)
   - `api-conventions.md` "Consumer contracts": the optional `location` param and field
   - `glossary.md`: add a `location key` line - the NFC-normalized, format-char-stripped, trimmed, upper-cased `location` that identifies stored forecasts
-- [ ] Step 3.2.3 - Verify: docs only - no check (verification.json `docs`); state so in the PR
+- [x] Step 3.2.3 - Verify: docs only - no check (verification.json `docs`); state so in the PR
 
 ### Verification Plan
 - run `npm --prefix src/NetCoreAngularApp.Template.Client run format:check` -> expect exit 0

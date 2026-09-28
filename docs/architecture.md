@@ -112,13 +112,20 @@ EF Core entity configurations are separated into `IEntityTypeConfiguration<T>` c
 
 ```
 Angular HttpClient
-    │ GET /api/weather-forecasts?Page=1&PageSize=10
+    │ GET /api/weather-forecasts?Page=1&PageSize=10[&Location=Paris]
     ▼
 WeatherForecastsController.GetAll()
-    │ calls service
+    │ calls service with WeatherForecastsQuery
     ▼
 WeatherForecastService.GetAllAsync()
-    │ queries via IApplicationDbContext
+    │ location key = normalized location (default "Athens")
+    │ nothing stored for the key, or latest FetchedAt older than StaleAfterMinutes (60)?
+    │   └─ refresh on read: IForecastProvider (OpenMeteoForecastProvider, typed HttpClient)
+    │        geocoding-api.open-meteo.com  → top match (none → 404 if nothing stored)
+    │        api.open-meteo.com/v1/forecast → 7 daily rows (max temp, WMO code)
+    │      replace the key's rows, save once
+    │      upstream failure → serve stored rows (stale), or 502 if nothing stored
+    │ page query always reads the DB: key match, Date >= place-local today
     ▼
 ApplicationDbContext (EF Core)
     │ Npgsql provider, snake_case naming

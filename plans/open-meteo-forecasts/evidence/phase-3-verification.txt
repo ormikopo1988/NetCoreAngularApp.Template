@@ -1,0 +1,13 @@
+$ npm --prefix src/NetCoreAngularApp.Template.Client run format:check
+All matched files use Prettier code style!
+exit: 0
+$ npm --prefix src/NetCoreAngularApp.Template.Client run lint
+All files pass linting.
+exit: 0
+$ npm --prefix src/NetCoreAngularApp.Template.Client run test:ci
+TOTAL: 3 SUCCESS
+exit: 0
+$ npm --prefix src/NetCoreAngularApp.Template.Client run build
+Application bundle generation complete. [6.537 seconds]
+Output location: C:\Users\ormik\source\repos\NetCoreAngularApp.Template\src\NetCoreAngularApp.Template.Api\wwwroot
+exit: 0

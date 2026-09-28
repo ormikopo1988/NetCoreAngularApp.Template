@@ -7,6 +7,7 @@ interface WeatherForecast {
   temperatureC: number;
   temperatureF: number;
   summary: string;
+  location: string | null;
 }
 
 interface PaginatedList<T> {

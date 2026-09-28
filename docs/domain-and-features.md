@@ -36,7 +36,7 @@ BaseEntity (abstract)
 
 | Method | Route | Query Params | Response |
 |--------|-------|-------------|----------|
-| GET | `/api/weather-forecasts` | `page` (default 1, min 1), `pageSize` (default 10, 1-100) | `PaginatedList<WeatherForecastDto>` |
+| GET | `/api/weather-forecasts` | `page` (default 1, min 1), `pageSize` (default 10, 1-100), `location` (optional, max 100 chars; blank or absent -> `WeatherForecasts:DefaultLocation`, default "Athens") | `PaginatedList<WeatherForecastDto>` |
 
 **Success Response (200):**
 ```json
@@ -91,11 +91,16 @@ BaseEntity (abstract)
 | `GetAllAsync` | `BasePaginationQuery`, `CancellationToken` | `Task<IResult<PaginatedList<WeatherForecastDto>>>` |
 
 **Implementation** (`WeatherForecastService`):
-1. Counts total forecasts in the database
-2. Applies pagination (Skip/Take)
-3. Maps entities to DTOs via `ToWeatherForecastDtos()` extension
-4. Wraps in `PaginatedList<T>` and returns `Results.Ok(...)`
-5. On exception: logs with `LogEventId.WeatherForecastServiceGetAllFailed` (EventId 10) and returns `Results.InternalServerError<T>`
+1. Validates pagination and `location` (400, EventId 11)
+2. Computes the location key: `location` NFC-normalized, format characters stripped, trimmed, upper-cased; blank -> the configured default
+3. If nothing is stored for the key, or the latest `FetchedAt` is older than `WeatherForecasts:StaleAfterMinutes` (default 60), refreshes on read through `IForecastProvider` (Open-Meteo geocoding top match, then a 7-day daily forecast) and replaces the key's rows in one save
+   - Geocoding finds nothing and nothing is stored -> 404 (EventId 12)
+   - Upstream fails and nothing is stored -> 502 `Weather provider unavailable` (EventId 14)
+   - Either failure with rows stored -> serves the stored rows (EventId 13)
+   - A concurrent refresh for the same key (unique `(location_query, date)`) -> serves what the other writer stored (EventId 15)
+4. Reads the page from the database: rows for the key with `Date >=` place-local today, ordered by date; counts, applies pagination (Skip/Take) and maps via `ToWeatherForecastDtos()`
+5. Wraps in `PaginatedList<T>` and returns `Results.Ok(...)`
+6. On exception: logs with `LogEventId.WeatherForecastServiceGetAllFailed` (EventId 10) and returns `Results.InternalServerError<T>`
 
 ## Angular Frontend
 
@@ -142,18 +147,6 @@ interface PaginatedList<T> {
 
 **Naming Convention**: snake_case (table: `weather_forecasts`)
 
-### Seed Data
-
-`ApplicationDbContextInitialiser.SeedAsync()` inserts 5 weather forecasts on first run:
-
-| Date | Temp (C) | Summary |
-|------|----------|---------|
-| Tomorrow + 1 | 20 | "Warm" |
-| Tomorrow + 2 | 10 | "Cold" |
-| Tomorrow + 3 | 0 | "Freezing" |
-| Tomorrow + 4 | 30 | "Hot" |
-| Tomorrow + 5 | 12 | "Cool" |
-
 ## Cross-Cutting Concerns
 
 ### Audit Trail
@@ -178,4 +171,4 @@ interface PaginatedList<T> {
 
 ## Background Jobs / Scheduled Tasks
 
-None. The template does not include background processing. Database initialization and seeding happen at application startup.
+None. The template does not include background processing. Database initialization (migrations) happens at application startup in Development; there is no seeding.

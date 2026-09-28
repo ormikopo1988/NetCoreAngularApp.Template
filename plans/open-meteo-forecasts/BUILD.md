@@ -14,6 +14,11 @@
 - Task 2.7 - Verify: ran `dotnet test --project tests/NetCoreAngularApp.Template.Api.Tests.Unit --filter-class "*WeatherForecastsControllerTests"` -> got `total: 3 failed: 0` - `evidence/task-2.7.txt`; red: controller forwards a rebuilt query without `Location` -> `total: 3 failed: 3` (the substitute matches the exact instance), restored
 - Task 2.8 - Verify: ran `dotnet build NetCoreAngularApp.Template.sln` -> got `0 Error(s)`, only baseline `ASPIRE010`; ran `git grep -n "Freezing\|Chilly" -- src` -> got no output (exit 1), also with `--untracked` - `evidence/task-2.8.txt`; red: same grep against `HEAD` -> matches `ApplicationDbContextInitialiser.cs:96,108`
 - Phase 2 Verification Plan: ran `dotnet test` on Application.Tests.Unit -> got `total: 46 failed: 0`; Api.Tests.Unit -> `total: 8 failed: 0`; Domain.Tests.Unit -> `total: 26 failed: 0`; Application.Tests.Integration -> `total: 47 failed: 0`; `dotnet format NetCoreAngularApp.Template.sln --verify-no-changes` -> `exit: 0` - `evidence/phase-2-verification.txt`. Binding gate (F17, live Open-Meteo, API in Development on https://localhost:7292 against a throwaway postgres:17 on 5432, removed after): `?location=Paris` -> `HTTP 200`, 7 items all `"location":"Paris"`, first `date` `2026-09-28` (Paris-local today at 16:17Z); no param -> `HTTP 200`, `"location":"Athens"`; `?location=zzqxqzzq` -> `HTTP 404`, `"title":"NotFound"`, `eventId` 12; DB after: `PARIS` 7 rows offset 7200, `ATHENS` 7 rows offset 10800 - `evidence/phase-2-binding-gate.txt`. Adversarial probe: Malformed tested (2.2 #5-#10); Duplicated tested (2.2 #8, 2.6 i + negative control); Mis-cased tested (2.3, 2.6 h); Invisible characters tested (2.3 zero-width + NFD, 2.6 h); Quoted/escaped tested (2.2 #3); Boundary magnitude tested (2.3/2.6.4 100/101, 2.1, 2.6 c/s/n, 2.2 #2); Wrong arity n/a (manual gate only; repeated `?location=` not probed); Reserved labels n/a
+- Phase 3 baseline (HEAD 16e2540 past `Proven: a15b402` by this plan's own commits): ran `test:ci -- --include src/app/app.component.spec.ts` -> got `TOTAL: 2 SUCCESS`; `format:check` -> exit 0; `lint` -> `All files pass linting.`
+- Task 3.1 - Verify: ran `npm --prefix src/NetCoreAngularApp.Template.Client run test:ci -- --include src/app/app.component.spec.ts` -> got `TOTAL: 3 SUCCESS`, exit 0; ran `npm --prefix src/NetCoreAngularApp.Template.Client run format:check` -> got `All matched files use Prettier code style!`, exit 0 - `evidence/task-3.1.txt`; red: spec written before the interface/markup change -> `TOTAL: 1 FAILED, 2 SUCCESS` (`Expected [ 'Date', 'Temp. (C)', 'Temp. (F)', 'Summary' ] to contain 'Location'.`, `Expected 'Mild' to be 'Athens'.`)
+- Task 3.2 - Verify: docs only - no check (verification.json `docs`); state so in the PR. Edited `docs/architecture.md` Data Flow; `docs/domain-and-features.md` endpoint params, service steps, seed section removed, background-jobs line; `.claude/knowledge/threat-surface.md` URL/SSRF, `api-conventions.md` Consumer contracts, `glossary.md` `location key`; red: not owed - no check
+- Phase 3 Verification Plan: ran `npm --prefix src/NetCoreAngularApp.Template.Client run format:check` -> got exit 0; `run lint` -> got `All files pass linting.`, exit 0; `run test:ci` -> got `TOTAL: 3 SUCCESS`, exit 0; `run build` -> got `Application bundle generation complete.`, exit 0, no budget error - `evidence/phase-3-verification.txt`; Adversarial probe: Malformed n/a; Duplicated n/a; Mis-cased n/a; Invisible characters n/a; Quoted/escaped tested by the framework (`{{ }}` escapes); Boundary magnitude n/a; Wrong arity n/a; Reserved labels n/a
+- ALL-GREEN (per-PR tier, verification.json `perPR`, once): `build` -> `0 Error(s)`, only baseline `ASPIRE010`; `lint` (`dotnet format --verify-no-changes`) -> exit 0; Domain unit `total: 26 failed: 0`; Application unit `total: 46 failed: 0`; Api unit `total: 8 failed: 0`; Integration `total: 47 failed: 0`; client `format:check` exit 0, `lint` pass, `test:ci` `TOTAL: 3 SUCCESS`, `build` exit 0 - `evidence/all-green.txt`. Build-for-all rule (targets-variants.md: solution build + client build) holds; no `infra/` change, so no azd what-if owed.
 
 ## Phase 1 Summary
 Schema expand only. `WeatherForecast` (`Domain/Entities/WeatherForecast.cs`) gained `LocationQueryMaxLength = 100` and nullable `Location`, `LocationQuery`, `FetchedAt`, `UtcOffsetSeconds`; `WeatherForecastConfiguration` caps `LocationQuery` at 100 and adds unique index `(LocationQuery, Date)`. Migration `20260928154908_AddForecastLocation` adds the four nullable columns and `ix_weather_forecasts_location_query_date`; Down drops them (proven on a throwaway DB). No code reads or writes the columns yet. Existing seed rows keep a null key; Postgres treats NULLs as distinct, so the unique index does not collide with them.
@@ -37,3 +42,32 @@ Deviations: (1) `Infrastructure.csproj` dropped the `Microsoft.Extensions.Depend
 
 Noticed, not touching: the Write tool emits LF and the repo wants CRLF, so the lint hook went red on every new file until it was normalized. The ADLC lintFile hook is useful for EOL but blind to analyzer errors (CA1873, S1075, S8969 and NU1510 all surfaced only at build). The Integration test project's `appsettings.json` has no `WeatherForecasts` section, so option defaults (Athens, 60) apply there.
 
+## Phase 3 Summary
+The client shows where each forecast is for; the docs match the refresh-on-read flow.
+
+- Client: `WeatherForecast` in `app.component.ts` gained `location: string | null`. `app.component.html` adds `<th>Location</th>` after Summary, plus the matching `<td>`. The GET call is unchanged (no params, so the default place). `app.component.spec.ts` mock rows carry `location: 'Athens'`. The new spec `should render the location column` does `detectChanges`, then flush, then `detectChanges`, and asserts the header and the last cell. It was seen red before the markup change.
+- Docs: the `docs/architecture.md` Data Flow shows the Open-Meteo refresh-on-read branch. `docs/domain-and-features.md` has the `location` param, the 6-step service flow with event ids 10-15, no seed section, and "no seeding". Knowledge: `threat-surface.md` URL/SSRF names the fixed hosts and the rate-limit residual; `api-conventions.md` Consumer contracts carries `location`; `glossary.md` gains `location key`.
+
+Deviations: none.
+
+Noticed, not touching (stale docs outside the plan's cited lines, for a follow-up):
+- `README.md:24` still says "seeding". It is in the ANALYSIS drift list but was not planned.
+- `docs/domain-and-features.md` still has these stale spots:
+  - the entity table has no `Location`/`LocationQuery`/`FetchedAt`/`UtcOffsetSeconds`
+  - the 200 JSON sample has no `location`
+  - the service table row reads `BasePaginationQuery` (now `WeatherForecastsQuery`)
+  - no 404/502 response docs
+  - the AppComponent bullet lists 4 columns
+  - the TS interface has no `location`
+- `docs/architecture.md:103` shows `.AddApplication()` (now `.AddApplication(builder.Configuration)`).
+- `threat-surface.md:12` says "auto-migrate/seed".
+- `verification-tooling.md` Baselines are dated 2026-09-27 (client now 3, Integration 47).
+
+## Final Recap
+`GET /api/weather-forecasts[?location=]` now serves real 7-day Open-Meteo forecasts.
+- **Storage:** they are stored in `weather_forecasts` under a normalized location key. They are refreshed on read once the latest fetch is older than 60 min (configurable).
+- **Failure paths:** stale rows are served when upstream fails. 404 means no match and nothing stored; 502 means upstream is down and nothing stored.
+- **Phases:** Phase 1 expanded the schema (4 nullable columns and a unique `(location_query, date)` index; the down path was proven). Phase 2 built the provider, the query model, options, the service, and controller binding, and removed the fake seed. Phase 3 added the client Location column and the docs.
+- **Checks:** every per-PR check is green (`evidence/all-green.txt`).
+- **Deployment Plan, checked against what was built:** it still holds. The migration `20260928154908_AddForecastLocation` is alone in commit `d2a67c7`, and the code is in `16e2540` plus this uncommitted Phase 3. `azure-dev.yml` runs the EF bundle and deploys in one run, so Stage 1 must ship from `d2a67c7` (its own run or PR) and bake before Phases 2-3 ship.
+- **Rollback:** Stage 1 rolls back with `database update 20250228133010_InitialMigration`; Stage 2 by redeploying the previous build.

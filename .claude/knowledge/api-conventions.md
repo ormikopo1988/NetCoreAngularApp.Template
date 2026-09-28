@@ -10,7 +10,7 @@ Generic bar: kit default (`conventions/bars/api-conventions.md`) - Hyrum's law, 
 - **`errors[].field` value convention:** none - validation failures are one `detail` string via `Results.ValidationFailed` (400), wire name in the message (`"pageSize must be ..."`).
 - **Versioning policy:** none; additive-only. Routes `api/<kebab-plural>`.
 - **Pagination convention:** query `page`, `pageSize` (defaults 1/10; `page >= 1`, `pageSize` 1-100 via `BasePaginationQuery.Validate()`, else 400) -> `PaginatedList{items,page,pageSize,total,hasNextPage}`; offset.
-- **Consumer contracts:** `app.component.ts` GETs `/api/weather-forecasts` without params, reads `items`; pinned by `app.component.spec.ts`.
+- **Consumer contracts:** `app.component.ts` GETs `/api/weather-forecasts` without params, reads `items` including the optional `location` field; pinned by `app.component.spec.ts`. The endpoint takes an optional `location` query param (absent -> configured default).
 - **Compatibility policy:** new optional response field compatible; removed/renamed/retyped field, new required param, changed error shape breaking.
 - **Auth pattern:** none - see threat-surface.
 - **Contract artifacts:** `Microsoft.AspNetCore.OpenApi`, mapped in Development only; controllers declare `[ProducesResponseType]` per status; no codegen.

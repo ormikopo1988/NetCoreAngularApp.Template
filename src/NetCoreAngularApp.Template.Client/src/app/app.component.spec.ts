@@ -45,12 +45,14 @@ describe('AppComponent', () => {
         temperatureC: 20,
         temperatureF: 68,
         summary: 'Mild',
+        location: 'Athens',
       },
       {
         date: '2021-10-02',
         temperatureC: 25,
         temperatureF: 77,
         summary: 'Warm',
+        location: 'Athens',
       },
     ];
 
@@ -67,5 +69,35 @@ describe('AppComponent', () => {
     });
 
     expect(component.forecasts).toEqual(mockForecasts);
+  });
+
+  it('should render the location column', () => {
+    fixture.detectChanges();
+
+    httpMock.expectOne('/api/weather-forecasts').flush({
+      items: [
+        {
+          date: '2021-10-01',
+          temperatureC: 20,
+          temperatureF: 68,
+          summary: 'Mild',
+          location: 'Athens',
+        },
+      ],
+      total: 1,
+      pageSize: 10,
+      page: 1,
+      hasNextPage: false,
+    });
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+    const headers = Array.from(element.querySelectorAll('th')).map((th) =>
+      th.textContent?.trim(),
+    );
+    const cells = element.querySelectorAll('tbody tr:first-child td');
+
+    expect(headers).toContain('Location');
+    expect(cells[cells.length - 1].textContent?.trim()).toBe('Athens');
   });
 });

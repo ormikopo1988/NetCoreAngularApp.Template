@@ -1,0 +1,14 @@
+$ npm --prefix src/NetCoreAngularApp.Template.Client run test:ci -- --include src/app/app.component.spec.ts
+Chrome Headless 153.0.0.0 (Windows 10): Executed 3 of 3 SUCCESS (0.053 secs / 0.045 secs)
+TOTAL: 3 SUCCESS
+exit: 0
+$ npm --prefix src/NetCoreAngularApp.Template.Client run format:check
+All matched files use Prettier code style!
+exit: 0
+
+## red: spec added before markup/interface change
+AppComponent should render the location column FAILED
+	Expected [ 'Date', 'Temp. (C)', 'Temp. (F)', 'Summary' ] to contain 'Location'.
+	Expected 'Mild' to be 'Athens'.
+TOTAL: 1 FAILED, 2 SUCCESS
+exit: 1
