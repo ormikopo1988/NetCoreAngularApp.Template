@@ -12,4 +12,14 @@ public class WeatherForecast : BaseEntity
     public int TemperatureF => 32 + (int)Math.Round(TemperatureC * 9 / 5.0);
 
     public string? Summary { get; set; }
+
+    public const int LocationQueryMaxLength = 100;
+
+    public string? Location { get; set; }
+
+    public string? LocationQuery { get; set; }
+
+    public DateTimeOffset? FetchedAt { get; set; }
+
+    public int? UtcOffsetSeconds { get; set; }
 }

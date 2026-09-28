@@ -1,0 +1,62 @@
+## First attempt: every dotnet ef call -> "Build failed" (CA1861 in scaffolded migration, line 42). Fixed via Migrations.csproj NoWarn (plan Step 1.2.1 note). Rerun below.
+
+## Step 1.2.2
+$ dotnet ef migrations has-pending-model-changes ...
+Build started...
+Build succeeded.
+No changes have been made to the model since the last migration.
+exit: 0
+$ grep -cE "Sql\(|InsertData|UpdateData|DeleteData" ..._AddForecastLocation.cs
+0
+
+## Step 1.2.3 (throwaway PG :55432)
+$ docker run --name om-plan-pg ...
+exit: 0
+$ dotnet ef database update $EF
+Done.
+$ \d weather_forecasts
+                        Table "public.weather_forecasts"
+       Column       |           Type           | Collation | Nullable | Default 
+--------------------+--------------------------+-----------+----------+---------
+ id                 | uuid                     |           | not null | 
+ date               | date                     |           | not null | 
+ temperature_c      | integer                  |           | not null | 
+ summary            | text                     |           |          | 
+ fetched_at         | timestamp with time zone |           |          | 
+ location           | text                     |           |          | 
+ location_query     | character varying(100)   |           |          | 
+ utc_offset_seconds | integer                  |           |          | 
+Indexes:
+    "pk_weather_forecasts" PRIMARY KEY, btree (id)
+    "ix_weather_forecasts_location_query_date" UNIQUE, btree (location_query, date)
+
+$ dotnet ef database update 20250228133010_InitialMigration $EF
+Done.
+$ \d weather_forecasts
+             Table "public.weather_forecasts"
+    Column     |  Type   | Collation | Nullable | Default 
+---------------+---------+-----------+----------+---------
+ id            | uuid    |           | not null | 
+ date          | date    |           | not null | 
+ temperature_c | integer |           | not null | 
+ summary       | text    |           |          | 
+Indexes:
+    "pk_weather_forecasts" PRIMARY KEY, btree (id)
+
+$ dotnet ef database update $EF
+Done.
+$ docker rm -f om-plan-pg
+om-plan-pg
+## Step 1.2.4
+$ dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Integration --filter-class "*WeatherForecastServiceTests"
+
+## Step 1.2.4
+$ dotnet test --project tests/NetCoreAngularApp.Template.Application.Tests.Integration --filter-class "*WeatherForecastServiceTests"
+
+Test run summary: Passed!
+  total: 2
+  failed: 0
+  succeeded: 2
+  skipped: 0
+  duration: 7s 587ms
+exit: 0

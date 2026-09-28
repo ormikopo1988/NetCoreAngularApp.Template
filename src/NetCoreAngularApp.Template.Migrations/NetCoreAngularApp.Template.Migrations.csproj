@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <NoWarn>IDE0161;IDE0053;S1186</NoWarn>
+    <NoWarn>IDE0161;IDE0053;S1186;CA1861</NoWarn>
     <SonarQubeExclude>true</SonarQubeExclude>
   </PropertyGroup>
 

@@ -1,0 +1,35 @@
+$ dotnet ef migrations has-pending-model-changes (a15b402)
+The Entity Framework tools version '10.0.5' is older than that of the runtime '10.0.12'. Update the tools for the latest features and bug fixes. See https://aka.ms/AAc1fbw for more information.
+No changes have been made to the model since the last migration.
+exit 0
+$ singleTest Domain *WeatherForecastTests
+  total: 5
+  failed: 0
+  succeeded: 5
+  skipped: 0
+  duration: 1s 563ms
+$ singleTest control *NoSuchClassXyz
+  skipped: 0
+  duration: 1s 267ms
+Test run completed with non-success exit code: 8 (see: https://aka.ms/testingplatform/exitcodes)
+exit 8
+$ clientSingleTest src/app/app.component.spec.ts
+[1A[2KChrome Headless 153.0.0.0 (Windows 10): Executed 2 of 2[32m SUCCESS[39m (0 secs / 0.073 secs)
+[1A[2KChrome Headless 153.0.0.0 (Windows 10): Executed 2 of 2[32m SUCCESS[39m (0.088 secs / 0.073 secs)
+[32mTOTAL: 2 SUCCESS[39m
+
+$ curl geocoding name=ATHENS (upper-case)
+{"results":[{"id":264371,"name":"Athens","latitude":37.98376,"longitude":23.72784,"elevation":70.0,"feature_code":"PPLC"
+
+$ curl geocoding name=athens<U+200B>
+{"results":[{"id":264371,"name":"Athens","latitude":37.98376,"longitude":23.72784,"elevation":70.0,"feature_code":"PPLC"
+
+$ curl forecast New York timezone=auto (utc_offset)
+{"latitude":40.710335,"longitude":-73.99308,"generationtime_ms":0.03039836883544922,"utc_offset_seconds":-14400,"timezone":"America/New_York","timezone_abbreviation":"GMT-4","elevation":27.0,"daily_un
+
+$ date -u
+Sun Sep 27 11:41:05 UTC 2026
+
+$ scratch net10 classlib, AnalysisMode All + warnings as errors (repo settings, Directory.Build.props:6-8), key normalization + DbException { SqlState: "23505" }
+control ToLowerInvariant -> error CA1308: In method 'Key', replace the call to 'ToLowerInvariant' with 'ToUpperInvariant'
+ToUpperInvariant -> no CA1308; only CA1062 remains (suppressed in repo .editorconfig:264-265); no CS errors, so NormalizationForm/UnicodeCategory.Format/DbException.SqlState all resolve

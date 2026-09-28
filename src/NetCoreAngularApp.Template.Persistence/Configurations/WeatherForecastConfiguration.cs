@@ -11,5 +11,13 @@ internal sealed class WeatherForecastConfiguration
     {
         builder
             .Ignore(wf => wf.TemperatureF);
+
+        builder
+            .Property(wf => wf.LocationQuery)
+            .HasMaxLength(WeatherForecast.LocationQueryMaxLength);
+
+        builder
+            .HasIndex(wf => new { wf.LocationQuery, wf.Date })
+            .IsUnique();
     }
 }
