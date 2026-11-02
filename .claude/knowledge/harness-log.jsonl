@@ -1,3 +1,0 @@
-{"date":"2026-09-27","kind":"run","source":"health","sensor":"npmAudit","outcome":"green","ref":"health-2026-09-27"}
-{"date":"2026-09-27","kind":"run","source":"health","sensor":"nugetVulnerable","outcome":"green","ref":"health-2026-09-27"}
-{"date":"2026-09-27","kind":"finding","source":"debug","class":"correctness","severity":"-","caughtBy":"escaped","ref":"try/kit-6.14"}
