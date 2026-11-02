@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dotnet build:*)",
+      "Bash(dotnet test:*)",
+      "Bash(dotnet format NetCoreAngularApp.Template.sln --verify-no-changes:*)",
+      "Bash(npm run lint:*)",
+      "Bash(npm run format:check:*)",
+      "Bash(npm run test:ci:*)",
+      "Bash(npm run build:*)"
+    ]
+  }
+}
