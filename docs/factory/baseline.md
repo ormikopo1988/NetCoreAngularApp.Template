@@ -1,0 +1,39 @@
+# Factory baseline
+
+Month-1 measurement for the software factory ([spec](spec.md) §1, §7 step 4). Append one line per factory PR to the log below as it closes; step 17 measures against this file.
+
+## Baseline (2026-12-05)
+
+Counted on `main` at `97bf92e` (`gh issue list`, `gh pr list`).
+
+| Measure | Value |
+| --- | --- |
+| Issues ever filed | 0 |
+| Pull requests | 9 (all opened and merged by the owner) |
+| PRs written by an agent through the tracker | 0 |
+
+3 commits by `claude[bot]` exist, from ad-hoc `@claude` mentions; they are not factory PRs.
+
+## Stop rule
+
+The baseline is zero by construction, so the first month is the measurement. If, after 4 issues labelled `agent:implement`, fewer than 1 resulting PR is mergeable with review edits only, stop before building explore, decompose/queue and retro (§7 steps 21, 23, 24): sharpen the standards and checks from the failed attempts, then try 4 more.
+
+## Month-1 success bar
+
+- The owner files at least 4 issues labelled `agent:implement`.
+- At least 2 factory PRs merge with only review edits (no rewrite), each costing the owner under 30 minutes.
+
+Meeting the bar opens the throttle: explore may label easy calls `agent:implement` directly instead of `ready`, and the next task in the build order starts.
+
+## PR log
+
+One line per factory PR. Columns:
+
+- **PR**, **Issue**: links (`#n`).
+- **Merged?**: `yes`, `no` (closed unmerged), or `open`.
+- **Rewrite?**: `no` if merged with review edits only; `yes` if the owner rewrote the change.
+- **Owner minutes**: owner time spent on the PR, reading through merge.
+- **Throttled?**: `yes` if the run or the owner's own use hit subscription usage limits (§8); note the event in the row.
+
+| PR | Issue | Merged? | Rewrite? | Owner minutes | Throttled? |
+| --- | --- | --- | --- | --- | --- |
