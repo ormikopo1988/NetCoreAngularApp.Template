@@ -6,6 +6,7 @@ on:
     types: [opened, synchronize, reopened]
     branches:
       - main
+      - factory
     paths-ignore:
       - .gitignore
       - .dockerignore 
@@ -98,6 +99,11 @@ jobs:
           cache: 'npm'
           cache-dependency-path: src/NetCoreAngularApp.Template.Client/package-lock.json
 
+      # npm ci fails if package-lock.json is out of sync with package.json and never rewrites it.
+      - name: Install frontend dependencies
+        run: npm ci --no-audit --no-fund
+        working-directory: src/NetCoreAngularApp.Template.Client
+
       - name: Build, test, and analyze
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -140,6 +146,21 @@ jobs:
         if: ${{ env.SONAR_TOKEN == '' }}
         run: dotnet test NetCoreAngularApp.Template.sln --configuration Release --no-restore --no-build
 
+      - name: Check C# formatting
+        run: dotnet format ./NetCoreAngularApp.Template.sln --verify-no-changes --no-restore
+
+      - name: Check frontend formatting (Prettier)
+        run: npm run format:check
+        working-directory: src/NetCoreAngularApp.Template.Client
+
+      - name: Lint frontend (ESLint)
+        run: npm run lint
+        working-directory: src/NetCoreAngularApp.Template.Client
+
+      - name: Test frontend
+        run: npm run test:ci
+        working-directory: src/NetCoreAngularApp.Template.Client
+
       - name: Run Snyk to check for vulnerabilities
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
@@ -155,6 +176,15 @@ jobs:
         run: |
           cd src/NetCoreAngularApp.Template.Client
           npm run build
+
+      - name: Check working tree is clean after build and tests
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::Build or tests changed tracked files or left untracked files. Commit the change or add the output to .gitignore."
+            git status --porcelain
+            git diff --stat
+            exit 1
+          fi
 
       - name: Publish website
         if: ${{ inputs.build-artifacts == true }}

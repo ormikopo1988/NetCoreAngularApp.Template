@@ -13,6 +13,7 @@ Full-stack .NET 10 + Angular 19 template following Clean Architecture. PostgreSQ
 - **Database**: PostgreSQL 17 (snake_case naming via EFCore.NamingConventions)
 - **Package versions**: Centralized in `Directory.Packages.props`
 - **Build strictness**: Warnings as errors, all analyzers enabled (`Directory.Build.props`)
+- **Clean tree**: build and tests must leave `git status --porcelain` empty (CI enforces). Change `package-lock.json` only on purpose, with Node 24 / npm 11
 
 ## Architecture (Clean Architecture)
 
@@ -59,11 +60,17 @@ docker compose up --build
 docker run --name postgres -p 5432:5432 -e POSTGRES_PASSWORD=postgres -d postgres:17
 dotnet run --project src/NetCoreAngularApp.Template.Api
 
+# Check C# formatting (CI runs this; drop --verify-no-changes to fix)
+dotnet format ./NetCoreAngularApp.Template.sln --verify-no-changes --no-restore
+
 # Angular
 cd src/NetCoreAngularApp.Template.Client
-npm install
+npm ci                  # install exactly what package-lock.json says (never rewrites it)
 npm run build
-npm test
+npm test                # watch mode, opens Chrome
+npm run test:ci         # single run, headless (CI)
+npm run lint            # ESLint + angular-eslint
+npm run format:check    # Prettier check (npm run format to fix)
 
 # EF Core migrations (from repo root)
 dotnet ef migrations add <Name> --project src/NetCoreAngularApp.Template.Migrations --startup-project src/NetCoreAngularApp.Template.Api

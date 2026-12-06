@@ -18,7 +18,7 @@ public class WeatherForecastExtensionsTests
         var id = Guid.NewGuid();
         var forecasts = new List<WeatherForecast>
         {
-            new() 
+            new()
             {
                 Id = id,
                 Date = new DateOnly(2025, 9, 6),
@@ -74,7 +74,7 @@ public class WeatherForecastExtensionsTests
         // Arrange
         var forecasts = new List<WeatherForecast>
         {
-            new() 
+            new()
             {
                 Id = Guid.NewGuid(),
                 Date = new DateOnly(2025, 9, 6),

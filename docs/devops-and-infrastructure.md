@@ -4,25 +4,32 @@
 
 ### build.yml -- Continuous Integration
 
-**Trigger**: Pull requests to `main`
+**Trigger**: Pull requests to `main` or `factory`
 **Runner**: `ubuntu-latest`
 
 **Steps**:
 1. Setup .NET 10.x SDK
 2. Setup Java 17 (required for SonarCloud scanner)
 3. Checkout repository
-4. Cache SonarCloud packages and scanner
+4. Cache SonarCloud packages and scanner; install Node and run `npm ci` for the client
 5. Install and run SonarCloud scanner (begin analysis)
 6. Build solution
 7. Run xUnit tests with coverage collection
 8. Complete SonarCloud analysis
-9. Run Snyk vulnerability scan
-10. Build Angular frontend (`npm run build`)
-11. Optionally publish build artifacts:
+9. Check C# formatting (`dotnet format --verify-no-changes`)
+10. Check frontend formatting (`npm run format:check`, Prettier), lint (`npm run lint`, angular-eslint) and run Angular tests headless (`npm run test:ci`)
+11. Run Snyk vulnerability scan
+12. Build Angular frontend (`npm run build`)
+13. Fail if `git status --porcelain` is not empty (build and tests must not change or leave files)
+14. Optionally publish build artifacts:
     - Website zip (published .NET app)
     - EF Core migrations bundle
 
 > **Note — Angular build and MSBuild artifacts**: `dotnet build` processes the `.esproj` project and writes MSBuild intermediate files to `obj/` by default. Angular 19's TypeScript compiler crashes with a fatal `TS500 ENOENT` if it encounters those files during directory traversal. To prevent this, `BaseIntermediateOutputPath` is set in `NetCoreAngularApp.Template.Client.esproj` to redirect MSBuild output to `{repo_root}/obj/NetCoreAngularApp.Template.Client/`, keeping the Angular source tree clean regardless of dotnet build ordering.
+
+> **Note — `package-lock.json` and the `.esproj`**: the JavaScript SDK's own `RunNpmInstall` target runs a plain `npm install` on build, which rewrites `package-lock.json` when the local npm version differs from the one that wrote it (npm 10 and npm 11 disagree on optional peer entries). The `.esproj` sets `ShouldRunNpmInstall=false` and runs `npm install --no-save` instead, so `dotnet build` never writes the lock. Change the lock deliberately with `npm install` under Node 24 (npm 11); CI verifies it with `npm ci`.
+
+> **Note — line endings**: `.gitattributes` stores text as LF and checks out `*.cs` as CRLF (as `.editorconfig` requires), so `dotnet format --verify-no-changes` passes on any OS and `core.autocrlf` setting. Prettier uses `endOfLine: auto` for the same reason.
 
 ### azure-dev.yml -- Continuous Deployment
 
@@ -170,4 +177,7 @@ The `AppHost` project orchestrates local development:
 | Snyk | GitHub Actions (build.yml) | Dependency vulnerability scanning |
 | CodeQL | GitHub Actions (codeql.yml) | Security vulnerability detection |
 | EditorConfig | IDE | Code formatting consistency |
+| `dotnet format` | GitHub Actions (build.yml) | C# formatting check (`--verify-no-changes`) |
+| Prettier | GitHub Actions (build.yml) | Client formatting check (`npm run format:check`) |
+| ESLint (angular-eslint) | GitHub Actions (build.yml) | Client lint (`npm run lint`) |
 | Warnings as Errors | Build (Directory.Build.props) | Strict compilation |

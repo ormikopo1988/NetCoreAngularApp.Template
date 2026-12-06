@@ -34,11 +34,11 @@ public class GlobalExceptionHandlerTests
         context.Response.Body = responseStream;
 
         var exception = new InvalidOperationException("Test exception");
-        
+
         // Act
         var result = await handler.TryHandleAsync(
-            context, 
-            exception, 
+            context,
+            exception,
             TestContext.Current.CancellationToken);
 
         // Assert

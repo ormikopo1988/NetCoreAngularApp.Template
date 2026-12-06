@@ -11,9 +11,9 @@ namespace NetCoreAngularApp.Template.Application.Tests.Integration.WeatherForeca
 
 public class WeatherForecastServiceTests : TestBase, IAsyncLifetime
 {
-    private static readonly DateOnly today = 
+    private static readonly DateOnly today =
         DateOnly.FromDateTime(DateTime.UtcNow.AddDays(0));
-    private static readonly DateOnly tomorrow = 
+    private static readonly DateOnly tomorrow =
         DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
 
     private readonly IWeatherForecastService _sut;
@@ -31,20 +31,20 @@ public class WeatherForecastServiceTests : TestBase, IAsyncLifetime
         DbContext
             .WeatherForecasts
             .Add(new()
-                {
-                    Date = today,
-                    TemperatureC = 20,
-                    Summary = "Warm"
-                });
+            {
+                Date = today,
+                TemperatureC = 20,
+                Summary = "Warm"
+            });
 
         DbContext
             .WeatherForecasts
             .Add(new()
-                {
-                    Date = tomorrow,
-                    TemperatureC = 10,
-                    Summary = "Cold"
-                });
+            {
+                Date = tomorrow,
+                TemperatureC = 10,
+                Summary = "Cold"
+            });
 
         await DbContext
             .SaveChangesAsync(
@@ -87,27 +87,27 @@ public class WeatherForecastServiceTests : TestBase, IAsyncLifetime
     }
 
     [Fact]
-    public async Task 
+    public async Task
         GetAllAsync_ShouldReturnPaginatedWeatherForecasts_WhenItemsAreMoreThanThePaginatedRequestedOnes()
     {
         // Arrange
         DbContext
             .WeatherForecasts
             .Add(new()
-                {
-                    Date = today,
-                    TemperatureC = 15,
-                    Summary = "Neutral"
-                });
+            {
+                Date = today,
+                TemperatureC = 15,
+                Summary = "Neutral"
+            });
 
         DbContext
             .WeatherForecasts
             .Add(new()
-                {
-                    Date = tomorrow,
-                    TemperatureC = 0,
-                    Summary = "Freezing"
-                });
+            {
+                Date = tomorrow,
+                TemperatureC = 0,
+                Summary = "Freezing"
+            });
 
         await DbContext
             .SaveChangesAsync(
