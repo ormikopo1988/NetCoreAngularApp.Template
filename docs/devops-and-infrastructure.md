@@ -26,7 +26,7 @@
 
 ### azure-dev.yml -- Continuous Deployment
 
-**Trigger**: Push to `main` or manual workflow dispatch
+**Trigger**: Manual workflow dispatch only (push-to-`main` trigger disabled until Azure deploys are needed again)
 **Runner**: `ubuntu-latest`
 
 **Steps**:
