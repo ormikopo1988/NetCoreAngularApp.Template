@@ -11,7 +11,8 @@
 1. Setup .NET 10.x SDK
 2. Setup Java 17 (required for SonarCloud scanner)
 3. Checkout repository
-4. Cache SonarCloud packages and scanner; install Node and run `npm ci` for the client
+4. Cache SonarCloud packages and scanner, and NuGet packages
+5. Install Node and run `npm ci` for the client
 5. Install and run SonarCloud scanner (begin analysis)
 6. Build solution
 7. Run xUnit tests with coverage collection
