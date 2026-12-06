@@ -57,10 +57,10 @@
 
 | Technology | Version | Purpose |
 |-----------|---------|---------|
-| .NET Aspire | 13.2.2 | Local dev orchestration |
-| Aspire.Hosting.PostgreSQL | 13.2.2 | DB provisioning |
-| Aspire.Hosting.JavaScript | 13.2.2 | Angular dev server management |
-| Aspire.Hosting.Azure.ApplicationInsights | 13.2.2 | Telemetry provisioning |
+| .NET Aspire | 13.6.5 | Local dev orchestration |
+| Aspire.Hosting.PostgreSQL | 13.6.5 | DB provisioning |
+| Aspire.Hosting.JavaScript | 13.6.5 | Angular dev server management |
+| Aspire.Hosting.Azure.ApplicationInsights | 13.6.5 | Telemetry provisioning |
 
 ## Resilience & Service Discovery
 
@@ -79,7 +79,7 @@
 | FluentAssertions | 8.9.0 | Assertion library |
 | Microsoft.NET.Test.Sdk | 18.4.0 | Test SDK |
 | coverlet.collector | 8.0.1 | Code coverage |
-| Testcontainers | 4.11.0 | Docker-based integration tests |
+| Testcontainers | 4.17.0 | Docker-based integration tests |
 | Microsoft.AspNetCore.Mvc.Testing | 10.0.5 | WebApplicationFactory |
 
 ## Testing (Frontend)
