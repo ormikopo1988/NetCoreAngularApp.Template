@@ -100,8 +100,9 @@ jobs:
           cache-dependency-path: src/NetCoreAngularApp.Template.Client/package-lock.json
 
       # npm ci fails if package-lock.json is out of sync with package.json and never rewrites it.
+      # --ignore-scripts: no dependency lifecycle scripts in CI (Sonar S6505); the client needs none.
       - name: Install frontend dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: src/NetCoreAngularApp.Template.Client
 
       - name: Build, test, and analyze
