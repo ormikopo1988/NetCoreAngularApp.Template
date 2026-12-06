@@ -155,7 +155,7 @@ dotnet sonarscanner end /d:sonar.token="{yourSonarToken}"
     * Analyzing code quality with SonarQube.
     * Security scanning with Snyk.
 
-* **azure-dev.yml**: The template includes a GitHub Actions workflow (`.github/workflows/azure-dev.yml`) for CD. This workflow handles:
+* **azure-dev.yml**: The template includes a GitHub Actions workflow (`.github/workflows/azure-dev.yml`) for CD. It currently runs only on manual dispatch (`workflow_dispatch`). This workflow handles:
     * Running the `build.yml` to validate the code and publish application and db migration artifacts.
     * Run preflight checks to ensure the production environment is ready for deployment.
     * For non-production environments, run a `what-if` analysis to determine the changes that will be made to the infrastructure.
@@ -240,7 +240,7 @@ You can also setup the Azure Developer CLI (azd) to push template changes throug
 
 azd templates may or may not include a default GitHub Actions and/or Azure DevOps pipeline configuration file called `azure-dev.yml`, which is required to setup CI/CD. 
 
-This configuration file provisions your Azure resources and deploy your code to the main branch. 
+This configuration file provisions your Azure resources and deploys your code. In this repository it runs on manual dispatch only; add a `push` trigger to deploy on every push to `main`. 
 
 You can find `azure-dev.yml`:
 
