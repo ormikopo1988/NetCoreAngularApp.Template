@@ -147,17 +147,22 @@ jobs:
         run: dotnet test NetCoreAngularApp.Template.sln --configuration Release --no-restore --no-build
 
       - name: Check C# formatting
+        # This and the next three checks run even when an earlier step failed, so one CI run reports every failure.
+        if: ${{ !cancelled() }}
         run: dotnet format ./NetCoreAngularApp.Template.sln --verify-no-changes --no-restore
 
       - name: Check frontend formatting (Prettier)
+        if: ${{ !cancelled() }}
         run: npm run format:check
         working-directory: src/NetCoreAngularApp.Template.Client
 
       - name: Lint frontend (ESLint)
+        if: ${{ !cancelled() }}
         run: npm run lint
         working-directory: src/NetCoreAngularApp.Template.Client
 
       - name: Test frontend
+        if: ${{ !cancelled() }}
         run: npm run test:ci
         working-directory: src/NetCoreAngularApp.Template.Client
 

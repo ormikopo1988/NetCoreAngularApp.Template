@@ -34,7 +34,6 @@ module.exports = defineConfig(
   {
     files: ['**/*.html'],
     extends: [...angular.configs.templateRecommended, ...angular.configs.templateAccessibility],
-    rules: {},
   },
   // Formatting is Prettier's job; turn off any rule that would fight it.
   eslintConfigPrettier,
