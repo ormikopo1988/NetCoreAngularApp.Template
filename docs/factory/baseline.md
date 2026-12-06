@@ -1,6 +1,6 @@
 # Factory baseline
 
-Month-1 measurement for the software factory ([spec](spec.md) §1, §7 step 4). Append one line per factory PR to the log below as it closes; step 17 measures against this file.
+Month-1 measurement for the software factory ([spec](spec.md) §1, §7 step 4). Append one line per factory PR to the log below during month 1; step 17 measures month 1 against §1 using it.
 
 ## Baseline (2026-12-05)
 
@@ -21,7 +21,7 @@ The baseline is zero by construction, so the first month is the measurement. If,
 ## Month-1 success bar
 
 - The owner files at least 4 issues labelled `agent:implement`.
-- At least 2 factory PRs merge with only review edits (no rewrite), each costing the owner under 30 minutes.
+- At least 2 factory PRs merge with only review edits (no rewrite), each costing the owner under 30 minutes, counted from PR history and the log below.
 
 Meeting the bar opens the throttle: explore may label easy calls `agent:implement` directly instead of `ready`, and the next task in the build order starts.
 
