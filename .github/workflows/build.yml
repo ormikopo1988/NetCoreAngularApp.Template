@@ -148,7 +148,7 @@ jobs:
         run: dotnet test NetCoreAngularApp.Template.sln --configuration Release --no-restore --no-build
 
       - name: Check C# formatting
-        # This and the next three checks run even when an earlier step failed, so one CI run reports every failure.
+        # Steps with `if: !cancelled()` run even when an earlier step failed (e.g. Snyk), so one CI run reports every failure.
         if: ${{ !cancelled() }}
         run: dotnet format ./NetCoreAngularApp.Template.sln --verify-no-changes --no-restore
 
@@ -176,14 +176,17 @@ jobs:
           args: --file=./NetCoreAngularApp.Template.sln --severity-threshold=critical
           
       - name: Create wwwroot directory
+        if: ${{ !cancelled() }}
         run: mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot
         
       - name: Build frontend
+        if: ${{ !cancelled() }}
         run: |
           cd src/NetCoreAngularApp.Template.Client
           npm run build
 
       - name: Check working tree is clean after build and tests
+        if: ${{ !cancelled() }}
         run: |
           if [ -n "$(git status --porcelain)" ]; then
             echo "::error::Build or tests changed tracked files or left untracked files. Commit the change or add the output to .gitignore."
