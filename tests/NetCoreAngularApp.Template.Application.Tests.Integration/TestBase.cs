@@ -1,6 +1,6 @@
 ﻿using System;
-using NetCoreAngularApp.Template.Persistence;
 using Microsoft.Extensions.DependencyInjection;
+using NetCoreAngularApp.Template.Persistence;
 
 namespace NetCoreAngularApp.Template.Application.Tests.Integration;
 

@@ -6,6 +6,7 @@ on:
     types: [opened, synchronize, reopened]
     branches:
       - main
+      - factory
     paths-ignore:
       - .gitignore
       - .dockerignore 
@@ -98,6 +99,12 @@ jobs:
           cache: 'npm'
           cache-dependency-path: src/NetCoreAngularApp.Template.Client/package-lock.json
 
+      # npm ci fails if package-lock.json is out of sync with package.json and never rewrites it.
+      # --ignore-scripts: no dependency lifecycle scripts in CI (Sonar S6505); the client needs none.
+      - name: Install frontend dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: src/NetCoreAngularApp.Template.Client
+
       - name: Build, test, and analyze
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -140,6 +147,26 @@ jobs:
         if: ${{ env.SONAR_TOKEN == '' }}
         run: dotnet test NetCoreAngularApp.Template.sln --configuration Release --no-restore --no-build
 
+      - name: Check C# formatting
+        # Steps with `if: !cancelled()` run even when an earlier step failed (e.g. Snyk), so one CI run reports every failure.
+        if: ${{ !cancelled() }}
+        run: dotnet format ./NetCoreAngularApp.Template.sln --verify-no-changes --no-restore
+
+      - name: Check frontend formatting (Prettier)
+        if: ${{ !cancelled() }}
+        run: npm run format:check
+        working-directory: src/NetCoreAngularApp.Template.Client
+
+      - name: Lint frontend (ESLint)
+        if: ${{ !cancelled() }}
+        run: npm run lint
+        working-directory: src/NetCoreAngularApp.Template.Client
+
+      - name: Test frontend
+        if: ${{ !cancelled() }}
+        run: npm run test:ci
+        working-directory: src/NetCoreAngularApp.Template.Client
+
       - name: Run Snyk to check for vulnerabilities
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
@@ -149,12 +176,24 @@ jobs:
           args: --file=./NetCoreAngularApp.Template.sln --severity-threshold=critical
           
       - name: Create wwwroot directory
+        if: ${{ !cancelled() }}
         run: mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot
         
       - name: Build frontend
+        if: ${{ !cancelled() }}
         run: |
           cd src/NetCoreAngularApp.Template.Client
           npm run build
+
+      - name: Check working tree is clean after build and tests
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::Build or tests changed tracked files or left untracked files. Commit the change or add the output to .gitignore."
+            git status --porcelain
+            git diff --stat
+            exit 1
+          fi
 
       - name: Publish website
         if: ${{ inputs.build-artifacts == true }}

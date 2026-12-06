@@ -1,11 +1,11 @@
 ﻿using System.Collections.Generic;
 using System.Threading.Tasks;
-using NetCoreAngularApp.Template.Infrastructure;
-using NetCoreAngularApp.Template.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using NetCoreAngularApp.Template.Infrastructure;
+using NetCoreAngularApp.Template.Persistence;
 
 namespace NetCoreAngularApp.Template.Application.Tests.Integration;
 

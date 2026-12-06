@@ -1,0 +1,9 @@
+# Normalize text files to LF in the repository.
+* text=auto
+
+# .editorconfig requires CRLF for C#; pin it so every checkout (Windows, Linux CI,
+# with or without core.autocrlf) satisfies `dotnet format --verify-no-changes`.
+*.cs text eol=crlf
+
+# Shell scripts must stay LF to run on Linux.
+*.sh text eol=lf
