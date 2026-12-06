@@ -13,6 +13,7 @@ Full-stack .NET 10 + Angular 19 template following Clean Architecture. PostgreSQ
 - **Database**: PostgreSQL 17 (snake_case naming via EFCore.NamingConventions)
 - **Package versions**: Centralized in `Directory.Packages.props`
 - **Build strictness**: Warnings as errors, all analyzers enabled (`Directory.Build.props`)
+- **Clean tree**: build and tests must leave `git status --porcelain` empty (CI enforces). Change `package-lock.json` only on purpose; see `docs/devops-and-infrastructure.md` for why and with which npm
 
 ## Architecture (Clean Architecture)
 
@@ -59,11 +60,17 @@ docker compose up --build
 docker run --name postgres -p 5432:5432 -e POSTGRES_PASSWORD=postgres -d postgres:17
 dotnet run --project src/NetCoreAngularApp.Template.Api
 
+# Check C# formatting (CI runs this; drop --verify-no-changes to fix)
+dotnet format ./NetCoreAngularApp.Template.sln --verify-no-changes --no-restore
+
 # Angular
 cd src/NetCoreAngularApp.Template.Client
-npm install
+npm ci                  # install exactly what package-lock.json says (never rewrites it)
 npm run build
-npm test
+npm test                # watch mode, opens Chrome
+npm run test:ci         # single run, headless (CI)
+npm run lint            # ESLint + angular-eslint
+npm run format:check    # Prettier check (npm run format to fix)
 
 # EF Core migrations (from repo root)
 dotnet ef migrations add <Name> --project src/NetCoreAngularApp.Template.Migrations --startup-project src/NetCoreAngularApp.Template.Api
@@ -213,7 +220,7 @@ Some versions live in multiple places and must be bumped together. When changing
 | Concern | Locations |
 |---|---|
 | **EF Core runtime ↔ tooling** | `Directory.Packages.props` (`Microsoft.EntityFrameworkCore`, `Microsoft.EntityFrameworkCore.Tools`) **and** `.github/workflows/build.yml` (`dotnet tool install dotnet-ef --version <X.Y.Z>`) |
-| **Node.js** | `.github/workflows/build.yml` (`node-version`), `src/NetCoreAngularApp.Template.Api/Dockerfile` (`setup_<X>.x`), `docs/tech-stack.md` (Frontend table), `docs/devops-and-infrastructure.md` (Dockerfile stage table) |
+| **Node.js** | `.github/workflows/build.yml` (`node-version`), `src/NetCoreAngularApp.Template.Api/Dockerfile` (`setup_<X>.x`), `docs/tech-stack.md` (Frontend table), `docs/devops-and-infrastructure.md` (Dockerfile stage table and `package-lock.json` note), this file (Quick Reference "Clean tree") |
 | **.NET SDK / target framework** | `global.json`, `Directory.Build.props` (`<TargetFramework>`), `src/NetCoreAngularApp.Template.Api/Dockerfile` (`dotnet/aspnet:<X.Y>`, `dotnet/sdk:<X.Y>`), `.github/workflows/build.yml` (`DOTNET_VERSION`) |
 | **.NET Aspire** | All `Aspire.Hosting.*` entries in `Directory.Packages.props` **and** the `Aspire.AppHost.Sdk` version in `src/NetCoreAngularApp.Template.AppHost/NetCoreAngularApp.Template.AppHost.csproj` must be the same version, **and** `docs/tech-stack.md` (Aspire table) |
 

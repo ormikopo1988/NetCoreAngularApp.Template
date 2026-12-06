@@ -90,6 +90,8 @@
 | Jasmine | 5.1.x | Test framework |
 | karma-chrome-launcher | 3.2.x | Browser launcher |
 | karma-coverage | 2.2.x | Coverage reporting |
+| ESLint + angular-eslint | 9.x / 19.x | Linting (`eslint.config.js`, flat config) |
+| Prettier | 3.x | Formatting (`.prettierrc.json`) |
 
 ## Code Quality
 
@@ -113,7 +115,7 @@
 | Technology | Purpose |
 |-----------|---------|
 | GitHub Actions | CI/CD pipeline |
-| `build.yml` | Build, test, SonarCloud, Snyk |
+| `build.yml` | Build, test, format/lint checks, clean-tree check, SonarCloud, Snyk |
 | `azure-dev.yml` | Azure deployment with azd |
 | `codeql.yml` | CodeQL security analysis |
 | `jekyll-gh-pages.yml` | Documentation site |
