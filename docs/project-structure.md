@@ -97,6 +97,7 @@ AppHost (Aspire Orchestrator)
 | `Directory.Build.props` | Sets TargetFramework (net10.0), enables nullable, treats warnings as errors |
 | `Directory.Packages.props` | Central package version management (45+ packages) |
 | `.editorconfig` | Code style and formatting rules |
+| `.gitattributes` | Line endings: LF in the repository, CRLF checkout for `*.cs`, LF for `*.sh` |
 | `azure.yaml` | Azure Developer CLI app definition (App Service host) |
 | `nuget.config` | NuGet package source configuration |
 

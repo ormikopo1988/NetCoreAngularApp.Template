@@ -12,5 +12,21 @@
          obj/Debug as a dangling entry during directory traversal. Moving it here
          keeps the Angular source tree clean regardless of dotnet build ordering. -->
     <BaseIntermediateOutputPath>$(MSBuildProjectDirectory)\..\..\obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <!-- The SDK's own RunNpmInstall target runs a plain `npm install`, which rewrites
+         package-lock.json whenever the local npm version differs from the one that wrote
+         the lock (npm 10 vs npm 11 disagree on optional peer entries). That leaves the tree
+         dirty after `dotnet build`. Turn it off and run NpmInstallNoSave below instead. -->
+    <ShouldRunNpmInstall>false</ShouldRunNpmInstall>
   </PropertyGroup>
+
+  <!-- Same trigger as the SDK's RunNpmInstall (package.json newer than the lock, or no
+       node_modules), but the no-save flag never writes package.json or package-lock.json.
+       Change the lock deliberately with `npm install` under Node 24 / npm 11; CI checks
+       it with `npm ci`. -->
+  <Target Name="NpmInstallNoSave" BeforeTargets="RunNpmInstall" DependsOnTargets="PreNpmInstallCheck"
+          Inputs="$(PackageJsonDirectory)\package.json" Outputs="$(NpmInstallCheck)">
+    <Message Importance="high" Text="Restoring dependencies using npm install (no-save)..." />
+    <Exec WorkingDirectory="$(PackageJsonDirectory)" Command="npm install --no-save --no-audit --no-fund" />
+    <Touch Files="$(NpmInstallCheck)" AlwaysCreate="true" />
+  </Target>
 </Project>
