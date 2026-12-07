@@ -76,7 +76,6 @@ Rules and brakes with no automated check yet. Review verdicts ("rules wanted and
 | Check | Guards | Planned carrier |
 | --- | --- | --- |
 | `arch` | [Layer direction](#layer-direction), [Errors travel as results](#errors-travel-as-results) (no ASP.NET Core types in Application) | NetArchTest.Rules in `tests/NetCoreAngularApp.Template.Architecture.Tests` |
-| `ef-pending` | Model and migrations agree | `dotnet ef migrations has-pending-model-changes`, `dotnet-ef` pinned in `.config/dotnet-tools.json` |
 | Secrets in CI | No secrets committed, checked on every PR (the umbrella's `secrets` id runs locally only) | `gitleaks/gitleaks-action` in the PR check |
 | Unit has tests | Each `Application/<Feature>/` and `Domain/Entities/` unit has a matching test folder | `scripts/check-unit-tests.sh` |
 | Clock | [Inject the clock](#inject-the-clock) | Banned-API analyzer (`BannedSymbols.txt` for `DateTime.Now`/`UtcNow`, `DateTimeOffset.Now`/`UtcNow`) outside seed data |

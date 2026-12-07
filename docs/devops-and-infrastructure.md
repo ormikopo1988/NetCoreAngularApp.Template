@@ -24,7 +24,7 @@
 13. Fail if `git status --porcelain` is not empty (build and tests must not change or leave files)
 14. Optionally publish build artifacts:
     - Website zip (published .NET app)
-    - EF Core migrations bundle
+    - EF Core migrations bundle (`dotnet tool restore` installs `dotnet-ef` from `.config/dotnet-tools.json`)
 
 > **Note — Angular build and MSBuild artifacts**: `dotnet build` processes the `.esproj` project and writes MSBuild intermediate files to `obj/` by default. The Angular TypeScript compiler crashes with a fatal `TS500 ENOENT` if it encounters those files during directory traversal. To prevent this, `BaseIntermediateOutputPath` is set in `NetCoreAngularApp.Template.Client.esproj` to redirect MSBuild output to `{repo_root}/obj/NetCoreAngularApp.Template.Client/`, keeping the Angular source tree clean regardless of dotnet build ordering.
 
@@ -183,4 +183,4 @@ The `AppHost` project orchestrates local development:
 | ESLint (angular-eslint) | GitHub Actions (build.yml) | Client lint (`npm run lint`) |
 | Warnings as Errors | Build (Directory.Build.props) | Strict compilation |
 | `.githooks/pre-commit` | Local, on `git commit` (installed by `dotnet restore` outside GitHub Actions) | `dotnet format whitespace` on staged `.cs` files, Prettier on staged client files, file size on all staged files; about 2 s |
-| `scripts/check.sh` | Local (Linux, Git Bash) | Runs restore, build, backend tests, `dotnet format`, Prettier, ESLint, Angular tests and build, file size (`scripts/check-file-size.sh`), gitleaks secret scan (`scripts/check-secrets.sh`); failures only with a fix line, then a clean-tree check (`--list`, `--quick`, ids) |
+| `scripts/check.sh` | Local (Linux, Git Bash) | Runs restore, build, backend tests, `dotnet format`, Prettier, ESLint, Angular tests and build, file size (`scripts/check-file-size.sh`), EF model/migration agreement (`dotnet ef migrations has-pending-model-changes` via the pinned tool), gitleaks secret scan (`scripts/check-secrets.sh`); failures only with a fix line, then a clean-tree check (`--list`, `--quick`, ids) |

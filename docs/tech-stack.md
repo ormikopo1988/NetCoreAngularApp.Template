@@ -7,7 +7,8 @@
 | .NET | 10.0 (SDK 10.0.100) | Runtime and SDK |
 | ASP.NET Core | 10.0 | Web API framework |
 | C# | 13 | Programming language |
-| Entity Framework Core | 10.0.5 | ORM / data access |
+| Entity Framework Core | 10.0.8 | ORM / data access |
+| dotnet-ef | 10.0.8 | EF Core CLI, pinned in `.config/dotnet-tools.json` at the runtime version (`dotnet tool restore`) |
 | Npgsql | 10.0.1 | PostgreSQL EF Core provider |
 | EFCore.NamingConventions | 10.0.1 | Snake_case database naming |
 

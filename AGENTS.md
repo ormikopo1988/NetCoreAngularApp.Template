@@ -59,6 +59,7 @@ cd src/NetCoreAngularApp.Template.Client && npm run format
 cd src/NetCoreAngularApp.Template.Client && npm test
 
 # EF Core migrations (from repo root)
+dotnet tool restore   # dotnet-ef pinned in .config/dotnet-tools.json
 dotnet ef migrations add <Name> --project src/NetCoreAngularApp.Template.Migrations --startup-project src/NetCoreAngularApp.Template.Api
 dotnet ef database update --project src/NetCoreAngularApp.Template.Migrations --startup-project src/NetCoreAngularApp.Template.Api
 ```
@@ -67,7 +68,7 @@ dotnet ef database update --project src/NetCoreAngularApp.Template.Migrations --
 
 Run them all with `scripts/check.sh` (Bash: Linux or Git Bash) from a committed tree. It runs every id below except `npmci` (set-up, run it yourself first), in this order, runs past failures, and prints only failures, each with a `run:` or fix line; full logs go to a temp folder. `scripts/check.sh --list` prints the ids; `scripts/check.sh format eslint` runs only those; `--quick` skips `test-int`, `ngtest` and `ngbuild`. Exit 0 = all passed, 1 = a check failed, 2 = bad usage. `clean` fails on any uncommitted change, so commit before the full run.
 
-CI (`.github/workflows/build.yml`) runs the same commands except `filesize` and `secrets` (they join CI with the required PR check, spec §7 step 9), in this order, on every PR to `main` and `factory` (except PRs touching only the files in its `paths-ignore`). To run one by hand, run from the repository root unless the command says `cd`, and set `GITHUB_ACTIONS=true` for the Release build so it matches CI (see Symptoms; `scripts/check.sh` does this).
+CI (`.github/workflows/build.yml`) runs the same commands except `filesize`, `ef-pending` and `secrets` (they join CI with the required PR check, spec §7 step 9), in this order, on every PR to `main` and `factory` (except PRs touching only the files in its `paths-ignore`). To run one by hand, run from the repository root unless the command says `cd`, and set `GITHUB_ACTIONS=true` for the Release build so it matches CI (see Symptoms; `scripts/check.sh` does this).
 
 Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11, Git Bash, Docker running): cold = first run in the clone, warm = second run. CI = PR #51's Build run on `ubuntu-latest` (npm cache warm).
 
@@ -84,12 +85,15 @@ Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11
 | 9 | `ngtest` | `cd src/NetCoreAngularApp.Template.Client && npm run test:ci` (needs Chrome) | 82 s | 10 s | 20 s |
 | 10 | `ngbuild` | `mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot && cd src/NetCoreAngularApp.Template.Client && npm run build` | 17 s | 8 s | 4 s |
 | 11 | `filesize` | `scripts/check-file-size.sh`: tracked and untracked (not ignored) files over 5000 tokens (bytes/4) fail; exempt lock files, `*.Designer.cs`, `*ModelSnapshot.cs`, the dashboard bicep, `docs/factory/*.md` | <1 s | <1 s | - |
-| 12 | `secrets` | `scripts/check-secrets.sh`: gitleaks over the commits since the merge base with `main`, plus staged and unstaged changes (not untracked files); `gitleaks` from PATH (v8.19+), else Docker image `zricethezav/gitleaks:v8.30.1` (pinned, see `docs/tech-stack.md`); `--all` scans full history | 8 s ² | 8 s | - |
-| 13 | `clean` | `git status --porcelain` prints nothing | 1 s | 1 s | <1 s |
+| 12 | `ef-pending` | `dotnet tool restore && dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/NetCoreAngularApp.Template.Migrations -s src/NetCoreAngularApp.Template.Api` (pinned `dotnet-ef`, never a global one) | 10 s ³ | 6 s | - |
+| 13 | `secrets` | `scripts/check-secrets.sh`: gitleaks over the commits since the merge base with `main`, plus staged and unstaged changes (not untracked files); `gitleaks` from PATH (v8.19+), else Docker image `zricethezav/gitleaks:v8.30.1` (pinned, see `docs/tech-stack.md`); `--all` scans full history | 8 s ² | 8 s | - |
+| 14 | `clean` | `git status --porcelain` prints nothing | 1 s | 1 s | <1 s |
 
 ¹ CI runs restore, build and all backend tests in one SonarCloud-wrapped step: 86 s together. Whole list warm, without `npmci`: about 80 s on the laptop, about 2 min in CI. `npm ci` deletes `node_modules` first, so it costs the same every time; skip it when `package-lock.json` has not changed (the solution build runs `npm install --no-save` itself when `node_modules` is missing or `package.json` changed). CI also runs Snyk (about 20 s) and SonarCloud when their tokens are set.
 
 ² Docker with the gitleaks image already pulled, measured 2026-12-08. Accepted findings go in `.gitleaksignore` by fingerprint (a protected path: a human adds them).
+
+³ Builds in Debug when run alone; after `build` it adds `-c Release --no-build`. Measured 2026-12-08.
 
 **Pre-commit hook.** `.githooks/pre-commit` runs `dotnet format whitespace` on staged `.cs` files, Prettier on staged client files and `scripts/check-file-size.sh` on all staged files (about 2 s) and refuses the commit on a failure, printing the fix command. `dotnet restore` (or any build that restores) installs it by setting `core.hooksPath=.githooks`, except when `GITHUB_ACTIONS` is set. Check it is active: `git rev-parse --git-path hooks` prints `.githooks`. It checks the working-tree copy of each staged file; the full `format` check also covers analyzer style rules the hook skips.
 
@@ -120,6 +124,8 @@ Leave the rest of this list alone unless the issue you are working on names the 
 | Angular build crashes with `TS500` `ENOENT` under `obj/Debug` | MSBuild output landed inside the client folder | Keep `BaseIntermediateOutputPath` in the `.esproj` (see Angular below) |
 | Integration tests fail before any test runs, Testcontainers cannot reach Docker | Docker is not running | Start Docker; unit tests (step 4) do not need it |
 | `npm run test:ci` cannot start the browser | No Chrome or Chromium installed | Install Chrome, or set `CHROME_BIN` to a Chromium binary |
+| `ef-pending`: `Changes have been made to the model since the last migration` | Model changed with no migration | Add one (`dotnet ef migrations add`, Other Commands) |
+| `dotnet ef` warns its version is older than the runtime | A global `dotnet-ef` ran, not the pinned one | `dotnet tool restore` |
 | `git rev-parse --git-path hooks` prints `.git/hooks`; commits are not checked | Restore has not run in this clone, or ran with `GITHUB_ACTIONS` set | `dotnet restore ./NetCoreAngularApp.Template.sln`, or `git config core.hooksPath .githooks` |
 | `clean` step lists a file after tests | A build or test wrote into the repository | Delete the output and add it to `.gitignore`, or make the test write to a temp folder |
 
@@ -227,7 +233,7 @@ Some versions live in multiple places and must be bumped together. When changing
 
 | Concern | Locations |
 |---|---|
-| **EF Core runtime ↔ tooling** | `Directory.Packages.props` (`Microsoft.EntityFrameworkCore`, `Microsoft.EntityFrameworkCore.Tools`) **and** `.github/workflows/build.yml` (`dotnet tool install dotnet-ef --version <X.Y.Z>`) |
+| **EF Core runtime ↔ tooling** | `Directory.Packages.props` (`Microsoft.EntityFrameworkCore`, `Microsoft.EntityFrameworkCore.Tools`) **and** `.config/dotnet-tools.json` (`dotnet-ef` `version`), **and** `docs/tech-stack.md` (Backend table) |
 | **Node.js** | `.github/workflows/build.yml` (`node-version`), `src/NetCoreAngularApp.Template.Api/Dockerfile` (`setup_<X>.x`), `docs/tech-stack.md` (Frontend table), `docs/devops-and-infrastructure.md` (Dockerfile stage table and `package-lock.json` note), this file (Quick Reference "SDK", Checks `npmci` row, Symptoms) |
 | **.NET SDK / target framework** | `global.json`, `Directory.Build.props` (`<TargetFramework>`), `src/NetCoreAngularApp.Template.Api/Dockerfile` (`dotnet/aspnet:<X.Y>`, `dotnet/sdk:<X.Y>`), `.github/workflows/build.yml` (`DOTNET_VERSION`) |
 | **.NET Aspire** | All `Aspire.Hosting.*` entries in `Directory.Packages.props` **and** the `Aspire.AppHost.Sdk` version in `src/NetCoreAngularApp.Template.AppHost/NetCoreAngularApp.Template.AppHost.csproj` must be the same version, **and** `docs/tech-stack.md` (Aspire table) |
