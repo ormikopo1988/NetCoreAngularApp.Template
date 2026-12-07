@@ -17,7 +17,6 @@
   },
   "private": true,
   "dependencies": {
-    "@angular/animations": "^21.2.27",
     "@angular/common": "^21.2.27",
     "@angular/compiler": "^21.2.27",
     "@angular/core": "^21.2.27",
@@ -25,7 +24,6 @@
     "@angular/platform-browser": "^21.2.27",
     "@angular/platform-browser-dynamic": "^21.2.27",
     "@angular/router": "^21.2.27",
-    "jest-editor-support": "*",
     "run-script-os": "*",
     "rxjs": "~7.8.2",
     "tslib": "^2.3.0",
