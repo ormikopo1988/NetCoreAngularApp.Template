@@ -23,9 +23,9 @@ interface PaginatedList<T> {
   standalone: false,
 })
 export class AppComponent implements OnInit {
-  public forecasts: WeatherForecast[] = [];
+  public forecasts?: WeatherForecast[];
 
-  private http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
 
   ngOnInit() {
     this.getForecasts();
