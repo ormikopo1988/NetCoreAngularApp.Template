@@ -107,13 +107,14 @@ check_filesize() { scripts/check-file-size.sh; }
 check_secrets() { scripts/check-secrets.sh; }
 
 # dotnet-ef comes from the tool manifest (.config/dotnet-tools.json), never a global install,
-# so its version matches the EF Core runtime. Reuses this run's Release build when there is one.
+# so its version matches the EF Core runtime. Release like the other checks; reuses this run's build.
 check_ef-pending() {
   build_ok || return 1
   dotnet tool restore || return 1
-  local flags=()
-  [ "$BUILT" = 1 ] && flags=(--configuration Release --no-build)
-  GITHUB_ACTIONS=true dotnet tool run dotnet-ef migrations has-pending-model-changes     -p "$MIGRATIONS" -s "$API" "${flags[@]}"
+  local no_build=()
+  [ "$BUILT" = 1 ] && no_build=(--no-build)
+  GITHUB_ACTIONS=true dotnet tool run dotnet-ef migrations has-pending-model-changes \
+    -p "$MIGRATIONS" -s "$API" --configuration Release "${no_build[@]}"
 }
 
 check_clean() {
@@ -152,8 +153,10 @@ fix_line() {
     ngbuild) echo "fix the build errors above, then run: scripts/check.sh ngbuild" ;;
     filesize) echo "split each file above by feature, then run: scripts/check.sh filesize" ;;
     ef-pending)
-      if grep -q -i -E 'manifest|dotnet tool restore|could not execute|could not be found' "$log" 2>/dev/null; then
+      if grep -q -i -E 'Cannot find a (manifest file|tool in the manifest)|dotnet tool restore' "$log" 2>/dev/null; then
         echo "run: dotnet tool restore  (needs .config/dotnet-tools.json pinning dotnet-ef at the EF Core runtime version), then run: scripts/check.sh ef-pending"
+      elif grep -q '^Build failed' "$log" 2>/dev/null; then
+        echo "fix the build first (see: scripts/check.sh build), then run: scripts/check.sh ef-pending"
       else
         echo "add a migration for the model change: dotnet tool run dotnet-ef migrations add <Name> -p $MIGRATIONS -s $API; then run: scripts/check.sh ef-pending"
       fi

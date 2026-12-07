@@ -93,7 +93,7 @@ Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11
 
 ² Docker with the gitleaks image already pulled, measured 2026-12-08. Accepted findings go in `.gitleaksignore` by fingerprint (a protected path: a human adds them).
 
-³ Builds in Debug when run alone; after `build` it adds `-c Release --no-build`. Measured 2026-12-08.
+³ `check.sh` adds `-c Release`, plus `--no-build` after `build` in the same run. Measured 2026-12-08.
 
 **Pre-commit hook.** `.githooks/pre-commit` runs `dotnet format whitespace` on staged `.cs` files, Prettier on staged client files and `scripts/check-file-size.sh` on all staged files (about 2 s) and refuses the commit on a failure, printing the fix command. `dotnet restore` (or any build that restores) installs it by setting `core.hooksPath=.githooks`, except when `GITHUB_ACTIONS` is set. Check it is active: `git rev-parse --git-path hooks` prints `.githooks`. It checks the working-tree copy of each staged file; the full `format` check also covers analyzer style rules the hook skips.
 
