@@ -17,7 +17,7 @@ MAX_TOKENS=5000
 
 exempt() {
   case "$1" in
-    package-lock.json | */package-lock.json | packages.lock.json | */packages.lock.json) return 0 ;;
+    package-lock.json | */package-lock.json) return 0 ;;
     *.Designer.cs | *ModelSnapshot.cs) return 0 ;;
     infra/core/monitor/applicationinsights-dashboard.bicep) return 0 ;;
     docs/factory/*.md) return 0 ;;
@@ -44,6 +44,8 @@ done
 [ "${#measured[@]}" -eq 0 ] && exit 0
 
 # One stat call per batch, not one process per file (process start-up is slow in Git Bash).
+sizes="$(printf '%s\0' "${measured[@]}" | xargs -0 stat -c '%s %n' --)" || exit 1
+
 failed=0
 while IFS=' ' read -r bytes file; do
   tokens=$((bytes / 4))
@@ -51,6 +53,6 @@ while IFS=' ' read -r bytes file; do
     echo "$file: ~$tokens tokens (bytes/4), limit $MAX_TOKENS. Split by feature into smaller files."
     failed=1
   fi
-done < <(printf '%s\0' "${measured[@]}" | xargs -0 stat -c '%s %n' --)
+done <<<"$sizes"
 
 exit "$failed"

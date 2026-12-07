@@ -7,7 +7,7 @@
 # The change: the commits since the merge base with main (origin/main when present; the full
 # history of HEAD when on main or no main exists), plus staged and unstaged changes to tracked
 # files. Untracked files are not scanned; stage them first.
-# Runs `gitleaks` from PATH, else the zricethezav/gitleaks:latest image through Docker.
+# Runs `gitleaks` from PATH (v8.19 or later: `git --staged`), else the pinned image through Docker.
 # Accepted findings are listed by fingerprint in .gitleaksignore. Findings are redacted.
 # Exit: 0 no leaks, 1 leaks found or gitleaks could not run, 2 bad usage.
 
@@ -16,7 +16,8 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 
-IMAGE="zricethezav/gitleaks:latest"
+# Pinned: a new gitleaks release can change rules or flags. Bump on purpose (docs/tech-stack.md too).
+IMAGE="zricethezav/gitleaks:v8.30.1"
 
 ALL=0
 for arg in "$@"; do

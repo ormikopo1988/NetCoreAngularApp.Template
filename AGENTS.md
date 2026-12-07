@@ -84,7 +84,7 @@ Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11
 | 9 | `ngtest` | `cd src/NetCoreAngularApp.Template.Client && npm run test:ci` (needs Chrome) | 82 s | 10 s | 20 s |
 | 10 | `ngbuild` | `mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot && cd src/NetCoreAngularApp.Template.Client && npm run build` | 17 s | 8 s | 4 s |
 | 11 | `filesize` | `scripts/check-file-size.sh`: tracked and untracked (not ignored) files over 5000 tokens (bytes/4) fail; exempt lock files, `*.Designer.cs`, `*ModelSnapshot.cs`, the dashboard bicep, `docs/factory/*.md` | <1 s | <1 s | - |
-| 12 | `secrets` | `scripts/check-secrets.sh`: gitleaks over the commits since the merge base with `main`, plus staged and unstaged changes (not untracked files); `gitleaks` from PATH, else Docker image `zricethezav/gitleaks:latest`; `--all` scans full history | 8 s ² | 8 s | - |
+| 12 | `secrets` | `scripts/check-secrets.sh`: gitleaks over the commits since the merge base with `main`, plus staged and unstaged changes (not untracked files); `gitleaks` from PATH (v8.19+), else Docker image `zricethezav/gitleaks:v8.30.1` (pinned, see `docs/tech-stack.md`); `--all` scans full history | 8 s ² | 8 s | - |
 | 13 | `clean` | `git status --porcelain` prints nothing | 1 s | 1 s | <1 s |
 
 ¹ CI runs restore, build and all backend tests in one SonarCloud-wrapped step: 86 s together. Whole list warm, without `npmci`: about 80 s on the laptop, about 2 min in CI. `npm ci` deletes `node_modules` first, so it costs the same every time; skip it when `package-lock.json` has not changed (the solution build runs `npm install --no-save` itself when `node_modules` is missing or `package.json` changed). CI also runs Snyk (about 20 s) and SonarCloud when their tokens are set.

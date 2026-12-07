@@ -100,6 +100,7 @@
 | SonarAnalyzer.CSharp | 10.23.0 | Static analysis (.NET) |
 | SonarCloud | - | Continuous code quality |
 | Snyk | - | Dependency vulnerability scanning |
+| gitleaks | 8.30.1 | Secret scanning (`scripts/check-secrets.sh`; binary on PATH or the pinned Docker image) |
 | CodeQL | - | Security vulnerability scanning |
 
 ## Containerization

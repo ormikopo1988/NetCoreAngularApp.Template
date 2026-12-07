@@ -56,7 +56,7 @@ fi
 
 if [ "${#staged_files[@]}" -gt 0 ]; then
   if ! scripts/check-file-size.sh "${staged_files[@]}"; then
-    fail "filesize" "split each file above by feature into files under 5000 tokens (20000 bytes)"
+    fail "filesize" "split each file above by feature"
   fi
 fi
 
