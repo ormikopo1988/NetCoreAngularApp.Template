@@ -3,6 +3,7 @@
 #
 #   C# (*.cs)            dotnet format whitespace (folder mode, .editorconfig rules)
 #   Client files         Prettier --check (src/NetCoreAngularApp.Template.Client)
+#   All files            file size, 5000 tokens (scripts/check-file-size.sh)
 #
 # Installed by `dotnet restore` outside CI (Directory.Build.targets sets
 # core.hooksPath=.githooks). Verify: `git rev-parse --git-path hooks` prints .githooks.
@@ -15,9 +16,11 @@ cd "$ROOT" || exit 1
 
 CLIENT="src/NetCoreAngularApp.Template.Client"
 
+staged_files=()
 cs_files=()
 client_files=()
 while IFS= read -r -d '' file; do
+  staged_files+=("$file")
   case "$file" in
     *.cs) cs_files+=("$file") ;;
   esac
@@ -30,7 +33,7 @@ failed=0
 
 fail() {
   echo "pre-commit: $1 failed"
-  echo "  run: $2"
+  echo "  $2"
   echo "  then: git add the fixed files and commit again"
   echo
   failed=1
@@ -38,16 +41,22 @@ fail() {
 
 if [ "${#cs_files[@]}" -gt 0 ]; then
   if ! dotnet format whitespace --folder --verify-no-changes --include "${cs_files[@]}"; then
-    fail "format" "dotnet format whitespace --folder --include$(printf ' %q' "${cs_files[@]}")"
+    fail "format" "run: dotnet format whitespace --folder --include$(printf ' %q' "${cs_files[@]}")"
   fi
 fi
 
 if [ "${#client_files[@]}" -gt 0 ]; then
   prettier="$CLIENT/node_modules/.bin/prettier"
   if [ ! -x "$prettier" ]; then
-    fail "prettier" "cd $CLIENT && npm ci --ignore-scripts --no-audit --no-fund  ($CLIENT/node_modules is missing; needs npm 11, under npm 10: npx -y npm@11 ci --ignore-scripts --no-audit --no-fund)"
+    fail "prettier" "run: cd $CLIENT && npm ci --ignore-scripts --no-audit --no-fund  ($CLIENT/node_modules is missing; needs npm 11, under npm 10: npx -y npm@11 ci --ignore-scripts --no-audit --no-fund)"
   elif ! (cd "$CLIENT" && node_modules/.bin/prettier --check --ignore-unknown -- "${client_files[@]}"); then
-    fail "prettier" "cd $CLIENT && npm run format"
+    fail "prettier" "run: cd $CLIENT && npm run format"
+  fi
+fi
+
+if [ "${#staged_files[@]}" -gt 0 ]; then
+  if ! scripts/check-file-size.sh "${staged_files[@]}"; then
+    fail "filesize" "split each file above by feature into files under 5000 tokens (20000 bytes)"
   fi
 fi
 

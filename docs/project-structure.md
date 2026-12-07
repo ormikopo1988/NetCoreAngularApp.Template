@@ -35,10 +35,12 @@ NetCoreAngularApp.Template/
 │       └── api.bicep                  # API-specific infrastructure
 │
 ├── scripts/
-│   └── check.sh                       # Umbrella check: every check, failures only (see AGENTS.md "Checks")
+│   ├── check.sh                       # Umbrella check: every check, failures only (see AGENTS.md "Checks")
+│   ├── check-file-size.sh             # filesize: files over 5000 tokens (bytes/4) fail
+│   └── check-secrets.sh               # secrets: gitleaks over the change (binary or Docker image)
 │
 ├── .githooks/
-│   └── pre-commit                     # Format + Prettier on staged files; installed by restore (core.hooksPath)
+│   └── pre-commit                     # Format + Prettier + file size on staged files; installed by restore (core.hooksPath)
 │
 ├── .github/                           # GitHub configuration
 │   ├── workflows/

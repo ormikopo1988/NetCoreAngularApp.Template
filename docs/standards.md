@@ -77,9 +77,7 @@ Rules and brakes with no automated check yet. Review verdicts ("rules wanted and
 | --- | --- | --- |
 | `arch` | [Layer direction](#layer-direction), [Errors travel as results](#errors-travel-as-results) (no ASP.NET Core types in Application) | NetArchTest.Rules in `tests/NetCoreAngularApp.Template.Architecture.Tests` |
 | `ef-pending` | Model and migrations agree | `dotnet ef migrations has-pending-model-changes`, `dotnet-ef` pinned in `.config/dotnet-tools.json` |
-| `filesize` | No tracked file over ~5000 tokens (bytes / 4), with the spec's exemptions | `scripts/check-file-size.sh` |
-| Pre-commit file size | File size on staged files before commit (format and Prettier already run there) | `.githooks/pre-commit` calling the `filesize` check |
-| `secrets` | No secrets committed | gitleaks in the umbrella and the PR check |
+| Secrets in CI | No secrets committed, checked on every PR (the umbrella's `secrets` id runs locally only) | `gitleaks/gitleaks-action` in the PR check |
 | Unit has tests | Each `Application/<Feature>/` and `Domain/Entities/` unit has a matching test folder | `scripts/check-unit-tests.sh` |
 | Clock | [Inject the clock](#inject-the-clock) | Banned-API analyzer (`BannedSymbols.txt` for `DateTime.Now`/`UtcNow`, `DateTimeOffset.Now`/`UtcNow`) outside seed data |
 | Pagination bounds | [Parse at the edge](#parse-at-the-edge), [Paginate every list endpoint](#paginate-every-list-endpoint) | Range validation on `BasePaginationQuery` plus an API test that a list endpoint rejects `PageSize=0` |

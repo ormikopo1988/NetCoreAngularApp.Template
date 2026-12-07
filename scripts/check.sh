@@ -22,7 +22,7 @@ UNIT_TESTS=(
 )
 INT_TESTS=tests/NetCoreAngularApp.Template.Application.Tests.Integration
 
-ALL_IDS=(restore build test-unit test-int format prettier eslint ngtest ngbuild clean)
+ALL_IDS=(restore build test-unit test-int format prettier eslint ngtest ngbuild filesize secrets clean)
 QUICK_SKIP=" test-int ngtest ngbuild "
 
 usage() {
@@ -101,6 +101,9 @@ check_ngbuild() {
   need_node_modules && mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot && (cd "$CLIENT" && npm run build)
 }
 
+check_filesize() { scripts/check-file-size.sh; }
+check_secrets() { scripts/check-secrets.sh; }
+
 check_clean() {
   local status
   status="$(git status --porcelain)" || return 1
@@ -135,6 +138,14 @@ fix_line() {
     eslint) echo "fix the lint errors above (try: cd $CLIENT && npx eslint . --fix), then run: scripts/check.sh eslint" ;;
     ngtest) echo "fix the failing tests (no Chrome? install it or set CHROME_BIN), then run: scripts/check.sh ngtest" ;;
     ngbuild) echo "fix the build errors above, then run: scripts/check.sh ngbuild" ;;
+    filesize) echo "split each file above by feature into files under 5000 tokens (20000 bytes), then run: scripts/check.sh filesize" ;;
+    secrets)
+      if grep -q 'gitleaks is not installed' "$log" 2>/dev/null; then
+        echo "install gitleaks (https://github.com/gitleaks/gitleaks) or start Docker, then run: scripts/check.sh secrets"
+      else
+        echo "remove each secret above (rotate it if real; a committed one must leave the branch history, not just the tree); a false positive goes in .gitleaksignore by its Fingerprint, which a human must add. Then run: scripts/check.sh secrets"
+      fi
+      ;;
     clean) echo "commit your own changes before checking; if a build or test wrote the file, delete it and add it to .gitignore or make it write to a temp folder (package-lock.json rewritten? run: git checkout -- $CLIENT/package-lock.json)" ;;
   esac
 }
