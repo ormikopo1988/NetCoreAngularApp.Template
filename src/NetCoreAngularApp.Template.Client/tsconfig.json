@@ -18,8 +18,7 @@
     "module": "ES2022",
     "useDefineForClassFields": false,
     "importHelpers": true,
-    "target": "ES2022",
-    "lib": ["ES2022", "dom"]
+    "target": "ES2022"
   },
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,
