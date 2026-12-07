@@ -71,7 +71,7 @@ A value computable from other stored values is computed, not persisted or copied
 
 ## Checks to build
 
-Rules and brakes with no automated check yet. Review verdicts ("rules wanted and not found") and retro add lines here; a line goes away when its check lands. Lines in `code` font use the planned `scripts/check.sh` ids (spec §4); the others have no id yet.
+Rules and brakes with no automated check yet. Review verdicts ("rules wanted and not found") and retro add lines here; a line goes away when its check lands. Lines in `code` font are ids `scripts/check.sh` will get (spec §4); the others have no id yet.
 
 | Check | Guards | Planned carrier |
 | --- | --- | --- |
@@ -79,7 +79,6 @@ Rules and brakes with no automated check yet. Review verdicts ("rules wanted and
 | `ef-pending` | Model and migrations agree | `dotnet ef migrations has-pending-model-changes`, `dotnet-ef` pinned in `.config/dotnet-tools.json` |
 | `filesize` | No tracked file over ~5000 tokens (bytes / 4), with the spec's exemptions | `scripts/check-file-size.sh` |
 | `secrets` | No secrets committed | gitleaks in the umbrella and the PR check |
-| Umbrella | One command runs every check, failures only, each with a fix line, then a clean-tree check | `scripts/check.sh` (`--list`, `--quick`) |
 | Pre-commit hook | Format, Prettier, file size on staged files before commit | `.githooks/pre-commit`, `core.hooksPath` set on restore |
 | Unit has tests | Each `Application/<Feature>/` and `Domain/Entities/` unit has a matching test folder | `scripts/check-unit-tests.sh` |
 | Clock | [Inject the clock](#inject-the-clock) | Banned-API analyzer (`BannedSymbols.txt` for `DateTime.Now`/`UtcNow`, `DateTimeOffset.Now`/`UtcNow`) outside seed data |

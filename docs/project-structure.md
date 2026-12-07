@@ -34,6 +34,9 @@ NetCoreAngularApp.Template/
 │   └── services/
 │       └── api.bicep                  # API-specific infrastructure
 │
+├── scripts/
+│   └── check.sh                       # Umbrella check: every check, failures only (see AGENTS.md "Checks")
+│
 ├── .github/                           # GitHub configuration
 │   ├── workflows/
 │   │   ├── build.yml                  # CI: build, test, SonarCloud, Snyk

@@ -65,7 +65,9 @@ dotnet ef database update --project src/NetCoreAngularApp.Template.Migrations --
 
 ## Checks (run before you push)
 
-CI (`.github/workflows/build.yml`) runs these, in this order, on every PR to `main` and `factory` (except PRs touching only the files in its `paths-ignore`); run the same before pushing. Run from the repository root unless the command says `cd`. Set `GITHUB_ACTIONS=true` for the Release build so it matches CI (see Symptoms). Ids `restore` to `ngbuild` are the planned `scripts/check.sh` ids; `npmci` is set-up and `clean` the umbrella's final step (not built yet; see `docs/standards.md#checks-to-build`).
+Run them all with `scripts/check.sh` (Bash: Linux or Git Bash) from a committed tree. It runs every id below except `npmci` (set-up, run it yourself first), in this order, runs past failures, and prints only failures, each with a `run:` or fix line; full logs go to a temp folder. `scripts/check.sh --list` prints the ids; `scripts/check.sh format eslint` runs only those; `--quick` skips `test-int`, `ngtest` and `ngbuild`. Exit 0 = all passed, 1 = a check failed, 2 = bad usage. `clean` fails on any uncommitted change, so commit before the full run.
+
+CI (`.github/workflows/build.yml`) runs the same commands, in this order, on every PR to `main` and `factory` (except PRs touching only the files in its `paths-ignore`). To run one by hand, run from the repository root unless the command says `cd`, and set `GITHUB_ACTIONS=true` for the Release build so it matches CI (see Symptoms; `scripts/check.sh` does this).
 
 Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11, Git Bash, Docker running): cold = first run in the clone, warm = second run. CI = PR #51's Build run on `ubuntu-latest` (npm cache warm).
 

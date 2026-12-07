@@ -182,3 +182,4 @@ The `AppHost` project orchestrates local development:
 | Prettier | GitHub Actions (build.yml) | Client formatting check (`npm run format:check`) |
 | ESLint (angular-eslint) | GitHub Actions (build.yml) | Client lint (`npm run lint`) |
 | Warnings as Errors | Build (Directory.Build.props) | Strict compilation |
+| `scripts/check.sh` | Local (Linux, Git Bash) | Runs restore, build, backend tests, `dotnet format`, Prettier, ESLint, Angular tests and build; failures only with a fix line, then a clean-tree check (`--list`, `--quick`, ids) |
