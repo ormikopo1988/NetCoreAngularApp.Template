@@ -38,14 +38,14 @@ fail() {
 
 if [ "${#cs_files[@]}" -gt 0 ]; then
   if ! dotnet format whitespace --folder --verify-no-changes --include "${cs_files[@]}"; then
-    fail "format" "dotnet format whitespace --folder --include ${cs_files[*]}"
+    fail "format" "dotnet format whitespace --folder --include$(printf ' %q' "${cs_files[@]}")"
   fi
 fi
 
 if [ "${#client_files[@]}" -gt 0 ]; then
   prettier="$CLIENT/node_modules/.bin/prettier"
   if [ ! -x "$prettier" ]; then
-    fail "prettier" "cd $CLIENT && npm ci --ignore-scripts --no-audit --no-fund  ($CLIENT/node_modules is missing)"
+    fail "prettier" "cd $CLIENT && npm ci --ignore-scripts --no-audit --no-fund  ($CLIENT/node_modules is missing; needs npm 11, under npm 10: npx -y npm@11 ci --ignore-scripts --no-audit --no-fund)"
   elif ! (cd "$CLIENT" && node_modules/.bin/prettier --check --ignore-unknown -- "${client_files[@]}"); then
     fail "prettier" "cd $CLIENT && npm run format"
   fi
