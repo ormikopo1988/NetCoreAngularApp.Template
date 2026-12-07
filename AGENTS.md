@@ -13,8 +13,8 @@ Full-stack .NET 10 + Angular 19 template following Clean Architecture. PostgreSQ
 - **Database**: PostgreSQL 17 (snake_case naming via EFCore.NamingConventions)
 - **Package versions**: Centralized in `Directory.Packages.props`
 - **Build strictness**: Warnings as errors, all analyzers enabled (`Directory.Build.props`)
-- **Clean tree**: build and tests must leave `git status --porcelain` empty (CI enforces). Change `package-lock.json` only on purpose; see `docs/devops-and-infrastructure.md` for why and with which npm
-- **Standards**: [`docs/standards.md`](docs/standards.md) holds the design rules, one per `##` heading (inject the clock, errors travel as results, layer direction, ...). Follow them; cite a rule by its heading in reviews and commit messages. A rule you wanted and could not find goes on its **Checks to build** list, not into a silent exception
+- **Clean tree**: build and tests must leave `git status --porcelain` empty (CI enforces)
+- **Standards**: design rules in [`docs/standards.md`](docs/standards.md), one per `##` heading. Read it before designing a change; cite rules by heading in reviews and commits; a missing rule you wanted goes on its **Checks to build** list
 
 ## Architecture (Clean Architecture)
 
@@ -31,23 +31,13 @@ Api (Presentation) → Infrastructure → Application → Domain
 - **Api**: Controllers, global exception handler, DI composition root. References all layers.
 - **Client**: Angular SPA. Builds to `Api/wwwroot/`.
 
-## Build & Test Commands
+Dependency rule: `docs/standards.md#layer-direction`.
+
+## Other Commands
+
+The checks (build, tests, format, lint) are in **Checks** below.
 
 ```bash
-# Build entire solution
-dotnet build NetCoreAngularApp.Template.sln
-
-# Run all backend tests
-dotnet test NetCoreAngularApp.Template.sln
-
-# Run unit tests only (no Docker needed)
-dotnet test tests/NetCoreAngularApp.Template.Api.Tests.Unit
-dotnet test tests/NetCoreAngularApp.Template.Application.Tests.Unit
-dotnet test tests/NetCoreAngularApp.Template.Domain.Tests.Unit
-
-# Run integration tests (requires Docker for Testcontainers)
-dotnet test tests/NetCoreAngularApp.Template.Application.Tests.Integration
-
 # Run a single test by name
 dotnet test tests/NetCoreAngularApp.Template.Api.Tests.Unit --filter "FullyQualifiedName~GetAll_ShouldReturnForecasts_WhenCalled"
 
@@ -61,17 +51,12 @@ docker compose up --build
 docker run --name postgres -p 5432:5432 -e POSTGRES_PASSWORD=postgres -d postgres:17
 dotnet run --project src/NetCoreAngularApp.Template.Api
 
-# Check C# formatting (CI runs this; drop --verify-no-changes to fix)
-dotnet format ./NetCoreAngularApp.Template.sln --verify-no-changes --no-restore
+# Fix formatting found by the `format` / `prettier` checks
+dotnet format ./NetCoreAngularApp.Template.sln --no-restore
+cd src/NetCoreAngularApp.Template.Client && npm run format
 
-# Angular
-cd src/NetCoreAngularApp.Template.Client
-npm ci                  # install exactly what package-lock.json says (never rewrites it)
-npm run build
-npm test                # watch mode, opens Chrome
-npm run test:ci         # single run, headless (CI)
-npm run lint            # ESLint + angular-eslint
-npm run format:check    # Prettier check (npm run format to fix)
+# Angular tests in watch mode (opens Chrome)
+cd src/NetCoreAngularApp.Template.Client && npm test
 
 # EF Core migrations (from repo root)
 dotnet ef migrations add <Name> --project src/NetCoreAngularApp.Template.Migrations --startup-project src/NetCoreAngularApp.Template.Api
@@ -131,27 +116,14 @@ Leave the rest of this list alone unless the issue you are working on names the 
 
 ## Coding Conventions
 
-### C# Style (enforced via `.editorconfig` + analyzers)
-
-- **File-scoped namespaces** (`namespace Foo;` not `namespace Foo { }`)
-- **Braces required** (`csharp_prefer_braces = true:error`)
-- **4-space indentation**, CRLF line endings
-- **No `this.` qualifier** — enforced as error
-- **Language keywords** over BCL types (e.g., `int` not `Int32`)
-- **Pattern matching** preferred over `as`/`is` with null checks
-- **Expression-bodied members** for properties, indexers, operators, lambdas, accessors
-- **Block-bodied** for methods and constructors
-- **Using directives** outside namespace, system usings first
+C# style (file-scoped namespaces, braces, no `this.`, CRLF, using order, expression- vs block-bodied members) lives in `.editorconfig`; the `build` and `format` checks fail on it, and `dotnet format` fixes most of it.
 
 ### Naming
 
 | Element | Convention | Example |
 |---------|------------|---------|
 | Private fields | `_camelCase` | `_logger`, `_applicationDbContext` |
-| Parameters | `camelCase` | `queryOptions`, `ct` |
 | CancellationToken param | Always `ct` | `CancellationToken ct` |
-| Classes/Methods | `PascalCase` | `WeatherForecastService`, `GetAllAsync` |
-| Interfaces | `I` + PascalCase | `IWeatherForecastService` |
 | DTOs | `[Entity]Dto` | `WeatherForecastDto` |
 | Mapper extensions | `[Entity]Extensions` | `WeatherForecastExtensions` |
 | API routes | `api/kebab-case` | `api/weather-forecasts` |
@@ -168,21 +140,9 @@ Example: `NetCoreAngularApp.Template.Application.WeatherForecasts.Services`
 
 ## Key Patterns
 
-### Result Pattern (not exceptions)
+### Result Pattern
 
-Services return `IResult<T>`, never throw for expected errors:
-
-```csharp
-// Success
-return Results.Ok(data);
-
-// Error (caught exception)
-return Results.InternalServerError<T>(ex, LogEventId.EventName);
-```
-
-Factory methods: `Results.Ok()`, `Results.NotFound()`, `Results.ValidationFailed()`, `Results.InternalServerError()`, `Results.Unauthorized()`, `Results.BadGateway()`, `Results.Error()`
-
-Controllers convert via `.AsActionResult()` extension → maps `ErrorCode` to HTTP status + ProblemDetails.
+Rule: `docs/standards.md#errors-travel-as-results`. Factory methods: `Results.Ok()`, `Results.NotFound()`, `Results.ValidationFailed()`, `Results.InternalServerError()`, `Results.Unauthorized()`, `Results.BadGateway()`, `Results.Error()`. Error responses are RFC 7807 ProblemDetails with `traceId` and `eventId` in extensions.
 
 ### DI Registration
 
@@ -214,8 +174,7 @@ builder.Services
 
 ### Pagination
 
-- Request: `BasePaginationQuery` with `Page` and `PageSize` (both `required init`)
-- Response: `PaginatedList<T>` with `Items`, `Page`, `PageSize`, `Total`, computed `HasNextPage`
+Rule: `docs/standards.md#paginate-every-list-endpoint`. `PaginatedList<T>` carries `Items`, `Page`, `PageSize`, `Total` and computed `HasNextPage`.
 
 ### Entity Base Classes
 
@@ -225,10 +184,6 @@ builder.Services
 ### Structured Logging
 
 Define `EventId` constants in `Domain/Constants/LogEventId.cs`, grouped by feature with `#region`. Pass to both `ILogger` and `Results` factory.
-
-### Error Responses
-
-All errors follow RFC 7807 ProblemDetails with `traceId` and `eventId` in extensions.
 
 ## Testing
 
@@ -257,14 +212,6 @@ All errors follow RFC 7807 ProblemDetails with `traceId` and `eventId` in extens
 - TypeScript interfaces mirror backend DTOs
 - MSBuild intermediate output is redirected to `{repo_root}/obj/NetCoreAngularApp.Template.Client/` via `BaseIntermediateOutputPath` in the `.esproj` file. This prevents Angular 19's TypeScript compiler from encountering MSBuild artifacts (`obj/Debug`) during directory traversal, which would crash with a fatal `TS500 ENOENT` error. Do not remove this setting.
 
-## Infrastructure
-
-- **Aspire**: AppHost orchestrates API + Client + PostgreSQL + AppInsights for local dev
-- **Docker Compose**: API, PostgreSQL 17, SonarQube (local quality analysis)
-- **Azure**: Bicep IaC in `infra/` — App Service, PostgreSQL Flexible Server, Key Vault, Application Insights
-- **CI/CD**: GitHub Actions — `build.yml` (CI + SonarCloud + Snyk), `azure-dev.yml` (CD), `codeql.yml` (security)
-- **Health checks**: `/health` (full, includes DB), `/alive` (liveness)
-
 ## Version Sync Points
 
 Some versions live in multiple places and must be bumped together. When changing one of these, update **all** the listed locations in the same commit:
@@ -272,7 +219,7 @@ Some versions live in multiple places and must be bumped together. When changing
 | Concern | Locations |
 |---|---|
 | **EF Core runtime ↔ tooling** | `Directory.Packages.props` (`Microsoft.EntityFrameworkCore`, `Microsoft.EntityFrameworkCore.Tools`) **and** `.github/workflows/build.yml` (`dotnet tool install dotnet-ef --version <X.Y.Z>`) |
-| **Node.js** | `.github/workflows/build.yml` (`node-version`), `src/NetCoreAngularApp.Template.Api/Dockerfile` (`setup_<X>.x`), `docs/tech-stack.md` (Frontend table), `docs/devops-and-infrastructure.md` (Dockerfile stage table and `package-lock.json` note), this file (Quick Reference "Clean tree") |
+| **Node.js** | `.github/workflows/build.yml` (`node-version`), `src/NetCoreAngularApp.Template.Api/Dockerfile` (`setup_<X>.x`), `docs/tech-stack.md` (Frontend table), `docs/devops-and-infrastructure.md` (Dockerfile stage table and `package-lock.json` note), this file (Quick Reference "SDK", Checks `npmci` row, Symptoms) |
 | **.NET SDK / target framework** | `global.json`, `Directory.Build.props` (`<TargetFramework>`), `src/NetCoreAngularApp.Template.Api/Dockerfile` (`dotnet/aspnet:<X.Y>`, `dotnet/sdk:<X.Y>`), `.github/workflows/build.yml` (`DOTNET_VERSION`) |
 | **.NET Aspire** | All `Aspire.Hosting.*` entries in `Directory.Packages.props` **and** the `Aspire.AppHost.Sdk` version in `src/NetCoreAngularApp.Template.AppHost/NetCoreAngularApp.Template.AppHost.csproj` must be the same version, **and** `docs/tech-stack.md` (Aspire table) |
 
@@ -281,7 +228,7 @@ Some versions live in multiple places and must be bumped together. When changing
 **Keep documentation in sync with code changes.** When making changes that affect architecture, patterns, conventions, project structure, tech stack, or infrastructure:
 
 1. Update the relevant `docs/*.md` file(s) to reflect the change.
-2. Update this `CLAUDE.md` file if the change affects conventions, commands, patterns, or quick-reference information.
+2. Update this file if the change affects conventions, commands, patterns, or quick-reference information.
 3. If a change introduces a new area not covered by existing docs, create a new `docs/<topic>.md` file and add it to the references below.
 
 Documentation should stay concise and accurate — remove outdated information rather than letting it accumulate.
