@@ -11,7 +11,7 @@ describe('AppComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       declarations: [AppComponent],
-      providers: [provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+      providers: [provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()],
     }).compileComponents();
   });
 
@@ -32,7 +32,7 @@ describe('AppComponent', () => {
   it('should retrieve weather forecasts from the server', () => {
     const mockForecasts = [
       { date: '2021-10-01', temperatureC: 20, temperatureF: 68, summary: 'Mild' },
-      { date: '2021-10-02', temperatureC: 25, temperatureF: 77, summary: 'Warm' }
+      { date: '2021-10-02', temperatureC: 25, temperatureF: 77, summary: 'Warm' },
     ];
 
     component.ngOnInit();
@@ -42,5 +42,38 @@ describe('AppComponent', () => {
     req.flush({ items: mockForecasts, total: 2, pageSize: 10, page: 1, hasNextPage: false });
 
     expect(component.forecasts).toEqual(mockForecasts);
+  });
+
+  it('should show the loading message until the forecasts arrive', () => {
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.textContent).toContain('Loading...');
+    expect(element.querySelector('table')).toBeNull();
+
+    httpMock.expectOne('/api/weather-forecasts').flush({
+      items: [],
+      total: 0,
+      pageSize: 10,
+      page: 1,
+      hasNextPage: false,
+    });
+  });
+
+  it('should render one table row per forecast once they arrive', () => {
+    const mockForecasts = [
+      { date: '2021-10-01', temperatureC: 20, temperatureF: 68, summary: 'Mild' },
+      { date: '2021-10-02', temperatureC: 25, temperatureF: 77, summary: 'Warm' },
+    ];
+    fixture.detectChanges();
+
+    httpMock
+      .expectOne('/api/weather-forecasts')
+      .flush({ items: mockForecasts, total: 2, pageSize: 10, page: 1, hasNextPage: false });
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.textContent).not.toContain('Loading...');
+    expect(element.querySelectorAll('tbody tr').length).toBe(2);
   });
 });

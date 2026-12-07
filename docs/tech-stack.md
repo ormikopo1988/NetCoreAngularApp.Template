@@ -15,9 +15,9 @@
 
 | Technology | Version | Purpose |
 |-----------|---------|---------|
-| Angular | 19.2.18 | SPA framework |
-| Angular CLI | 19.2.20 | Build tooling |
-| TypeScript | 5.7.3 | Language |
+| Angular | 21.2.27 | SPA framework |
+| Angular CLI | 21.2.32 | Build tooling |
+| TypeScript | 5.9.3 | Language |
 | RxJS | 7.8.2 | Reactive programming |
 | Zone.js | 0.15.1 | Change detection |
 | Node.js | 24.x | Runtime (build and dev server) |
@@ -90,6 +90,8 @@
 | Jasmine | 5.1.x | Test framework |
 | karma-chrome-launcher | 3.2.x | Browser launcher |
 | karma-coverage | 2.2.x | Coverage reporting |
+| ESLint + angular-eslint | 9.x / 21.x | Linting (`eslint.config.js`, flat config) |
+| Prettier | 3.x | Formatting (`.prettierrc.json`) |
 
 ## Code Quality
 
@@ -113,7 +115,7 @@
 | Technology | Purpose |
 |-----------|---------|
 | GitHub Actions | CI/CD pipeline |
-| `build.yml` | Build, test, SonarCloud, Snyk |
+| `build.yml` | Build, test, format/lint checks, clean-tree check, SonarCloud, Snyk |
 | `azure-dev.yml` | Azure deployment with azd |
 | `codeql.yml` | CodeQL security analysis |
 | `jekyll-gh-pages.yml` | Documentation site |

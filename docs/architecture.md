@@ -57,7 +57,7 @@ The codebase follows **Clean Architecture** (Onion Architecture) with strict dep
 - Depends on: **Infrastructure, Persistence, Migrations, ServiceDefaults, Client**
 
 ### Client (`NetCoreAngularApp.Template.Client`)
-- Angular 19 SPA
+- Angular 21 SPA
 - Builds to `wwwroot/` inside the Api project
 - Communicates with backend via REST (`/api/*`)
 

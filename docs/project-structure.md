@@ -8,7 +8,7 @@ The solution contains **11 projects** organized across source, test, and infrast
 NetCoreAngularApp.Template/
 ├── src/                               # Application source code
 │   ├── NetCoreAngularApp.Template.Api/              # ASP.NET Core Web API (entry point)
-│   ├── NetCoreAngularApp.Template.Client/           # Angular 17 SPA (esproj)
+│   ├── NetCoreAngularApp.Template.Client/           # Angular 21 SPA (esproj)
 │   ├── NetCoreAngularApp.Template.Domain/           # Domain entities and core types
 │   ├── NetCoreAngularApp.Template.Application/      # Business logic and services
 │   ├── NetCoreAngularApp.Template.Infrastructure/   # Cross-cutting concerns (telemetry, identity)
@@ -97,6 +97,7 @@ AppHost (Aspire Orchestrator)
 | `Directory.Build.props` | Sets TargetFramework (net10.0), enables nullable, treats warnings as errors |
 | `Directory.Packages.props` | Central package version management (45+ packages) |
 | `.editorconfig` | Code style and formatting rules |
+| `.gitattributes` | Line endings: LF in the repository, CRLF checkout for `*.cs`, LF for `*.sh` |
 | `azure.yaml` | Azure Developer CLI app definition (App Service host) |
 | `nuget.config` | NuGet package source configuration |
 
