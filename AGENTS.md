@@ -67,7 +67,7 @@ dotnet ef database update --project src/NetCoreAngularApp.Template.Migrations --
 
 Run them all with `scripts/check.sh` (Bash: Linux or Git Bash) from a committed tree. It runs every id below except `npmci` (set-up, run it yourself first), in this order, runs past failures, and prints only failures, each with a `run:` or fix line; full logs go to a temp folder. `scripts/check.sh --list` prints the ids; `scripts/check.sh format eslint` runs only those; `--quick` skips `test-int`, `ngtest` and `ngbuild`. Exit 0 = all passed, 1 = a check failed, 2 = bad usage. `clean` fails on any uncommitted change, so commit before the full run.
 
-CI (`.github/workflows/build.yml`) runs the same commands, in this order, on every PR to `main` and `factory` (except PRs touching only the files in its `paths-ignore`). To run one by hand, run from the repository root unless the command says `cd`, and set `GITHUB_ACTIONS=true` for the Release build so it matches CI (see Symptoms; `scripts/check.sh` does this).
+CI (`.github/workflows/build.yml`) runs the same commands except `filesize` and `secrets` (they join CI with the required PR check, spec §7 step 9), in this order, on every PR to `main` and `factory` (except PRs touching only the files in its `paths-ignore`). To run one by hand, run from the repository root unless the command says `cd`, and set `GITHUB_ACTIONS=true` for the Release build so it matches CI (see Symptoms; `scripts/check.sh` does this).
 
 Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11, Git Bash, Docker running): cold = first run in the clone, warm = second run. CI = PR #51's Build run on `ubuntu-latest` (npm cache warm).
 
@@ -83,11 +83,15 @@ Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11
 | 8 | `eslint` | `cd src/NetCoreAngularApp.Template.Client && npm run lint` | 31 s | 3 s | 1 s |
 | 9 | `ngtest` | `cd src/NetCoreAngularApp.Template.Client && npm run test:ci` (needs Chrome) | 82 s | 10 s | 20 s |
 | 10 | `ngbuild` | `mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot && cd src/NetCoreAngularApp.Template.Client && npm run build` | 17 s | 8 s | 4 s |
-| 11 | `clean` | `git status --porcelain` prints nothing | 1 s | 1 s | <1 s |
+| 11 | `filesize` | `scripts/check-file-size.sh`: tracked and untracked (not ignored) files over 5000 tokens (bytes/4) fail; exempt lock files, `*.Designer.cs`, `*ModelSnapshot.cs`, the dashboard bicep, `docs/factory/*.md` | <1 s | <1 s | - |
+| 12 | `secrets` | `scripts/check-secrets.sh`: gitleaks over the commits since the merge base with `main`, plus staged and unstaged changes (not untracked files); `gitleaks` from PATH (v8.19+), else Docker image `zricethezav/gitleaks:v8.30.1` (pinned, see `docs/tech-stack.md`); `--all` scans full history | 8 s ² | 8 s | - |
+| 13 | `clean` | `git status --porcelain` prints nothing | 1 s | 1 s | <1 s |
 
 ¹ CI runs restore, build and all backend tests in one SonarCloud-wrapped step: 86 s together. Whole list warm, without `npmci`: about 80 s on the laptop, about 2 min in CI. `npm ci` deletes `node_modules` first, so it costs the same every time; skip it when `package-lock.json` has not changed (the solution build runs `npm install --no-save` itself when `node_modules` is missing or `package.json` changed). CI also runs Snyk (about 20 s) and SonarCloud when their tokens are set.
 
-**Pre-commit hook.** `.githooks/pre-commit` runs `dotnet format whitespace` on staged `.cs` files and Prettier on staged client files (about 2 s) and refuses the commit on a failure, printing the fix command. `dotnet restore` (or any build that restores) installs it by setting `core.hooksPath=.githooks`, except when `GITHUB_ACTIONS` is set. Check it is active: `git rev-parse --git-path hooks` prints `.githooks`. It checks the working-tree copy of each staged file; the full `format` check also covers analyzer style rules the hook skips.
+² Docker with the gitleaks image already pulled, measured 2026-12-08. Accepted findings go in `.gitleaksignore` by fingerprint (a protected path: a human adds them).
+
+**Pre-commit hook.** `.githooks/pre-commit` runs `dotnet format whitespace` on staged `.cs` files, Prettier on staged client files and `scripts/check-file-size.sh` on all staged files (about 2 s) and refuses the commit on a failure, printing the fix command. `dotnet restore` (or any build that restores) installs it by setting `core.hooksPath=.githooks`, except when `GITHUB_ACTIONS` is set. Check it is active: `git rev-parse --git-path hooks` prints `.githooks`. It checks the working-tree copy of each staged file; the full `format` check also covers analyzer style rules the hook skips.
 
 ## Documents to leave alone
 

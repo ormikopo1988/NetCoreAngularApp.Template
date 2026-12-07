@@ -182,5 +182,5 @@ The `AppHost` project orchestrates local development:
 | Prettier | GitHub Actions (build.yml) | Client formatting check (`npm run format:check`) |
 | ESLint (angular-eslint) | GitHub Actions (build.yml) | Client lint (`npm run lint`) |
 | Warnings as Errors | Build (Directory.Build.props) | Strict compilation |
-| `.githooks/pre-commit` | Local, on `git commit` (installed by `dotnet restore` outside GitHub Actions) | `dotnet format whitespace` on staged `.cs` files, Prettier on staged client files; about 2 s |
-| `scripts/check.sh` | Local (Linux, Git Bash) | Runs restore, build, backend tests, `dotnet format`, Prettier, ESLint, Angular tests and build; failures only with a fix line, then a clean-tree check (`--list`, `--quick`, ids) |
+| `.githooks/pre-commit` | Local, on `git commit` (installed by `dotnet restore` outside GitHub Actions) | `dotnet format whitespace` on staged `.cs` files, Prettier on staged client files, file size on all staged files; about 2 s |
+| `scripts/check.sh` | Local (Linux, Git Bash) | Runs restore, build, backend tests, `dotnet format`, Prettier, ESLint, Angular tests and build, file size (`scripts/check-file-size.sh`), gitleaks secret scan (`scripts/check-secrets.sh`); failures only with a fix line, then a clean-tree check (`--list`, `--quick`, ids) |
