@@ -26,7 +26,7 @@
     - Website zip (published .NET app)
     - EF Core migrations bundle
 
-> **Note — Angular build and MSBuild artifacts**: `dotnet build` processes the `.esproj` project and writes MSBuild intermediate files to `obj/` by default. Angular 19's TypeScript compiler crashes with a fatal `TS500 ENOENT` if it encounters those files during directory traversal. To prevent this, `BaseIntermediateOutputPath` is set in `NetCoreAngularApp.Template.Client.esproj` to redirect MSBuild output to `{repo_root}/obj/NetCoreAngularApp.Template.Client/`, keeping the Angular source tree clean regardless of dotnet build ordering.
+> **Note — Angular build and MSBuild artifacts**: `dotnet build` processes the `.esproj` project and writes MSBuild intermediate files to `obj/` by default. The Angular TypeScript compiler crashes with a fatal `TS500 ENOENT` if it encounters those files during directory traversal. To prevent this, `BaseIntermediateOutputPath` is set in `NetCoreAngularApp.Template.Client.esproj` to redirect MSBuild output to `{repo_root}/obj/NetCoreAngularApp.Template.Client/`, keeping the Angular source tree clean regardless of dotnet build ordering.
 
 > **Note — `package-lock.json` and the `.esproj`**: the JavaScript SDK's own `RunNpmInstall` target runs a plain `npm install` on build, which rewrites `package-lock.json` when the local npm version differs from the one that wrote it (npm 10 and npm 11 disagree on optional peer entries). The `.esproj` sets `ShouldRunNpmInstall=false` and runs `npm install --no-save` instead, so `dotnet build` never writes the lock. Change the lock deliberately with `npm install` under Node 24 (npm 11); CI verifies it with `npm ci`.
 
