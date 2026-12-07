@@ -7,3 +7,6 @@
 
 # Shell scripts must stay LF to run on Linux.
 *.sh text eol=lf
+
+# Git hooks run under sh on every platform; keep them LF.
+.githooks/* text eol=lf

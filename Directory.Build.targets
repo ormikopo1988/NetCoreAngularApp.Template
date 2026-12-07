@@ -10,4 +10,14 @@
     <Message Text="Running dotnet format" Importance="high" />
     <Exec Command="dotnet format --no-restore -v diag $(ProjectFileName)" />
   </Target>
+  <!-- Install the repository's Git hooks (.githooks/pre-commit) on restore, outside CI. -->
+  <!-- Runs in the Domain project only: every restore graph (solution or single project) -->
+  <!-- walks it. The write is idempotent; a parallel call losing the race on -->
+  <!-- .git/config.lock is ignored because the winner wrote the same value. -->
+  <!-- Verify: git rev-parse with the git-path option for hooks prints .githooks. -->
+  <Target Name="InstallGitHooks" AfterTargets="_GenerateRestoreProjectPathWalk"
+          Condition=" '$(GITHUB_ACTIONS)' == '' AND '$(MSBuildProjectName)' == 'NetCoreAngularApp.Template.Domain' AND Exists('$(MSBuildThisFileDirectory).git') AND Exists('$(MSBuildThisFileDirectory).githooks/pre-commit') ">
+    <Exec Command="git config core.hooksPath .githooks" WorkingDirectory="$(MSBuildThisFileDirectory)"
+          IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="low" StandardErrorImportance="low" />
+  </Target>
 </Project>

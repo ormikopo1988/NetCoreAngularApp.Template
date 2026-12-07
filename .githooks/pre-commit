@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Pre-commit hook: fast checks on the staged files only, target under 15 s.
+#
+#   C# (*.cs)            dotnet format whitespace (folder mode, .editorconfig rules)
+#   Client files         Prettier --check (src/NetCoreAngularApp.Template.Client)
+#
+# Installed by `dotnet restore` outside CI (Directory.Build.targets sets
+# core.hooksPath=.githooks). Verify: `git rev-parse --git-path hooks` prints .githooks.
+# Checks the working-tree copy of each staged file. Skip once: git commit --no-verify.
+
+set -uo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)" || exit 1
+cd "$ROOT" || exit 1
+
+CLIENT="src/NetCoreAngularApp.Template.Client"
+
+cs_files=()
+client_files=()
+while IFS= read -r -d '' file; do
+  case "$file" in
+    *.cs) cs_files+=("$file") ;;
+  esac
+  case "$file" in
+    "$CLIENT"/*) client_files+=("${file#"$CLIENT"/}") ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+failed=0
+
+fail() {
+  echo "pre-commit: $1 failed"
+  echo "  run: $2"
+  echo "  then: git add the fixed files and commit again"
+  echo
+  failed=1
+}
+
+if [ "${#cs_files[@]}" -gt 0 ]; then
+  if ! dotnet format whitespace --folder --verify-no-changes --include "${cs_files[@]}"; then
+    fail "format" "dotnet format whitespace --folder --include ${cs_files[*]}"
+  fi
+fi
+
+if [ "${#client_files[@]}" -gt 0 ]; then
+  prettier="$CLIENT/node_modules/.bin/prettier"
+  if [ ! -x "$prettier" ]; then
+    fail "prettier" "cd $CLIENT && npm ci --ignore-scripts --no-audit --no-fund  ($CLIENT/node_modules is missing)"
+  elif ! (cd "$CLIENT" && node_modules/.bin/prettier --check --ignore-unknown -- "${client_files[@]}"); then
+    fail "prettier" "cd $CLIENT && npm run format"
+  fi
+fi
+
+exit "$failed"

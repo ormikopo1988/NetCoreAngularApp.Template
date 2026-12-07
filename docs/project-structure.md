@@ -37,6 +37,9 @@ NetCoreAngularApp.Template/
 ├── scripts/
 │   └── check.sh                       # Umbrella check: every check, failures only (see AGENTS.md "Checks")
 │
+├── .githooks/
+│   └── pre-commit                     # Format + Prettier on staged files; installed by restore (core.hooksPath)
+│
 ├── .github/                           # GitHub configuration
 │   ├── workflows/
 │   │   ├── build.yml                  # CI: build, test, SonarCloud, Snyk
@@ -60,7 +63,7 @@ NetCoreAngularApp.Template/
 ├── NetCoreAngularApp.Template.sln     # Visual Studio solution
 ├── global.json                        # .NET SDK version (10.0.100)
 ├── Directory.Build.props              # Global build properties (net10.0, analyzers)
-├── Directory.Build.targets            # Global build targets
+├── Directory.Build.targets            # Global build targets (format on Release build, Git hook install on restore)
 ├── Directory.Packages.props           # Centralized NuGet package versions
 ├── azure.yaml                         # Azure Developer CLI config
 ├── nuget.config                       # NuGet sources
