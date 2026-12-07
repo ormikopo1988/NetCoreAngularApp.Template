@@ -67,23 +67,23 @@ dotnet ef database update --project src/NetCoreAngularApp.Template.Migrations --
 
 CI (`.github/workflows/build.yml`) runs these, in this order, on every PR to `main` and `factory` (except PRs touching only the files in its `paths-ignore`); run the same before pushing. Run from the repository root unless the command says `cd`. Set `GITHUB_ACTIONS=true` for the Release build so it matches CI (see Symptoms). Ids `restore` to `ngbuild` are the planned `scripts/check.sh` ids; `npmci` is set-up and `clean` the umbrella's final step (not built yet; see `docs/standards.md#checks-to-build`).
 
-Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11, Git Bash, Docker running): cold = first run in the clone, warm = second run.
+Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11, Git Bash, Docker running): cold = first run in the clone, warm = second run. CI = PR #51's Build run on `ubuntu-latest` (npm cache warm).
 
-| # | Id | Command | Cold | Warm |
-| --- | --- | --- | --- | --- |
-| 1 | `npmci` | `cd src/NetCoreAngularApp.Template.Client && npm ci --ignore-scripts --no-audit --no-fund` (npm 11; under npm 10 use `npx -y npm@11 ci ...`) | 160 s | 160 s |
-| 2 | `restore` | `dotnet restore ./NetCoreAngularApp.Template.sln` | 5 s | 3 s |
-| 3 | `build` | `dotnet build ./NetCoreAngularApp.Template.sln -c Release --no-restore` | 144 s | 11 s |
-| 4 | `test-unit` | `dotnet test tests/NetCoreAngularApp.Template.{Domain,Application,Api}.Tests.Unit -c Release --no-restore --no-build` (one call per project) | 13 s | 10 s |
-| 5 | `test-int` | `dotnet test tests/NetCoreAngularApp.Template.Application.Tests.Integration -c Release --no-restore --no-build` (Docker; `postgres:17` already pulled) | 13 s | 10 s |
-| 6 | `format` | `dotnet format ./NetCoreAngularApp.Template.sln --verify-no-changes --no-restore` | 27 s | 21 s |
-| 7 | `prettier` | `cd src/NetCoreAngularApp.Template.Client && npm run format:check` | 5 s | 1 s |
-| 8 | `eslint` | `cd src/NetCoreAngularApp.Template.Client && npm run lint` | 31 s | 3 s |
-| 9 | `ngtest` | `cd src/NetCoreAngularApp.Template.Client && npm run test:ci` (needs Chrome) | 82 s | 10 s |
-| 10 | `ngbuild` | `mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot && cd src/NetCoreAngularApp.Template.Client && npm run build` | 17 s | 8 s |
-| 11 | `clean` | `git status --porcelain` prints nothing | 1 s | 1 s |
+| # | Id | Command | Cold | Warm | CI |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `npmci` | `cd src/NetCoreAngularApp.Template.Client && npm ci --ignore-scripts --no-audit --no-fund` (npm 11; under npm 10 use `npx -y npm@11 ci ...`) | 160 s | 160 s | 11 s |
+| 2 | `restore` | `dotnet restore ./NetCoreAngularApp.Template.sln` | 5 s | 3 s | 86 s ¹ |
+| 3 | `build` | `dotnet build ./NetCoreAngularApp.Template.sln -c Release --no-restore` | 144 s | 11 s | ¹ |
+| 4 | `test-unit` | `dotnet test tests/NetCoreAngularApp.Template.{Domain,Application,Api}.Tests.Unit -c Release --no-restore --no-build` (one call per project) | 13 s | 10 s | ¹ |
+| 5 | `test-int` | `dotnet test tests/NetCoreAngularApp.Template.Application.Tests.Integration -c Release --no-restore --no-build` (Docker; `postgres:17` already pulled) | 13 s | 10 s | ¹ |
+| 6 | `format` | `dotnet format ./NetCoreAngularApp.Template.sln --verify-no-changes --no-restore` | 27 s | 21 s | 15 s |
+| 7 | `prettier` | `cd src/NetCoreAngularApp.Template.Client && npm run format:check` | 5 s | 1 s | <1 s |
+| 8 | `eslint` | `cd src/NetCoreAngularApp.Template.Client && npm run lint` | 31 s | 3 s | 1 s |
+| 9 | `ngtest` | `cd src/NetCoreAngularApp.Template.Client && npm run test:ci` (needs Chrome) | 82 s | 10 s | 20 s |
+| 10 | `ngbuild` | `mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot && cd src/NetCoreAngularApp.Template.Client && npm run build` | 17 s | 8 s | 4 s |
+| 11 | `clean` | `git status --porcelain` prints nothing | 1 s | 1 s | <1 s |
 
-Whole list warm, without `npmci`: about 80 s. `npm ci` deletes `node_modules` first, so it costs the same every time; skip it when `package-lock.json` has not changed (the solution build runs `npm install --no-save` itself when `node_modules` is missing or `package.json` changed). CI runs `dotnet test` once over the whole solution instead of steps 4 and 5, and runs Snyk and SonarCloud when their tokens are set.
+¹ CI runs restore, build and all backend tests in one SonarCloud-wrapped step: 86 s together. Whole list warm, without `npmci`: about 80 s on the laptop, about 2 min in CI. `npm ci` deletes `node_modules` first, so it costs the same every time; skip it when `package-lock.json` has not changed (the solution build runs `npm install --no-save` itself when `node_modules` is missing or `package.json` changed). CI also runs Snyk (about 20 s) and SonarCloud when their tokens are set.
 
 ## Documents to leave alone
 
