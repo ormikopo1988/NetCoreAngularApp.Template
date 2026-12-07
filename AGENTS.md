@@ -87,6 +87,8 @@ Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11
 
 ¹ CI runs restore, build and all backend tests in one SonarCloud-wrapped step: 86 s together. Whole list warm, without `npmci`: about 80 s on the laptop, about 2 min in CI. `npm ci` deletes `node_modules` first, so it costs the same every time; skip it when `package-lock.json` has not changed (the solution build runs `npm install --no-save` itself when `node_modules` is missing or `package.json` changed). CI also runs Snyk (about 20 s) and SonarCloud when their tokens are set.
 
+**Pre-commit hook.** `.githooks/pre-commit` runs `dotnet format whitespace` on staged `.cs` files and Prettier on staged client files (about 2 s) and refuses the commit on a failure, printing the fix command. `dotnet restore` (or any build that restores) installs it by setting `core.hooksPath=.githooks`, except when `GITHUB_ACTIONS` is set. Check it is active: `git rev-parse --git-path hooks` prints `.githooks`. It checks the working-tree copy of each staged file; the full `format` check also covers analyzer style rules the hook skips.
+
 ## Documents to leave alone
 
 **Protected paths** (spec §6 item 8): `.github/**`, `.githooks/**`, `scripts/check*.sh`, `scripts/ratchets/**`, `Directory.Build.targets`, `.gitleaksignore`, `docs/factory/**`. A factory run never changes these, whatever the issue says; its push is refused. If a task needs one changed, stop and hand it to a human.
@@ -114,6 +116,7 @@ Leave the rest of this list alone unless the issue you are working on names the 
 | Angular build crashes with `TS500` `ENOENT` under `obj/Debug` | MSBuild output landed inside the client folder | Keep `BaseIntermediateOutputPath` in the `.esproj` (see Angular below) |
 | Integration tests fail before any test runs, Testcontainers cannot reach Docker | Docker is not running | Start Docker; unit tests (step 4) do not need it |
 | `npm run test:ci` cannot start the browser | No Chrome or Chromium installed | Install Chrome, or set `CHROME_BIN` to a Chromium binary |
+| `git rev-parse --git-path hooks` prints `.git/hooks`; commits are not checked | Restore has not run in this clone, or ran with `GITHUB_ACTIONS` set | `dotnet restore ./NetCoreAngularApp.Template.sln`, or `git config core.hooksPath .githooks` |
 | `clean` step lists a file after tests | A build or test wrote into the repository | Delete the output and add it to `.gitignore`, or make the test write to a temp folder |
 
 ## Coding Conventions
