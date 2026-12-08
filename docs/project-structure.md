@@ -2,7 +2,7 @@
 
 ## Solution: NetCoreAngularApp.Template.sln
 
-The solution contains **11 projects** organized across source, test, and infrastructure concerns.
+The solution contains **15 projects** organized across source, test, and infrastructure concerns.
 
 ```
 NetCoreAngularApp.Template/
@@ -20,6 +20,8 @@ NetCoreAngularApp.Template/
 ├── tests/                             # Test projects
 │   ├── NetCoreAngularApp.Template.Api.Tests.Unit/              # API unit tests
 │   ├── NetCoreAngularApp.Template.Application.Tests.Unit/      # Application unit tests
+│   ├── NetCoreAngularApp.Template.Domain.Tests.Unit/           # Domain unit tests
+│   ├── NetCoreAngularApp.Template.Architecture.Tests/          # Layer-direction rules (NetArchTest)
 │   └── NetCoreAngularApp.Template.Application.Tests.Integration/ # Integration tests (Testcontainers)
 │
 ├── infra/                             # Infrastructure as Code (Azure Bicep)

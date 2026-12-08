@@ -60,8 +60,7 @@ Each enum is defined once, in Domain (example: `ErrorCode` in `src/NetCoreAngula
 
 Dependencies point inward only, as in [`docs/architecture.md`](architecture.md): Domain depends on nothing; Application on Domain; Infrastructure and Persistence on Application; Api on all of them. No Application type references `NetCoreAngularApp.Template.Infrastructure` or `NetCoreAngularApp.Template.Persistence`; Application reaches the database only through `IApplicationDbContext`.
 
-- Today: enforced only by `ProjectReference`s (MSBuild refuses cycles, not wrong-direction `using`s on a referenced project).
-- Enforced by: review, until the architecture test exists.
+- Enforced by: `tests/NetCoreAngularApp.Template.Architecture.Tests` (NetArchTest.Rules over the compiled Domain and Application assemblies: no dependency on an outer layer's namespace, every type under its own layer's namespace, project references only inward): the `arch` id of `scripts/check.sh`, and in CI the solution's `dotnet test`; plus `ProjectReference`s (MSBuild refuses cycles).
 
 ## Derive, do not store
 
@@ -75,7 +74,7 @@ Rules and brakes with no automated check yet. Review verdicts ("rules wanted and
 
 | Check | Guards | Planned carrier |
 | --- | --- | --- |
-| `arch` | [Layer direction](#layer-direction), [Errors travel as results](#errors-travel-as-results) (no ASP.NET Core types in Application) | NetArchTest.Rules in `tests/NetCoreAngularApp.Template.Architecture.Tests` |
+| No ASP.NET Core in Application | [Errors travel as results](#errors-travel-as-results) (no ASP.NET Core types in Application) | One more NetArchTest rule in `tests/NetCoreAngularApp.Template.Architecture.Tests`, run by `arch` |
 | `ef-pending` in CI | Model and migrations agree, checked on every PR (the umbrella's `ef-pending` id runs locally only) | `scripts/check.sh` in the PR check (spec step 9) |
 | Secrets in CI | No secrets committed, checked on every PR (the umbrella's `secrets` id runs locally only) | `gitleaks/gitleaks-action` in the PR check |
 | Unit has tests | Each `Application/<Feature>/` and `Domain/Entities/` unit has a matching test folder | `scripts/check-unit-tests.sh` |
