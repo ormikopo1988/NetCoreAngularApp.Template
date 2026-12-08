@@ -45,7 +45,7 @@ To sum up, on a high-level, this template includes the following:
 
 ### Set up database
 
-> Install [dotnet ef tool](https://learn.microsoft.com/en-us/ef/core/cli/dotnet)
+> Install the [dotnet ef tool](https://learn.microsoft.com/en-us/ef/core/cli/dotnet) pinned in `.config/dotnet-tools.json` by running `dotnet tool restore` from the root folder.
 
 Go to the root folder of the project and run the following command to **update database** with the current migrations.:
 

@@ -21,8 +21,10 @@ UNIT_TESTS=(
   tests/NetCoreAngularApp.Template.Api.Tests.Unit
 )
 INT_TESTS=tests/NetCoreAngularApp.Template.Application.Tests.Integration
+MIGRATIONS=src/NetCoreAngularApp.Template.Migrations
+API=src/NetCoreAngularApp.Template.Api
 
-ALL_IDS=(restore build test-unit test-int format prettier eslint ngtest ngbuild filesize secrets clean)
+ALL_IDS=(restore build test-unit test-int format prettier eslint ngtest ngbuild filesize ef-pending secrets clean)
 QUICK_SKIP=" test-int ngtest ngbuild "
 
 usage() {
@@ -104,6 +106,17 @@ check_ngbuild() {
 check_filesize() { scripts/check-file-size.sh; }
 check_secrets() { scripts/check-secrets.sh; }
 
+# dotnet-ef comes from the tool manifest (.config/dotnet-tools.json), never a global install,
+# so its version matches the EF Core runtime. Release like the other checks; reuses this run's build.
+check_ef-pending() {
+  build_ok || return 1
+  dotnet tool restore || return 1
+  local no_build=()
+  [ "$BUILT" = 1 ] && no_build=(--no-build)
+  GITHUB_ACTIONS=true dotnet tool run dotnet-ef migrations has-pending-model-changes \
+    -p "$MIGRATIONS" -s "$API" --configuration Release "${no_build[@]}"
+}
+
 check_clean() {
   local status
   status="$(git status --porcelain)" || return 1
@@ -139,6 +152,15 @@ fix_line() {
     ngtest) echo "fix the failing tests (no Chrome? install it or set CHROME_BIN), then run: scripts/check.sh ngtest" ;;
     ngbuild) echo "fix the build errors above, then run: scripts/check.sh ngbuild" ;;
     filesize) echo "split each file above by feature, then run: scripts/check.sh filesize" ;;
+    ef-pending)
+      if grep -q -i -E 'Cannot find a (manifest file|tool in the manifest)|dotnet tool restore' "$log" 2>/dev/null; then
+        echo "run: dotnet tool restore  (needs .config/dotnet-tools.json pinning dotnet-ef at the EF Core runtime version), then run: scripts/check.sh ef-pending"
+      elif grep -q '^Build failed' "$log" 2>/dev/null; then
+        echo "fix the build first (see: scripts/check.sh build), then run: scripts/check.sh ef-pending"
+      else
+        echo "add a migration for the model change: dotnet tool run dotnet-ef migrations add <Name> -p $MIGRATIONS -s $API; then run: scripts/check.sh ef-pending"
+      fi
+      ;;
     secrets)
       if grep -q 'gitleaks is not installed' "$log" 2>/dev/null; then
         echo "install gitleaks (https://github.com/gitleaks/gitleaks) or start Docker, then run: scripts/check.sh secrets"
