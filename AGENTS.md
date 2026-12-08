@@ -31,7 +31,7 @@ Api (Presentation) → Infrastructure → Application → Domain
 - **Api**: Controllers, global exception handler, DI composition root. References all layers.
 - **Client**: Angular SPA. Builds to `Api/wwwroot/`.
 
-Dependency rule: `docs/standards.md#layer-direction`, tested by `tests/NetCoreAngularApp.Template.Architecture.Tests` (CI runs it with the solution's tests; `scripts/check.sh` has no `arch` id yet, so run `dotnet test tests/NetCoreAngularApp.Template.Architecture.Tests` yourself).
+Dependency rule: `docs/standards.md#layer-direction`, checked by `arch` (Checks).
 
 ## Other Commands
 
@@ -85,9 +85,10 @@ Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11
 | 9 | `ngtest` | `cd src/NetCoreAngularApp.Template.Client && npm run test:ci` (needs Chrome) | 82 s | 10 s | 20 s |
 | 10 | `ngbuild` | `mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot && cd src/NetCoreAngularApp.Template.Client && npm run build` | 17 s | 8 s | 4 s |
 | 11 | `filesize` | `scripts/check-file-size.sh`: tracked and untracked (not ignored) files over 5000 tokens (bytes/4) fail; exempt lock files, `*.Designer.cs`, `*ModelSnapshot.cs`, the dashboard bicep, `docs/factory/*.md` | <1 s | <1 s | - |
-| 12 | `ef-pending` | `dotnet tool restore && dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/NetCoreAngularApp.Template.Migrations -s src/NetCoreAngularApp.Template.Api` (pinned `dotnet-ef`, never a global one) | 10 s ³ | 6 s | - |
-| 13 | `secrets` | `scripts/check-secrets.sh`: gitleaks over the commits since the merge base with `main`, plus staged and unstaged changes (not untracked files); `gitleaks` from PATH (v8.19+), else Docker image `zricethezav/gitleaks:v8.30.1` (pinned, see `docs/tech-stack.md`); `--all` scans full history | 8 s ² | 8 s | - |
-| 14 | `clean` | `git status --porcelain` prints nothing | 1 s | 1 s | <1 s |
+| 12 | `arch` | `dotnet test tests/NetCoreAngularApp.Template.Architecture.Tests -c Release --no-restore --no-build` (NetArchTest) | - | 2 s ³ | ¹ |
+| 13 | `ef-pending` | `dotnet tool restore && dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/NetCoreAngularApp.Template.Migrations -s src/NetCoreAngularApp.Template.Api` (pinned `dotnet-ef`, never a global one) | 10 s ³ | 6 s | - |
+| 14 | `secrets` | `scripts/check-secrets.sh`: gitleaks over the commits since the merge base with `main`, plus staged and unstaged changes (not untracked files); `gitleaks` from PATH (v8.19+), else Docker image `zricethezav/gitleaks:v8.30.1` (pinned, see `docs/tech-stack.md`); `--all` scans full history | 8 s ² | 8 s | - |
+| 15 | `clean` | `git status --porcelain` prints nothing | 1 s | 1 s | <1 s |
 
 ¹ CI runs restore, build and all backend tests in one SonarCloud-wrapped step: 86 s together. Whole list warm, without `npmci`: about 80 s on the laptop, about 2 min in CI. `npm ci` deletes `node_modules` first, so it costs the same every time; skip it when `package-lock.json` has not changed (the solution build runs `npm install --no-save` itself when `node_modules` is missing or `package.json` changed). CI also runs Snyk (about 20 s) and SonarCloud when their tokens are set.
 
