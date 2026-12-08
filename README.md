@@ -304,3 +304,4 @@ The `DB_CONNECTION_STRING` is the connection string to the Postgresql database (
 - https://docs.sonarsource.com/sonarqube-server/latest/analyzing-source-code/dotnet-environments/overview/
 - https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/ci-based-analysis/azure-pipelines/adding-analysis-to-build-pipeline/dotnet-project/
 - https://github.com/snyk/actions/tree/master/dotnet
+<!-- proof for #62: README-only PR still gets the required check; do not merge -->
