@@ -118,7 +118,7 @@
 | Technology | Purpose |
 |-----------|---------|
 | GitHub Actions | CI/CD pipeline |
-| `build.yml` | Build, test, format/lint checks, clean-tree check, SonarCloud, Snyk |
+| `build.yml` | `scripts/check.sh` (every check, the required PR check), SonarCloud, Snyk |
 | `azure-dev.yml` | Azure deployment with azd |
 | `codeql.yml` | CodeQL security analysis |
 | `jekyll-gh-pages.yml` | Documentation site |

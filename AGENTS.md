@@ -68,9 +68,9 @@ dotnet ef database update --project src/NetCoreAngularApp.Template.Migrations --
 
 Run them all with `scripts/check.sh` (Bash: Linux or Git Bash) from a committed tree. It runs every id below except `npmci` (set-up, run it yourself first), in this order, runs past failures, and prints only failures, each with a `run:` or fix line; full logs go to a temp folder. `scripts/check.sh --list` prints the ids; `scripts/check.sh format eslint` runs only those; `--quick` skips `test-int`, `ngtest` and `ngbuild`. Exit 0 = all passed, 1 = a check failed, 2 = bad usage. `clean` fails on any uncommitted change, so commit before the full run.
 
-CI (`.github/workflows/build.yml`) runs the same commands except `filesize`, `ef-pending` and `secrets` (they join CI with the required PR check, spec §7 step 9), in this order, on every PR to `main` and `factory` (except PRs touching only the files in its `paths-ignore`). To run one by hand, run from the repository root unless the command says `cd`, and set `GITHUB_ACTIONS=true` for the Release build so it matches CI (see Symptoms; `scripts/check.sh` does this).
+CI (`.github/workflows/build.yml`) runs `npm ci` and then `scripts/check.sh` (every id, same order) on every PR to `main` and `factory`, with no path filter; its job `Build code, run tests and analyze codebase` is the status check to require in the branch ruleset (the owner adds it: trial repository at spec §7 step 9, this repository at step 26). To run one by hand, run from the repository root unless the command says `cd`, and set `GITHUB_ACTIONS=true` for the Release build so it matches CI (see Symptoms; `scripts/check.sh` does this).
 
-Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11, Git Bash, Docker running): cold = first run in the clone, warm = second run. CI = PR #51's Build run on `ubuntu-latest` (npm cache warm).
+Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11, Git Bash, Docker running): cold = first run in the clone, warm = second run. CI = PR #51's Build run on `ubuntu-latest` (npm cache warm); `-` = runs in CI, not yet timed there.
 
 | # | Id | Command | Cold | Warm | CI |
 | --- | --- | --- | --- | --- | --- |
@@ -90,7 +90,7 @@ Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11
 | 14 | `secrets` | `scripts/check-secrets.sh`: gitleaks over the commits since the merge base with `main`, plus staged and unstaged changes (not untracked files); `gitleaks` from PATH (v8.19+), else Docker image `zricethezav/gitleaks:v8.30.1` (pinned, see `docs/tech-stack.md`); `--all` scans full history | 8 s ² | 8 s | - |
 | 15 | `clean` | `git status --porcelain` prints nothing | 1 s | 1 s | <1 s |
 
-¹ CI runs restore, build and all backend tests in one SonarCloud-wrapped step: 86 s together. Whole list warm, without `npmci`: about 80 s on the laptop, about 2 min in CI. `npm ci` deletes `node_modules` first, so it costs the same every time; skip it when `package-lock.json` has not changed (the solution build runs `npm install --no-save` itself when `node_modules` is missing or `package.json` changed). CI also runs Snyk (about 20 s) and SonarCloud when their tokens are set.
+¹ Measured before CI ran `scripts/check.sh` (#24): CI ran restore, build and all backend tests in one SonarCloud-wrapped step, 86 s together. Whole list warm, without `npmci`: about 80 s on the laptop, about 2 min in CI. `npm ci` deletes `node_modules` first, so it costs the same every time; skip it when `package-lock.json` has not changed (the solution build runs `npm install --no-save` itself when `node_modules` is missing or `package.json` changed). CI also runs Snyk (about 20 s) and SonarCloud when their tokens are set.
 
 ² Docker with the gitleaks image already pulled, measured 2026-12-08. Accepted findings go in `.gitleaksignore` by fingerprint (a protected path: a human adds them).
 

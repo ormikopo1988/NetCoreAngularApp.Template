@@ -7,11 +7,8 @@ on:
     branches:
       - main
       - factory
-    paths-ignore:
-      - .gitignore
-      - .dockerignore 
-      - LICENSE
-      - README.md
+    # No paths-ignore: the job below is a required status check, and a skipped
+    # workflow never reports it, so a README-only PR could not merge (spec §4 PR check run).
   workflow_call:
     inputs:
       build-artifacts:
@@ -105,7 +102,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: src/NetCoreAngularApp.Template.Client
 
-      - name: Build, test, and analyze
+      # Sonar wraps the umbrella's build: begin before it, coverage and end after it.
+      - name: Begin SonarQube Cloud analysis
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -120,80 +118,36 @@ jobs:
           /d:sonar.cs.vscoveragexml.reportsPaths=coverage.xml \
           /d:sonar.exclusions=infra/core/**,src/NetCoreAngularApp.Template.Client/**,src/NetCoreAngularApp.Template.Persistence/**
 
-          dotnet restore ./NetCoreAngularApp.Template.sln
-          dotnet build ./NetCoreAngularApp.Template.sln --configuration Release --no-restore
+      # The umbrella (AGENTS.md, Checks): every check id, in order, ending with the clean-tree check.
+      # Prints only failures, each with a fix line; same command as on a laptop.
+      - name: Run checks (scripts/check.sh)
+        run: scripts/check.sh
 
+      # Re-runs the backend tests (Release build reused) to collect coverage for Sonar.
+      - name: Collect coverage for SonarQube Cloud
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        if: ${{ env.SONAR_TOKEN != '' }}
+        run: |
           ${{ runner.temp }}/scanner/dotnet-coverage collect \
             "dotnet test NetCoreAngularApp.Template.sln --configuration Release --no-restore --no-build" \
             -f xml -o "coverage.xml"
 
-          ${{ runner.temp }}/scanner/dotnet-sonarscanner end /d:sonar.token="${{ env.SONAR_TOKEN }}"
-
-      - name: Restore solution
+      - name: End SonarQube Cloud analysis
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        if: ${{ env.SONAR_TOKEN == '' }}
-        run: dotnet restore ./NetCoreAngularApp.Template.sln
+        if: ${{ env.SONAR_TOKEN != '' }}
+        run: ${{ runner.temp }}/scanner/dotnet-sonarscanner end /d:sonar.token="${{ env.SONAR_TOKEN }}"
 
-      - name: Build solution
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        if: ${{ env.SONAR_TOKEN == '' }}
-        run: dotnet build ./NetCoreAngularApp.Template.sln --configuration Release --no-restore
-      
-      - name: Test solution
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        if: ${{ env.SONAR_TOKEN == '' }}
-        run: dotnet test NetCoreAngularApp.Template.sln --configuration Release --no-restore --no-build
-
-      - name: Check C# formatting
-        # Steps with `if: !cancelled()` run even when an earlier step failed (e.g. Snyk), so one CI run reports every failure.
-        if: ${{ !cancelled() }}
-        run: dotnet format ./NetCoreAngularApp.Template.sln --verify-no-changes --no-restore
-
-      - name: Check frontend formatting (Prettier)
-        if: ${{ !cancelled() }}
-        run: npm run format:check
-        working-directory: src/NetCoreAngularApp.Template.Client
-
-      - name: Lint frontend (ESLint)
-        if: ${{ !cancelled() }}
-        run: npm run lint
-        working-directory: src/NetCoreAngularApp.Template.Client
-
-      - name: Test frontend
-        if: ${{ !cancelled() }}
-        run: npm run test:ci
-        working-directory: src/NetCoreAngularApp.Template.Client
-
+      # !cancelled(): runs even when the checks failed, so one CI run reports every failure.
       - name: Run Snyk to check for vulnerabilities
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        if: ${{ env.SNYK_TOKEN != '' }}
+        if: ${{ !cancelled() && env.SNYK_TOKEN != '' }}
         uses: snyk/actions/dotnet@master
         with:
           args: --file=./NetCoreAngularApp.Template.sln --severity-threshold=critical
-          
-      - name: Create wwwroot directory
-        if: ${{ !cancelled() }}
-        run: mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot
-        
-      - name: Build frontend
-        if: ${{ !cancelled() }}
-        run: |
-          cd src/NetCoreAngularApp.Template.Client
-          npm run build
-
-      - name: Check working tree is clean after build and tests
-        if: ${{ !cancelled() }}
-        run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "::error::Build or tests changed tracked files or left untracked files. Commit the change or add the output to .gitignore."
-            git status --porcelain
-            git diff --stat
-            exit 1
-          fi
 
       - name: Publish website
         if: ${{ inputs.build-artifacts == true }}

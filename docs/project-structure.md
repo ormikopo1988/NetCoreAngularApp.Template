@@ -46,7 +46,7 @@ NetCoreAngularApp.Template/
 │
 ├── .github/                           # GitHub configuration
 │   ├── workflows/
-│   │   ├── build.yml                  # CI: build, test, SonarCloud, Snyk
+│   │   ├── build.yml                  # CI: scripts/check.sh, SonarCloud, Snyk
 │   │   ├── azure-dev.yml             # CD: Azure deployment via azd
 │   │   ├── codeql.yml                # Security: CodeQL scanning
 │   │   └── jekyll-gh-pages.yml       # Docs: GitHub Pages

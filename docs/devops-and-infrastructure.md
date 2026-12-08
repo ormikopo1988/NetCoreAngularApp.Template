@@ -4,25 +4,20 @@
 
 ### build.yml -- Continuous Integration
 
-**Trigger**: Pull requests to `main` or `factory`
+**Trigger**: Every pull request to `main` or `factory` (no `paths-ignore`: the job is a required status check, and a workflow skipped by path filters never reports it, so the PR could not merge); also called by `azure-dev.yml`
 **Runner**: `ubuntu-latest`
+**Required check**: the job name `Build code, run tests and analyze codebase` is the status check for the branch ruleset to require, with `require_last_push_approval` (owner, admin: trial repository at spec §7 step 9, this repository's ruleset 8843559 at step 26)
 
 **Steps**:
-1. Setup .NET 10.x SDK
-2. Setup Java 17 (required for SonarCloud scanner)
-3. Checkout repository
-4. Cache SonarCloud packages and scanner, and NuGet packages
-5. Install Node and run `npm ci` for the client
-5. Install and run SonarCloud scanner (begin analysis)
-6. Build solution
-7. Run xUnit tests with coverage collection
-8. Complete SonarCloud analysis
-9. Check C# formatting (`dotnet format --verify-no-changes`)
-10. Check frontend formatting (`npm run format:check`, Prettier), lint (`npm run lint`, angular-eslint) and run Angular tests headless (`npm run test:ci`)
-11. Run Snyk vulnerability scan
-12. Build Angular frontend (`npm run build`)
-13. Fail if `git status --porcelain` is not empty (build and tests must not change or leave files)
-14. Optionally publish build artifacts:
+1. Setup Java 17 (SonarCloud scanner) and .NET 10.x SDK
+2. Checkout repository (full history: the secret scan diffs against `origin/main`)
+3. Cache SonarCloud packages and scanner, and NuGet packages
+4. Install Node and run `npm ci` for the client (the `npmci` set-up step)
+5. Begin SonarCloud analysis (when `SONAR_TOKEN` is set)
+6. Run `scripts/check.sh`: every check id in AGENTS.md (Checks), from `restore` to `clean`; failures only, each with a fix line
+7. Collect backend test coverage and end SonarCloud analysis, with its quality gate (when `SONAR_TOKEN` is set)
+8. Run Snyk vulnerability scan (when `SNYK_TOKEN` is set; also after a failed check, so one run reports every failure)
+9. Optionally publish build artifacts:
     - Website zip (published .NET app)
     - EF Core migrations bundle (`dotnet tool restore` installs `dotnet-ef` from `.config/dotnet-tools.json`)
 
@@ -178,9 +173,9 @@ The `AppHost` project orchestrates local development:
 | Snyk | GitHub Actions (build.yml) | Dependency vulnerability scanning |
 | CodeQL | GitHub Actions (codeql.yml) | Security vulnerability detection |
 | EditorConfig | IDE | Code formatting consistency |
-| `dotnet format` | GitHub Actions (build.yml) | C# formatting check (`--verify-no-changes`) |
-| Prettier | GitHub Actions (build.yml) | Client formatting check (`npm run format:check`) |
-| ESLint (angular-eslint) | GitHub Actions (build.yml) | Client lint (`npm run lint`) |
+| `dotnet format` | `scripts/check.sh` (local and build.yml) | C# formatting check (`--verify-no-changes`) |
+| Prettier | `scripts/check.sh` (local and build.yml) | Client formatting check (`npm run format:check`) |
+| ESLint (angular-eslint) | `scripts/check.sh` (local and build.yml) | Client lint (`npm run lint`) |
 | Warnings as Errors | Build (Directory.Build.props) | Strict compilation |
 | `.githooks/pre-commit` | Local, on `git commit` (installed by `dotnet restore` outside GitHub Actions) | `dotnet format whitespace` on staged `.cs` files, Prettier on staged client files, file size on all staged files; about 2 s |
-| `scripts/check.sh` | Local (Linux, Git Bash) | Runs restore, build, backend tests, `dotnet format`, Prettier, ESLint, Angular tests and build, file size (`scripts/check-file-size.sh`), architecture tests (`arch`, layer direction and no ASP.NET Core in Domain or Application), EF model/migration agreement (`dotnet ef migrations has-pending-model-changes` via the pinned tool), gitleaks secret scan (`scripts/check-secrets.sh`); failures only with a fix line, then a clean-tree check (`--list`, `--quick`, ids) |
+| `scripts/check.sh` | Local (Linux, Git Bash) and build.yml (the required PR check) | Runs restore, build, backend tests, `dotnet format`, Prettier, ESLint, Angular tests and build, file size (`scripts/check-file-size.sh`), architecture tests (`arch`, layer direction and no ASP.NET Core in Domain or Application), EF model/migration agreement (`dotnet ef migrations has-pending-model-changes` via the pinned tool), gitleaks secret scan (`scripts/check-secrets.sh`); failures only with a fix line, then a clean-tree check (`--list`, `--quick`, ids) |
