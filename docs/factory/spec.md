@@ -235,7 +235,7 @@ Each step is one or more tickets with a checkable done-when. Admin steps need th
 | --- | --- | --- | --- |
 | `Build` is red on Linux today from the Aspire/MessagePack advisories | A PR's `Build` run before step 2 | Owner | Open (hypothesis) |
 | The GitHub App path works: token minting, `[bot]` authorship, its pushes start workflows | Steps 10 and 12 | Owner | Open |
-| `require_last_push_approval` stops the App's own approval counting | Step 9: App posts an approval on a test PR; merge stays blocked | Owner | Open; fallback decided: code-only stop, known limit |
+| `require_last_push_approval` stops the App's own approval counting | Step 9: App posts an approval on a test PR; merge stays blocked | Owner | Open, moved to #25 (needs the App); `require_last_push_approval: true` set on ruleset 8843559 2026-12-08 (#62); fallback decided: code-only stop, known limit |
 | Claude Code CLI runs headless in Actions on the subscription OAuth token, and the pinned version's JSON output supports the two-pass structured answer | Step 13 | Owner | Open (the action is seen; the CLI path is read) |
 | Subscription usage limits hold under factory load alongside the owner's own use | Month 1 runs; record throttling events in `baseline.md` | Owner | Open; fallback decided: API key with spend cap |
 | Runner size, 6 h job limit, 20 concurrent jobs | Step 13's timed run | Owner | Open (read) |
@@ -245,7 +245,7 @@ Each step is one or more tickets with a checkable done-when. Admin steps need th
 | `dotnet ef migrations has-pending-model-changes` exists in EF 10 tooling | Step 8 planted violation | Owner | Closed 2026-12-08 (#22): `dotnet-ef` 10.0.8 has it; a planted entity property without a migration fails `ef-pending` |
 | NetArchTest.Rules behaves as described for this stack | Step 8 planted violation | Owner | Closed 2026-12-08 (#23): NetArchTest.Rules 1.3.2 on .NET 10; a Persistence-namespaced type compiled inside Application fails `arch` |
 | `@lavamoat/allow-scripts`, Stryker.NET `--since`, `gitleaks-action` behave as described for this stack | Their steps' planted violations | Owner | Open (read) |
-| Removing `paths-ignore` is required so the required check is never missing on README-only PRs | Step 9: a README-only PR | Owner | Open (read) |
+| Removing `paths-ignore` is required so the required check is never missing on README-only PRs | Step 9: a README-only PR | Owner | Closed 2026-12-08 (#62): ruleset 8843559 requires `Build code, run tests and analyze codebase` (GitHub Actions only); README-only PR #69 got it (green, required); planted using-order PR #68 failed `format` and was blocked |
 | Native sub-issues and dependencies could mirror the queue's body lines | Step 23 | Owner | Open (read) |
 | Job output size limit forces plans through artifacts | Step 21 or 23 | Owner | Open (read) |
 | Model spend per month against runs (subscription, so measured as usage) | Month 1 | Owner | Open |
