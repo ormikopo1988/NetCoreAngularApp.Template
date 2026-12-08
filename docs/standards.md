@@ -21,7 +21,7 @@ Expected failures (not found, validation, upstream down) are values, not excepti
 
 - Controllers do not build status codes or `ProblemDetails` by hand; they end in `.AsActionResult()`.
 - Application and Domain do not reference ASP.NET Core HTTP types.
-- Enforced by: review (and the `arch` check once built).
+- Enforced by: `arch` (no `Microsoft.AspNetCore` type in Application; a `const` such as `StatusCodes.Status404NotFound` is inlined at compile time and escapes it), review (Domain, controllers).
 
 ## One transaction per request
 
@@ -74,7 +74,6 @@ Rules and brakes with no automated check yet. Review verdicts ("rules wanted and
 
 | Check | Guards | Planned carrier |
 | --- | --- | --- |
-| No ASP.NET Core in Application | [Errors travel as results](#errors-travel-as-results) (no ASP.NET Core types in Application) | One more NetArchTest rule in `tests/NetCoreAngularApp.Template.Architecture.Tests`, run by `arch` |
 | `ef-pending` in CI | Model and migrations agree, checked on every PR (the umbrella's `ef-pending` id runs locally only) | `scripts/check.sh` in the PR check (spec step 9) |
 | Secrets in CI | No secrets committed, checked on every PR (the umbrella's `secrets` id runs locally only) | `gitleaks/gitleaks-action` in the PR check |
 | Unit has tests | Each `Application/<Feature>/` and `Domain/Entities/` unit has a matching test folder | `scripts/check-unit-tests.sh` |

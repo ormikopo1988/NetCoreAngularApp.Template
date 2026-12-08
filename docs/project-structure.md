@@ -21,7 +21,7 @@ NetCoreAngularApp.Template/
 │   ├── NetCoreAngularApp.Template.Api.Tests.Unit/              # API unit tests
 │   ├── NetCoreAngularApp.Template.Application.Tests.Unit/      # Application unit tests
 │   ├── NetCoreAngularApp.Template.Domain.Tests.Unit/           # Domain unit tests
-│   ├── NetCoreAngularApp.Template.Architecture.Tests/          # Layer-direction rules (NetArchTest)
+│   ├── NetCoreAngularApp.Template.Architecture.Tests/          # Layer-direction and no-ASP.NET-Core-in-Application rules (NetArchTest)
 │   └── NetCoreAngularApp.Template.Application.Tests.Integration/ # Integration tests (Testcontainers)
 │
 ├── infra/                             # Infrastructure as Code (Azure Bicep)
