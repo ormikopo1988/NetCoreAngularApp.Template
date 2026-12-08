@@ -116,7 +116,7 @@ jobs:
           /d:sonar.qualitygate.wait=true \
           /d:sonar.cs.vscoveragexml.reportsPaths=coverage.xml \
           /d:sonar.javascript.lcov.reportPaths=lcov.info \
-          /d:sonar.coverage.exclusions=scripts/factory/github.ts,scripts/factory/tracer.ts,scripts/factory/agent-step.ts,scripts/factory/*.test.ts \
+          /d:sonar.coverage.exclusions=scripts/factory/github.ts,scripts/factory/tracer.ts,scripts/factory/agent-step.ts,scripts/factory/guard.ts,scripts/factory/*.test.ts \
           /d:sonar.exclusions=infra/core/**,src/NetCoreAngularApp.Template.Client/**,src/NetCoreAngularApp.Template.Persistence/**
 
       # The umbrella (AGENTS.md, Checks): every check id, in order, ending with the clean-tree check.

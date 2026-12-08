@@ -1,11 +1,14 @@
-// Thin GitHub REST client: reads what the decisions need and carries out their actions.
+// Thin GitHub client (REST, plus one GraphQL read for the edit history): reads what the decisions need and
+// carries out their actions.
 // No decisions here (they live in decisions.ts, behind tests); proved by the live tracer run.
 
 import { createSign } from "node:crypto";
-import type { Action, IssueSnapshot } from "./decisions.ts";
+import type { Action, Comment, Edit, IssueSnapshot } from "./decisions.ts";
 
 export interface GitHubClient {
   apiUrl: string;
+  /** GITHUB_GRAPHQL_URL */
+  graphqlUrl: string;
   /** `owner/name` */
   repo: string;
   /** An App installation token, or an App JWT for the /installation endpoint. */
@@ -40,21 +43,102 @@ async function getJson<T>(gh: GitHubClient, path: string, what: string): Promise
   return (await response.json()) as T;
 }
 
-/** Labels and every comment of the issue, read now (the event payload is as of label time). */
-export async function readIssue(gh: GitHubClient, issueNumber: number): Promise<IssueSnapshot> {
+/** Labels, every comment and the text's edit history of the issue, read now (the event payload is as of label time). */
+export async function readIssue(gh: GitHubClient, issueNumber: number, triggerLabel: string): Promise<IssueSnapshot> {
   const issue = await getJson<{ labels: { name: string }[] }>(gh, `/issues/${issueNumber}`, `read issue #${issueNumber}`);
-  return { labels: issue.labels.map((l) => l.name), comments: await readComments(gh, issueNumber, 1) };
+  return {
+    labels: issue.labels.map((l) => l.name),
+    comments: await readComments(gh, issueNumber),
+    ...(await readTextHistory(gh, issueNumber, triggerLabel)),
+  };
 }
 
 /** Comments from `page` on, 100 per page, one page after another until a short page. */
-async function readComments(gh: GitHubClient, issueNumber: number, page: number): Promise<IssueSnapshot["comments"]> {
-  const batch = await getJson<{ user: { login: string } | null; body: string | null }[]>(
+export async function readComments(gh: GitHubClient, issueNumber: number, page = 1): Promise<Comment[]> {
+  const batch = await getJson<{ user: { login: string } | null; author_association: string; body: string | null }[]>(
     gh,
     `/issues/${issueNumber}/comments?per_page=100&page=${page}`,
     `read comments of #${issueNumber}`,
   );
-  const comments = batch.map((c) => ({ author: c.user?.login ?? "", body: c.body ?? "" }));
+  const comments = batch.map((c) => ({ author: c.user?.login ?? "", association: c.author_association, body: c.body ?? "" }));
   return batch.length < 100 ? comments : [...comments, ...(await readComments(gh, issueNumber, page + 1))];
+}
+
+interface Actor {
+  databaseId?: number;
+}
+
+interface TextHistoryData {
+  repository: {
+    issue: {
+      userContentEdits: { totalCount: number; nodes: { editedAt: string; editor: Actor | null }[] };
+      timelineItems: {
+        nodes: (
+          | { __typename: "LabeledEvent"; createdAt: string; label: { name: string } }
+          | { __typename: "RenamedTitleEvent"; createdAt: string; actor: Actor | null }
+        )[];
+      };
+    };
+  };
+}
+
+const TEXT_HISTORY_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) {
+      userContentEdits(first: 100) {
+        totalCount
+        nodes { editedAt editor { ... on User { databaseId } ... on Bot { databaseId } } }
+      }
+      timelineItems(last: 100, itemTypes: [LABELED_EVENT, RENAMED_TITLE_EVENT]) {
+        nodes {
+          __typename
+          ... on LabeledEvent { createdAt label { name } }
+          ... on RenamedTitleEvent { createdAt actor { ... on User { databaseId } ... on Bot { databaseId } } }
+        }
+      }
+    }
+  }
+}`;
+
+/**
+ * Spec §6 item 4: when the trigger label was last applied, and who changed the body (userContentEdits) or the
+ * title (renamed events), and when. Only GraphQL names the editors. More than 100 body edits fails the read
+ * rather than judge on part of the history.
+ */
+async function readTextHistory(
+  gh: GitHubClient,
+  issueNumber: number,
+  triggerLabel: string,
+): Promise<Pick<IssueSnapshot, "labeledAt" | "edits">> {
+  const [owner, name] = gh.repo.split("/");
+  const response = await ensureOk(
+    await fetch(gh.graphqlUrl, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${gh.token}`, "Content-Type": "application/json", "User-Agent": "factory-scripts" },
+      body: JSON.stringify({ query: TEXT_HISTORY_QUERY, variables: { owner, name, number: issueNumber } }),
+    }),
+    `read the edit history of #${issueNumber}`,
+  );
+  const result = (await response.json()) as { data?: TextHistoryData; errors?: { message: string }[] };
+  if (result.data === undefined || result.errors !== undefined) {
+    throw new Error(`read the edit history of #${issueNumber}: ${JSON.stringify(result.errors ?? result)}`);
+  }
+  const { userContentEdits, timelineItems } = result.data.repository.issue;
+  if (userContentEdits.totalCount > userContentEdits.nodes.length) {
+    throw new Error(`#${issueNumber} has ${userContentEdits.totalCount} body edits; the guard reads 100 at most`);
+  }
+  const editorId = (actor: Actor | null): number | null => actor?.databaseId ?? null;
+  const edits: Edit[] = [
+    ...userContentEdits.nodes.map((e) => ({ editorId: editorId(e.editor), at: e.editedAt })),
+    ...timelineItems.nodes.flatMap((item) =>
+      item.__typename === "RenamedTitleEvent" ? [{ editorId: editorId(item.actor), at: item.createdAt }] : [],
+    ),
+  ];
+  const labeledAt = timelineItems.nodes
+    .flatMap((item) => (item.__typename === "LabeledEvent" && item.label.name === triggerLabel ? [item.createdAt] : []))
+    .sort((a, b) => Date.parse(a) - Date.parse(b))
+    .at(-1);
+  return { labeledAt, edits };
 }
 
 /** Carries out the actions one after another, in order; stops at the first failure. */

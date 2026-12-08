@@ -1,7 +1,7 @@
 // Entry point of the agent step (.github/actions/agent-step, spec §3 "Agent harness", §7 step 13).
 // One sub-command per step; the decisions live in agent.ts, behind tests.
 //
-//   node agent-step.ts inputs   trusted sender and issue author, then the issue as input files.
+//   node agent-step.ts inputs   trusted sender and issue author, then the issue and its trusted comments as input files.
 //                               Needs GH_TOKEN (issues: read), FACTORY_TRUSTED_IDS, ISSUE, INPUT_DIR
 //   node agent-step.ts run      work pass; answer pass the CLI validates against the schema (--json-schema,
 //                               3 attempts); then at least one commit and a clean tree. Needs CLAUDE_CODE_OAUTH_TOKEN, PROMPT_FILE,
@@ -15,8 +15,8 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { agentEnv, ANSWER_PROMPT, ANSWER_ATTEMPTS, readAnswer, verifyWork } from "./agent.ts";
-import { gate } from "./decisions.ts";
-import { readIssueText } from "./github.ts";
+import { agentComments, gate } from "./decisions.ts";
+import { readComments, readIssueText, type GitHubClient } from "./github.ts";
 
 function env(name: string): string {
   const value = process.env[name];
@@ -99,10 +99,13 @@ async function inputs(): Promise<void> {
   if (!Number.isInteger(issueNumber) || issueNumber < 1) {
     fail(`inputs: ISSUE '${env("ISSUE")}' is not an issue number`);
   }
-  const issue = await readIssueText(
-    { apiUrl: env("GITHUB_API_URL"), repo: env("GITHUB_REPOSITORY"), token: env("GH_TOKEN") },
-    issueNumber,
-  );
+  const gh: GitHubClient = {
+    apiUrl: env("GITHUB_API_URL"),
+    graphqlUrl: env("GITHUB_GRAPHQL_URL"),
+    repo: env("GITHUB_REPOSITORY"),
+    token: env("GH_TOKEN"),
+  };
+  const issue = await readIssueText(gh, issueNumber);
   if (issue.isPullRequest) {
     fail(`inputs: #${issueNumber} is a pull request, not an issue`);
   }
@@ -114,7 +117,15 @@ async function inputs(): Promise<void> {
   const inputDir = env("INPUT_DIR");
   mkdirSync(inputDir, { recursive: true });
   writeFileSync(join(inputDir, "issue.md"), `# ${issue.title} (#${issueNumber})\n\n${issue.body}\n`);
-  summary(`inputs: issue #${issueNumber} by trusted author ${issue.authorId} written to ${inputDir}/issue.md`);
+  // Spec §6 item 3: comments only from people with write access, without the factory's markers.
+  const comments = agentComments(await readComments(gh, issueNumber));
+  writeFileSync(
+    join(inputDir, "comments.md"),
+    comments.length === 0 ? "No comments.\n" : comments.map((c) => `## Comment by @${c.author}\n\n${c.body}\n`).join("\n"),
+  );
+  summary(
+    `inputs: issue #${issueNumber} by trusted author ${issue.authorId} and ${comments.length} trusted comment(s) written to ${inputDir}`,
+  );
 }
 
 function run(): void {
@@ -153,9 +164,12 @@ function run(): void {
   verify(read.answer, baseSha);
 }
 
-/** Spec §7 step 13: the work counts only as commits since `baseSha` on a clean tree. */
+/** Spec §7 step 13 and §6 item 8: the work counts only as commits since `baseSha`, on a clean tree, off protected paths. */
 function verify(answer: unknown, baseSha: string): void {
-  const problems = verifyWork(answer, baseSha, git("rev-parse", "HEAD").trim(), git("status", "--porcelain"));
+  const changed = git("diff", "--name-only", "--no-renames", `${baseSha}..HEAD`)
+    .split("\n")
+    .filter((path) => path !== "");
+  const problems = verifyWork(answer, baseSha, git("rev-parse", "HEAD").trim(), git("status", "--porcelain"), changed);
   if (problems.length > 0) {
     fail(`verify: ${problems.join("; ")}`);
   }

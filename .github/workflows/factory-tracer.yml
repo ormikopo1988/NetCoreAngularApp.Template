@@ -45,7 +45,7 @@ jobs:
         id: gate
         env:
           FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
-        run: node scripts/factory/tracer.ts gate
+        run: node scripts/factory/guard.ts sender
 
       # Proof that the App holds exactly docs/factory/setup.md §1 (#26): reads the installation's permissions with
       # an App JWT and compares them with the list in scripts/factory/decisions.ts. Removed with this file.
@@ -66,12 +66,14 @@ jobs:
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           permission-issues: write
 
+      # Also refuses when an outsider edited the issue text after the label (spec §6 item 4).
       - name: Claim
         id: claim
         if: steps.gate.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
         run: node scripts/factory/tracer.ts claim
 
       - name: Work (placeholder, no agent)
@@ -91,5 +93,6 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
           JOB_STATUS: ${{ job.status }}
         run: node scripts/factory/tracer.ts release

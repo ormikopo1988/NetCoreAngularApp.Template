@@ -13,29 +13,37 @@ describe("verifyWork", () => {
   const blocked = { status: "blocked", summary: "s", blocked_reason: "needs a protected file" };
 
   test("passes when the agent committed and left the tree clean", () => {
-    assert.deepEqual(verifyWork(done, "aaa", "bbb", ""), []);
+    assert.deepEqual(verifyWork(done, "aaa", "bbb", "", []), []);
   });
 
   test("fails when nothing was committed", () => {
-    assert.deepEqual(verifyWork(done, "aaa", "aaa", ""), ["no commit: HEAD is still aaa"]);
+    assert.deepEqual(verifyWork(done, "aaa", "aaa", "", []), ["no commit: HEAD is still aaa"]);
   });
 
   test("fails on a dirty tree, listing what was left", () => {
-    assert.deepEqual(verifyWork(done, "aaa", "bbb", " M src/a.cs\n?? tmp.txt\n"), [
+    assert.deepEqual(verifyWork(done, "aaa", "bbb", " M src/a.cs\n?? tmp.txt\n", []), [
       "dirty tree: uncommitted changes left behind: src/a.cs, tmp.txt",
     ]);
   });
 
   test("reports both when nothing was committed and the tree is dirty", () => {
-    assert.equal(verifyWork(done, "aaa", "aaa", "?? x\n").length, 2);
+    assert.equal(verifyWork(done, "aaa", "aaa", "?? x\n", []).length, 2);
   });
 
   test("lets a blocked answer pass without a commit: the caller acts on the answer", () => {
-    assert.deepEqual(verifyWork(blocked, "aaa", "aaa", ""), []);
+    assert.deepEqual(verifyWork(blocked, "aaa", "aaa", "", []), []);
+  });
+
+  test("fails when the commits touch a protected path, naming each one", () => {
+    const changed = ["README.md", ".github/workflows/build.yml", "scripts/factory/decisions.ts"];
+
+    assert.deepEqual(verifyWork(done, "aaa", "bbb", "", changed), [
+      "protected paths changed (spec §6 item 8): .github/workflows/build.yml, scripts/factory/decisions.ts",
+    ]);
   });
 
   test("still wants a clean tree from a blocked answer", () => {
-    assert.deepEqual(verifyWork(blocked, "aaa", "aaa", "?? tmp.txt\n"), [
+    assert.deepEqual(verifyWork(blocked, "aaa", "aaa", "?? tmp.txt\n", []), [
       "dirty tree: uncommitted changes left behind: tmp.txt",
     ]);
   });

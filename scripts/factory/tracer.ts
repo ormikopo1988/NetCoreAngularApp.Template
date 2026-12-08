@@ -1,23 +1,16 @@
 // Entry point of .github/workflows/factory-tracer.yml (spec §7 step 12): one sub-command per workflow step.
 //
-//   node scripts/factory/tracer.ts gate      sender check; output go=true|false. Needs FACTORY_TRUSTED_IDS
 //   node scripts/factory/tracer.ts probe     App permissions equal setup.md §1, else fail. Needs FACTORY_APP_ID, FACTORY_APP_PRIVATE_KEY
-//   node scripts/factory/tracer.ts claim     claim, skip or loop cap; output claimed=true|false. Needs GH_TOKEN, BOT_LOGIN
+//   node scripts/factory/tracer.ts claim     claim, skip, refuse (outsider edit) or loop cap; output claimed=true|false.
+//                                            Needs GH_TOKEN, BOT_LOGIN, FACTORY_TRUSTED_IDS
 //   node scripts/factory/tracer.ts release   release the claim. Needs GH_TOKEN, BOT_LOGIN, JOB_STATUS
 //
+// The sender check runs before these: scripts/factory/guard.ts sender.
 // Reads the event from GITHUB_EVENT_PATH; ids come from the event, never from issue text (spec §6 item 7).
 // Scaffolding: removed with the workflow when the review task lands; decisions.ts and github.ts stay.
 
 import { appendFileSync, readFileSync } from "node:fs";
-import {
-  appPermissionProblems,
-  gate,
-  JOB_STATUSES,
-  planClaim,
-  planRelease,
-  type JobStatus,
-  type Run,
-} from "./decisions.ts";
+import { appPermissionProblems, JOB_STATUSES, planClaim, planRelease, trigger, type JobStatus, type Run } from "./decisions.ts";
 import { appJwt, applyActions, readInstallationPermissions, readIssue, type GitHubClient } from "./github.ts";
 
 function env(name: string): string {
@@ -46,19 +39,18 @@ function jobStatus(): JobStatus {
   return status;
 }
 
-const event = JSON.parse(readFileSync(env("GITHUB_EVENT_PATH"), "utf8")) as {
-  sender: { id: number };
-  issue: { number: number };
-};
+const event = JSON.parse(readFileSync(env("GITHUB_EVENT_PATH"), "utf8")) as { issue: { number: number } };
 const issueNumber = event.issue.number;
 
 function client(token = env("GH_TOKEN")): GitHubClient {
-  return { apiUrl: env("GITHUB_API_URL"), repo: env("GITHUB_REPOSITORY"), token };
+  return { apiUrl: env("GITHUB_API_URL"), graphqlUrl: env("GITHUB_GRAPHQL_URL"), repo: env("GITHUB_REPOSITORY"), token };
 }
 
 function currentRun(): Run {
   return {
     task: "tracer",
+    // Unset reads as empty: nobody is trusted, so any edit after the label refuses the run.
+    trustedIds: process.env["FACTORY_TRUSTED_IDS"] ?? "",
     botLogin: env("BOT_LOGIN"),
     runUrl: `${env("GITHUB_SERVER_URL")}/${env("GITHUB_REPOSITORY")}/actions/runs/${env("GITHUB_RUN_ID")}`,
   };
@@ -66,13 +58,6 @@ function currentRun(): Run {
 
 const command = process.argv[2];
 switch (command) {
-  case "gate": {
-    // An unset variable reads as empty, which gate() refuses.
-    const decision = gate(event.sender.id, process.env["FACTORY_TRUSTED_IDS"] ?? "");
-    output("go", String(decision.go));
-    summary(decision.go ? `gate: sender ${event.sender.id} trusted` : `gate: refused, ${decision.reason}; nothing written`);
-    break;
-  }
   case "probe": {
     const jwt = appJwt(env("FACTORY_APP_ID"), env("FACTORY_APP_PRIVATE_KEY"));
     const installed = await readInstallationPermissions(client(jwt));
@@ -86,7 +71,8 @@ switch (command) {
     break;
   }
   case "claim": {
-    const decision = planClaim(await readIssue(client(), issueNumber), currentRun());
+    const run = currentRun();
+    const decision = planClaim(await readIssue(client(), issueNumber, trigger(run.task)), run);
     // Set before acting: if an action fails half-way, the release step still takes agent:in-progress off.
     output("claimed", String(decision.outcome === "claim"));
     summary(`claim: ${decision.outcome}, ${decision.reason}`);
@@ -100,6 +86,6 @@ switch (command) {
     break;
   }
   default:
-    console.error(`usage: node scripts/factory/tracer.ts gate|probe|claim|release (got '${command ?? ""}')`);
+    console.error(`usage: node scripts/factory/tracer.ts probe|claim|release (got '${command ?? ""}')`);
     process.exit(2);
 }
