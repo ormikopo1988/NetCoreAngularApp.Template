@@ -81,7 +81,7 @@
 | Microsoft.NET.Test.Sdk | 18.4.0 | Test SDK |
 | coverlet.collector | 8.0.1 | Code coverage |
 | Testcontainers | 4.17.0 | Docker-based integration tests |
-| Microsoft.AspNetCore.Mvc.Testing | 10.0.5 | WebApplicationFactory |
+| Microsoft.AspNetCore.Mvc.Testing | 10.0.8 | WebApplicationFactory |
 
 ## Testing (Frontend)
 
