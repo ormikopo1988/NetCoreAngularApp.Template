@@ -60,7 +60,16 @@ export interface ClaimDecision {
 }
 
 export const trigger = (task: Task): string => `agent:${task}`;
-export const runMarker = (task: Task): string => `<!-- factory:${task} -->`;
+/**
+ * Hidden marker opening each status comment. The plain one counts a run (loop cap); `cap` and `blocked`
+ * mark the other status comments and never count.
+ */
+export const marker = (task: Task, kind?: "cap" | "blocked"): string =>
+  `<!-- factory:${task}${kind === undefined ? "" : `:${kind}`} -->`;
+
+/** `${{ job.status }}` values, parsed at the edge (tracer.ts). */
+export const JOB_STATUSES = ["success", "failure", "cancelled"] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number];
 
 /** Spec §5: claim the issue for this run, or say why not. */
 export function planClaim(issue: IssueSnapshot, run: Run): ClaimDecision {
@@ -81,7 +90,7 @@ export function planClaim(issue: IssueSnapshot, run: Run): ClaimDecision {
         { kind: "addLabel", label: NEEDS_A_HUMAN },
         {
           kind: "comment",
-          body: `<!-- factory:${run.task}:cap -->\nFactory ${run.task} stopped: this issue already had ${cap} ${run.task} runs (the cap). A human takes it from here: ${run.runUrl}`,
+          body: `${marker(run.task, "cap")}\nFactory ${run.task} stopped: this issue already had ${cap} ${run.task} runs (the cap). A human takes it from here: ${run.runUrl}`,
         },
       ],
     };
@@ -97,7 +106,7 @@ export function planClaim(issue: IssueSnapshot, run: Run): ClaimDecision {
       ...unblock,
       {
         kind: "comment",
-        body: `${runMarker(run.task)}\nFactory ${run.task} run ${runNumber} of ${cap} claimed this issue: ${run.runUrl}`,
+        body: `${marker(run.task)}\nFactory ${run.task} run ${runNumber} of ${cap} claimed this issue: ${run.runUrl}`,
       },
     ],
   };
@@ -105,12 +114,9 @@ export function planClaim(issue: IssueSnapshot, run: Run): ClaimDecision {
 
 /** Spec §5 loop cap: runs are counted from the App's own marked status comments; a forged marker does not count. */
 function earlierRuns(issue: IssueSnapshot, run: Run): number {
-  const marker = runMarker(run.task);
-  return issue.comments.filter((c) => c.author === run.botLogin && c.body.includes(marker)).length;
+  const runStarted = marker(run.task);
+  return issue.comments.filter((c) => c.author === run.botLogin && c.body.includes(runStarted)).length;
 }
-
-/** `${{ job.status }}` of the job whose claim is being released. */
-export type JobStatus = "success" | "failure" | "cancelled";
 
 /** Spec §5: release the claim whatever happened; the workflow runs this in an always() step. */
 export function planRelease(status: JobStatus, run: Run): Action[] {
@@ -123,7 +129,7 @@ export function planRelease(status: JobStatus, run: Run): Action[] {
     { kind: "addLabel", label: BLOCKED },
     {
       kind: "comment",
-      body: `<!-- factory:${run.task}:blocked -->\nFactory ${run.task} run ended: ${status}. See ${run.runUrl}; re-apply ${trigger(run.task)} to retry.`,
+      body: `${marker(run.task, "blocked")}\nFactory ${run.task} run ended: ${status}. See ${run.runUrl}; re-apply ${trigger(run.task)} to retry.`,
     },
   ];
 }
@@ -163,4 +169,22 @@ function globToRegExp(glob: string): RegExp {
     })
     .join("");
   return new RegExp(`^${source}$`);
+}
+
+/** docs/factory/setup.md §1: the App's repository permissions, exactly; anything else is "none". */
+export const APP_PERMISSIONS: Readonly<Record<string, string>> = {
+  actions: "write",
+  contents: "write",
+  issues: "write",
+  pull_requests: "write",
+  metadata: "read",
+};
+
+/** Differences between the installation's permissions and APP_PERMISSIONS; empty when they match. */
+export function appPermissionProblems(installed: Readonly<Record<string, string>>): string[] {
+  const names = [...new Set([...Object.keys(APP_PERMISSIONS), ...Object.keys(installed)])].sort();
+  return names
+    .map((name) => ({ name, want: APP_PERMISSIONS[name] ?? "none", has: installed[name] ?? "none" }))
+    .filter(({ want, has }) => want !== has)
+    .map(({ name, want, has }) => `${name}: want ${want}, has ${has}`);
 }

@@ -13,15 +13,17 @@ on:
 
 permissions: {}
 
-# One run per issue at a time, never cancelled (spec §5 "No double work").
-concurrency:
-  group: factory-tracer-${{ github.event.issue.number }}
-  cancel-in-progress: false
-
 jobs:
   tracer:
-    # The App's own label changes (agent:in-progress, agent:blocked) fire this event too; only the trigger runs.
+    # The App's own label changes (agent:in-progress, agent:blocked, needs-a-human) fire this event too;
+    # only the trigger runs.
     if: github.event.label.name == 'agent:tracer'
+    # One run per issue at a time, never cancelled (spec §5 "No double work"). On the job, not the workflow:
+    # a workflow-level group would also take in the skipped runs of the App's own label events, and a newer
+    # pending run replaces an older one, so they could cancel the owner's queued trigger.
+    concurrency:
+      group: factory-tracer-${{ github.event.issue.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -45,47 +47,14 @@ jobs:
           FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
         run: node scripts/factory/tracer.ts gate
 
-      # Proof that the App holds exactly docs/factory/setup.md §1 (#26): a token with all four read-and-write
-      # permissions mints; tokens asking for Workflows or Administration must be refused. Removed with this file.
-      - name: Probe App permissions (setup.md §1 granted)
-        if: steps.gate.outputs.go == 'true'
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ secrets.FACTORY_APP_ID }}
-          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
-          permission-actions: write
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
-
-      - name: Probe App permissions (Workflows never granted)
-        id: probe-workflows
-        if: steps.gate.outputs.go == 'true'
-        continue-on-error: true
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ secrets.FACTORY_APP_ID }}
-          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
-          permission-workflows: write
-
-      - name: Probe App permissions (Administration never granted)
-        id: probe-administration
-        if: steps.gate.outputs.go == 'true'
-        continue-on-error: true
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ secrets.FACTORY_APP_ID }}
-          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
-          permission-administration: read
-
-      - name: Probe App permissions (verdict)
+      # Proof that the App holds exactly docs/factory/setup.md §1 (#26): reads the installation's permissions with
+      # an App JWT and compares them with the list in scripts/factory/decisions.ts. Removed with this file.
+      - name: Probe App permissions (setup.md §1)
         if: steps.gate.outputs.go == 'true'
         env:
-          WORKFLOWS: ${{ steps.probe-workflows.outcome }}
-          ADMINISTRATION: ${{ steps.probe-administration.outcome }}
-        run: |
-          echo "Workflows token: $WORKFLOWS; Administration token: $ADMINISTRATION (both must be failure)"
-          [ "$WORKFLOWS" = failure ] && [ "$ADMINISTRATION" = failure ]
+          FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
+          FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+        run: node scripts/factory/tracer.ts probe
 
       # The run's own token: issues only (labels and comments).
       - name: Mint App token

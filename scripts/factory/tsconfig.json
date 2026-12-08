@@ -1,5 +1,5 @@
 {
-  // Type check only (`tsc --noEmit -p scripts/factory`, check id `factory`): Node runs the .ts files directly
+  // Type check only (`tsc -p scripts/factory`, check id `factory`; noEmit below): Node runs the .ts files directly
   // by stripping types, so only erasable syntax is allowed and imports name the .ts file.
   // typescript and @types/node come from the client's node_modules (npm ci there first).
   "compilerOptions": {

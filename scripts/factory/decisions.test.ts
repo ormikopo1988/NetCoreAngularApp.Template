@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { gate, planClaim, planRelease, protectedPaths, type IssueSnapshot, type Run } from "./decisions.ts";
+import { appPermissionProblems, gate, planClaim, planRelease, protectedPaths, type IssueSnapshot, type Run } from "./decisions.ts";
 
 const OWNER = 4105189;
 
@@ -160,5 +160,23 @@ describe("protectedPaths", () => {
     ];
 
     assert.deepEqual(protectedPaths(lookAlikes), []);
+  });
+});
+
+describe("appPermissionProblems", () => {
+  test("accepts exactly docs/factory/setup.md §1: four read-and-write permissions plus metadata read", () => {
+    const installed = { actions: "write", contents: "write", issues: "write", pull_requests: "write", metadata: "read" };
+
+    assert.deepEqual(appPermissionProblems(installed), []);
+  });
+
+  test("names every missing, weaker and extra permission", () => {
+    const installed = { contents: "read", issues: "write", pull_requests: "write", metadata: "read", workflows: "write" };
+
+    assert.deepEqual(appPermissionProblems(installed), [
+      "actions: want write, has none",
+      "contents: want write, has read",
+      "workflows: want none, has write",
+    ]);
   });
 });

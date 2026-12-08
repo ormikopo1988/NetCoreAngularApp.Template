@@ -1,16 +1,18 @@
-// Thin GitHub REST client: reads the issue snapshot the decisions need and carries out their actions.
+// Thin GitHub REST client: reads what the decisions need and carries out their actions.
 // No decisions here (they live in decisions.ts, behind tests); proved by the live tracer run.
 
+import { createSign } from "node:crypto";
 import type { Action, IssueSnapshot } from "./decisions.ts";
 
 export interface GitHubClient {
   apiUrl: string;
   /** `owner/name` */
   repo: string;
+  /** An App installation token, or an App JWT for the /installation endpoint. */
   token: string;
 }
 
-async function call(gh: GitHubClient, method: string, path: string, body?: unknown): Promise<Response> {
+async function request(gh: GitHubClient, method: string, path: string, body?: unknown): Promise<Response> {
   const init: RequestInit = {
     method,
     headers: {
@@ -26,50 +28,73 @@ async function call(gh: GitHubClient, method: string, path: string, body?: unkno
   return fetch(`${gh.apiUrl}/repos/${gh.repo}${path}`, init);
 }
 
-async function ok(response: Response, what: string): Promise<Response> {
+async function ensureOk(response: Response, what: string): Promise<Response> {
   if (!response.ok) {
     throw new Error(`${what}: HTTP ${response.status} ${await response.text()}`);
   }
   return response;
 }
 
+async function getJson<T>(gh: GitHubClient, path: string, what: string): Promise<T> {
+  const response = await ensureOk(await request(gh, "GET", path), what);
+  return (await response.json()) as T;
+}
+
 /** Labels and every comment of the issue, read now (the event payload is as of label time). */
-export async function readIssue(gh: GitHubClient, issue: number): Promise<IssueSnapshot> {
-  const data = (await (await ok(await call(gh, "GET", `/issues/${issue}`), `read issue #${issue}`)).json()) as {
-    labels: { name: string }[];
-  };
+export async function readIssue(gh: GitHubClient, issueNumber: number): Promise<IssueSnapshot> {
+  const issue = await getJson<{ labels: { name: string }[] }>(gh, `/issues/${issueNumber}`, `read issue #${issueNumber}`);
   const comments: IssueSnapshot["comments"] = [];
   for (let page = 1; ; page++) {
-    const batch = (await (
-      await ok(await call(gh, "GET", `/issues/${issue}/comments?per_page=100&page=${page}`), `read comments of #${issue}`)
-    ).json()) as { user: { login: string } | null; body: string | null }[];
+    const batch = await getJson<{ user: { login: string } | null; body: string | null }[]>(
+      gh,
+      `/issues/${issueNumber}/comments?per_page=100&page=${page}`,
+      `read comments of #${issueNumber}`,
+    );
     comments.push(...batch.map((c) => ({ author: c.user?.login ?? "", body: c.body ?? "" })));
     if (batch.length < 100) {
       break;
     }
   }
-  return { labels: data.labels.map((l) => l.name), comments };
+  return { labels: issue.labels.map((l) => l.name), comments };
 }
 
 /** Carries out the actions in order; stops at the first failure. */
-export async function applyActions(gh: GitHubClient, issue: number, actions: Action[]): Promise<void> {
+export async function applyActions(gh: GitHubClient, issueNumber: number, actions: Action[]): Promise<void> {
   for (const action of actions) {
     switch (action.kind) {
       case "addLabel":
-        await ok(await call(gh, "POST", `/issues/${issue}/labels`, { labels: [action.label] }), `add ${action.label}`);
+        await ensureOk(
+          await request(gh, "POST", `/issues/${issueNumber}/labels`, { labels: [action.label] }),
+          `add ${action.label}`,
+        );
         break;
       case "removeLabel": {
-        const response = await call(gh, "DELETE", `/issues/${issue}/labels/${encodeURIComponent(action.label)}`);
+        const response = await request(gh, "DELETE", `/issues/${issueNumber}/labels/${encodeURIComponent(action.label)}`);
         // 404: the label was not on the issue, which is the state we wanted.
         if (response.status !== 404) {
-          await ok(response, `remove ${action.label}`);
+          await ensureOk(response, `remove ${action.label}`);
         }
         break;
       }
       case "comment":
-        await ok(await call(gh, "POST", `/issues/${issue}/comments`, { body: action.body }), "post comment");
+        await ensureOk(await request(gh, "POST", `/issues/${issueNumber}/comments`, { body: action.body }), "post comment");
         break;
     }
     console.log(`done: ${action.kind} ${action.kind === "comment" ? "" : action.label}`.trimEnd());
   }
+}
+
+/** A 9-minute App JWT (RS256), as GitHub's App authentication requires; backdated 60 s for clock drift. */
+export function appJwt(appId: string, privateKeyPem: string): string {
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (part: object): string => Buffer.from(JSON.stringify(part)).toString("base64url");
+  const unsigned = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ iat: now - 60, exp: now + 540, iss: appId })}`;
+  const signature = createSign("RSA-SHA256").update(unsigned).sign(privateKeyPem.replace(/\\n/g, "\n"), "base64url");
+  return `${unsigned}.${signature}`;
+}
+
+/** The permissions the App's installation on this repository holds (GET /repos/{repo}/installation, App JWT). */
+export async function readInstallationPermissions(gh: GitHubClient): Promise<Record<string, string>> {
+  const installation = await getJson<{ permissions: Record<string, string> }>(gh, "/installation", "read the App installation");
+  return installation.permissions;
 }
