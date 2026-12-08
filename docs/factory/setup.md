@@ -28,7 +28,7 @@ Create it at **Settings → Developer settings → GitHub Apps → New GitHub Ap
 
 Then, on the App's page:
 
-1. **About → App ID**: note the number (secret in section 3).
+1. **About → App ID** and **Client ID**: note both (secrets in section 3). Tokens are minted with the Client ID (`actions/create-github-app-token` v3 deprecates `app-id`); the App ID signs the JWT the tracer's permission probe uses.
 2. **Private keys → Generate a private key**: a `.pem` file downloads. It goes into a secret in section 3, then delete the local file.
 
 **Check**: the App's **Permissions & events** page lists exactly the four read-and-write permissions above plus Metadata read, and no events.
@@ -45,13 +45,14 @@ The App's id and key as secrets, the trusted-sender list as a variable (spec §6
 
 ```bash
 gh secret set FACTORY_APP_ID --repo "$R" --body "<App ID from section 1>"
+gh secret set FACTORY_APP_CLIENT_ID --repo "$R" --body "<Client ID from section 1>"
 gh secret set FACTORY_APP_PRIVATE_KEY --repo "$R" < "<path to the downloaded .pem>"
 gh variable set FACTORY_TRUSTED_IDS --repo "$R" --body "4105189"
 ```
 
 Then delete the `.pem` file. If the key is lost, generate a new one on the App page, set the secret again and delete the old key there.
 
-**Check**: `gh secret list --repo "$R"` lists `CLAUDE_CODE_OAUTH_TOKEN`, `FACTORY_APP_ID`, `FACTORY_APP_PRIVATE_KEY`; `gh variable get FACTORY_TRUSTED_IDS --repo "$R"` prints `4105189`.
+**Check**: `gh secret list --repo "$R"` lists `CLAUDE_CODE_OAUTH_TOKEN`, `FACTORY_APP_ID`, `FACTORY_APP_CLIENT_ID`, `FACTORY_APP_PRIVATE_KEY`; `gh variable get FACTORY_TRUSTED_IDS --repo "$R"` prints `4105189`.
 
 ## 4. Trigger labels
 

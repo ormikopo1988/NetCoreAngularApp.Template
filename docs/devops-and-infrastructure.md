@@ -55,7 +55,7 @@
 
 **Trigger**: label `agent:tracer` on an issue (`issues: labeled`; workflows on issue events run from `main` only)
 **Purpose**: proves the factory's plumbing with no agent ([`docs/factory/spec.md`](factory/spec.md) §7 step 12). Steps: trusted-sender gate against variable `FACTORY_TRUSTED_IDS` before any token exists (a refused run writes nothing); App permission probe (reads the installation's permissions with an App JWT; must equal [`setup.md`](factory/setup.md) §1 exactly, else the run stops before claiming); claim (`agent:tracer` off, `agent:in-progress` on, a status comment marked `<!-- factory:tracer -->` with the run link); placeholder work step; release in an `always()` step (`agent:in-progress` off; on failure `agent:blocked` and a comment saying re-apply the label). Loop cap: 3 runs per issue, counted from the App's marked comments; then `needs-a-human`. One run per issue at a time (job-level concurrency group, never cancelled; job level so the App's own label events never join it). An issue body containing `<!-- tracer:fail -->` fails the work step (failure drill). Every decision lives in `scripts/factory/decisions.ts`, tested by check `factory`. Removed when the review task lands (step 15).
-**Secrets**: `FACTORY_APP_ID`, `FACTORY_APP_PRIVATE_KEY` (tokens minted per step by `actions/create-github-app-token`, Issues write only for the run's own token)
+**Secrets**: `FACTORY_APP_CLIENT_ID` and `FACTORY_APP_PRIVATE_KEY` (token minted by `actions/create-github-app-token`, Issues write only), `FACTORY_APP_ID` (signs the probe's App JWT)
 
 ### jekyll-gh-pages.yml -- Documentation
 
