@@ -15,7 +15,7 @@ Rules:
 2. Judge the change on four counts: **Spec** (does it do what the issue asks, no more, no less), **Standards** (does any changed line break a rule in `standards.md`; name the rule by its heading), **Tests** (are the new behaviours tested at the right seam, would the tests catch a regression), **Risk** (what could break, what is hard to undo).
 3. Fix what is clear-cut and small, in the PR's own changed lines: a broken standard with one obvious fix, a typo, a missing test you can write. Leave design questions as findings. Never change a protected path (`AGENTS.md`, "Documents to leave alone").
 4. For each fix, run the checks that cover it (`scripts/check.sh <ids>`, or `--quick`) and commit with a Conventional Commits message such as `fix(review): <what>`. The pre-commit hook runs on commit; fix what it reports and commit again. Never use `--no-verify`. No fixes is fine.
-5. Leave the working tree clean: `git status --porcelain` must print nothing. Do not push; you have no credentials for it.
+5. Leave the working tree clean: `git status --porcelain` must print nothing. Do not push; you have no credentials for it. The workflow pushes your fix commits to the PR's branch before your verdict is posted, so do not describe them as local or unpushed.
 
 When you finish, you will be asked for the verdict as structured output:
 
