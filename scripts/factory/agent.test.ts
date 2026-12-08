@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { agentEnv, ANSWER_RETRIES, readAnswer, verifyWork } from "./agent.ts";
+import { agentEnv, ANSWER_ATTEMPTS, readAnswer, verifyWork } from "./agent.ts";
 
 /** What `claude -p --output-format json --json-schema` prints; `structured_output` holds the validated answer. */
 function cliOutput(overrides: Record<string, unknown> = {}): string {
@@ -79,13 +79,23 @@ describe("readAnswer", () => {
     assert.deepEqual(readAnswer(output), { ok: true, answer: { status: "done", summary: "Added the line." } });
   });
 
-  test("fails when the CLI ran out of retries, naming the limit", () => {
-    const output = cliOutput({ subtype: "error_max_structured_output_retries", is_error: true });
+  test("fails when the CLI ran out of attempts, quoting its errors", () => {
+    const output = cliOutput({
+      subtype: "error_max_structured_output_retries",
+      is_error: true,
+      errors: ["Failed to provide valid structured output after 3 attempts — last StructuredOutput error: x"],
+    });
 
     assert.deepEqual(readAnswer(output), {
       ok: false,
-      reason: `no valid answer after ${ANSWER_RETRIES} retries (error_max_structured_output_retries); see the transcript`,
+      reason:
+        "the CLI run ended in error_max_structured_output_retries: " +
+        "Failed to provide valid structured output after 3 attempts — last StructuredOutput error: x",
     });
+  });
+
+  test("asks the CLI for three answers in all: the first and spec §3's two retries", () => {
+    assert.equal(ANSWER_ATTEMPTS, 3);
   });
 
   test("fails on any other CLI error, naming its subtype", () => {

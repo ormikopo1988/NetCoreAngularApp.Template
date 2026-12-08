@@ -4,7 +4,7 @@
 //   node agent-step.ts inputs   trusted sender and issue author, then the issue as input files.
 //                               Needs GH_TOKEN (issues: read), FACTORY_TRUSTED_IDS, ISSUE, INPUT_DIR
 //   node agent-step.ts run      work pass; answer pass the CLI validates against the schema (--json-schema,
-//                               2 retries); then at least one commit and a clean tree. Needs CLAUDE_CODE_OAUTH_TOKEN, PROMPT_FILE,
+//                               3 attempts); then at least one commit and a clean tree. Needs CLAUDE_CODE_OAUTH_TOKEN, PROMPT_FILE,
 //                               SCHEMA_FILE, INPUT_DIR, OUT_DIR, CLAUDE_BIN, GIT_BIN (absolute paths)
 //
 // `run` judges the agent in the process that started it: this code, the prompt and the schema are read before
@@ -14,7 +14,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { agentEnv, ANSWER_PROMPT, ANSWER_RETRIES, readAnswer, verifyWork } from "./agent.ts";
+import { agentEnv, ANSWER_PROMPT, ANSWER_ATTEMPTS, readAnswer, verifyWork } from "./agent.ts";
 import { gate } from "./decisions.ts";
 import { readIssueText } from "./github.ts";
 
@@ -139,7 +139,7 @@ function run(): void {
     "answer",
     ANSWER_PROMPT,
     ["--resume", sessionId, "--output-format", "json", "--tools", "", "--json-schema", schema],
-    { MAX_STRUCTURED_OUTPUT_RETRIES: String(ANSWER_RETRIES) },
+    { MAX_STRUCTURED_OUTPUT_RETRIES: String(ANSWER_ATTEMPTS) },
   );
   const read = readAnswer(answer.stdout);
   if (!read.ok) {

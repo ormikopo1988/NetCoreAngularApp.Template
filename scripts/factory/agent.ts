@@ -8,26 +8,30 @@
 export const ANSWER_PROMPT = "The work is over. Report on it now through the structured output. Do not change any file.";
 
 /**
- * Spec §3: a wrong answer is retried with its errors, twice at most. The CLI does the retrying; this is the value
- * of its MAX_STRUCTURED_OUTPUT_RETRIES (default 5).
+ * Spec §3: a wrong answer is retried with its errors, twice at most: three answers in all. The CLI does the
+ * retrying; this is the value of its MAX_STRUCTURED_OUTPUT_RETRIES (default 5), which counts attempts, first
+ * answer included (seen: at 2 it reported "after 2 attempts", run 48104785164).
  */
-export const ANSWER_RETRIES = 2;
+export const ANSWER_ATTEMPTS = 3;
 
 export type Answer = { ok: true; answer: unknown } | { ok: false; reason: string };
 
 /** Reads the CLI's `--output-format json --json-schema` output: the validated answer, or why there is none. */
 export function readAnswer(cliOutput: string): Answer {
   const cli = parseJson(cliOutput) as
-    | { is_error?: boolean; subtype?: string; structured_output?: unknown }
+    | { is_error?: boolean; subtype?: string; errors?: unknown; structured_output?: unknown }
     | undefined;
   if (typeof cli !== "object" || cli === null) {
     return { ok: false, reason: `the CLI output is not a JSON result: ${excerpt(cliOutput)}` };
   }
-  if (cli.subtype === "error_max_structured_output_retries") {
-    return { ok: false, reason: `no valid answer after ${ANSWER_RETRIES} retries (${cli.subtype}); see the transcript` };
-  }
   if (cli.is_error === true) {
-    return { ok: false, reason: `the CLI run ended in ${cli.subtype ?? "an error"}` };
+    // The CLI's own words, e.g. error_max_structured_output_retries: "Failed to provide valid structured output
+    // after 3 attempts — last StructuredOutput error: ...".
+    const errors = Array.isArray(cli.errors) ? cli.errors.map(String) : [];
+    return {
+      ok: false,
+      reason: `the CLI run ended in ${cli.subtype ?? "an error"}${errors.length > 0 ? `: ${errors.join("; ")}` : ""}`,
+    };
   }
   if (cli.structured_output === undefined) {
     return { ok: false, reason: "the CLI run ended without a structured answer" };
