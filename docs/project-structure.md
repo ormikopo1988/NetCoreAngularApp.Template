@@ -45,10 +45,12 @@ NetCoreAngularApp.Template/
 │       ├── agent.test.ts              # Their tests (node --test)
 │       ├── agent-step.ts              # Steps of the agent step action: issue inputs, Claude Code passes, verify
 │       ├── prompts/, schemas/         # Agent prompts and answer schemas (implement; drill)
-│       ├── decisions.ts               # Pure decisions: trusted sender, claim/skip/loop cap, release, protected paths
+│       ├── decisions.ts               # Pure decisions: trusted sender, trusted comments, claim/skip/refuse/loop cap, release, protected paths
 │       ├── decisions.test.ts          # Their tests (node --test)
-│       ├── github.ts                  # Thin REST client: reads the issue, carries out the actions
-│       └── tracer.ts                  # Steps of factory-tracer.yml (scaffolding)
+│       ├── github.ts                  # Thin client (REST, GraphQL edit history): reads the issue, carries out the actions
+│       ├── guard.ts                   # Trust guard steps: sender gate (claude.yml, tracer), protected paths before a push
+│       ├── tracer.ts                  # Steps of factory-tracer.yml (scaffolding)
+│       └── workflows.test.ts          # Guards read off the workflow files: no ${{ }} in run:, gate first, queued concurrency
 │
 ├── .githooks/
 │   └── pre-commit                     # Format + Prettier + file size on staged files; installed by restore (core.hooksPath)

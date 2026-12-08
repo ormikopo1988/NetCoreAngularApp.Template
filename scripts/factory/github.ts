@@ -1,4 +1,5 @@
-// Thin GitHub REST client: reads what the decisions need and carries out their actions.
+// Thin GitHub client (REST, plus one GraphQL read for the edit history): reads what the decisions need and
+// carries out their actions.
 // No decisions here (they live in decisions.ts, behind tests); proved by the live tracer run.
 
 import { createSign } from "node:crypto";

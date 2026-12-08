@@ -64,6 +64,32 @@ describe("factory workflows", () => {
       assert.ok(tokenAt === -1 || gateAt < tokenAt, "the App token is minted before the sender check");
     });
 
+    test(`${file}: the steps after the sender check run only on its go (guard.ts sender exits 0 on a refusal)`, () => {
+      const yaml = read(file);
+      if (!yaml.includes("guard.ts sender")) {
+        return; // gates inside its own script (agent-step.ts inputs fails the job on a refusal)
+      }
+      const afterGate = yaml.slice(yaml.indexOf("guard.ts sender"));
+      const nextJobAt = afterGate.search(/^ {2}[a-z-]+:\s*$/m);
+      const sameJob = nextJobAt === -1 ? afterGate : afterGate.slice(0, nextJobAt);
+      const laterJobs = nextJobAt === -1 ? "" : afterGate.slice(nextJobAt);
+      // Steps of the gate's own job: each needs its own if (a step later in the chain may test the claim instead).
+      const ungated = sameJob
+        .split(/^\s*- name: /m)
+        .slice(1)
+        .filter((step) => !/^\s*if: .*(outputs\.go == 'true'|steps\.claim\.outputs\.claimed == 'true')/m.test(step));
+
+      assert.deepEqual(
+        ungated.map((step) => step.split("\n")[0]),
+        [],
+      );
+      assert.equal(
+        (laterJobs.match(/^ {4}if: needs\.gate\.outputs\.go == 'true'\s*$/gm) ?? []).length,
+        (laterJobs.match(/^ {2}[a-z-]+:\s*$/gm) ?? []).length,
+        "every later job runs only on the gate's go",
+      );
+    });
+
     test(`${file}: every concurrency group queues, never cancels (spec §5 "No double work")`, () => {
       const yaml = read(file);
       const groups = yaml.match(/^[ \t]*concurrency:[ \t]*$/gm) ?? [];
@@ -71,6 +97,20 @@ describe("factory workflows", () => {
 
       assert.equal(queued.length, groups.length, "each concurrency block says cancel-in-progress: false");
       assert.doesNotMatch(yaml, /^[ \t]*concurrency:[ \t]*\S/m, "no one-line concurrency (it cancels nothing but hides the setting)");
+    });
+  }
+
+  for (const file of factoryWorkflows.filter((f) => /^\s*types: \[labeled\]/m.test(read(f)))) {
+    test(`${file}: the App's own state labels never join the run's concurrency group (ignore-groups)`, () => {
+      const yaml = read(file);
+      const jobAt = yaml.search(/^jobs:/m);
+
+      assert.doesNotMatch(yaml.slice(0, jobAt), /^concurrency:/m, "no workflow-level group: skipped runs would join it");
+      assert.match(
+        yaml.slice(jobAt),
+        /^ {4}if: github\.event\.label\.name == 'agent:[a-z-]+'\s*$(?:\n {4}#.*$)*\n {4}concurrency:/m,
+        "the job's concurrency sits under an if on the trigger label, so state-label runs are skipped before they queue",
+      );
     });
   }
 
