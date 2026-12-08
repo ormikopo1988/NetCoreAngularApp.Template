@@ -206,16 +206,18 @@ export function agentEnv(runner: Readonly<Record<string, string | undefined>>): 
 }
 
 /**
- * Spec §7 step 13: the agent's work counts only as commits on a clean tree. `porcelain` is
- * `git status --porcelain` after the run; empty list when the work is acceptable.
+ * Spec §7 step 13: the agent's work counts only as commits on a clean tree; a blocked answer needs no commit.
+ * `porcelain` is `git status --porcelain` after the run; empty list when the work is acceptable.
  */
-export function verifyWork(baseSha: string, headSha: string, porcelain: string): string[] {
+export function verifyWork(answer: unknown, baseSha: string, headSha: string, porcelain: string): string[] {
+  // A blocked answer may come with no commit (the work could not be done); the caller acts on the answer.
+  const blocked = typeof answer === "object" && answer !== null && (answer as { status?: unknown }).status === "blocked";
   const uncommitted = porcelain
     .split("\n")
     .filter((line) => line.trim() !== "")
     .map((line) => line.slice(3));
   return [
-    ...(headSha === baseSha ? [`no commit: HEAD is still ${baseSha}`] : []),
+    ...(headSha === baseSha && !blocked ? [`no commit: HEAD is still ${baseSha}`] : []),
     ...(uncommitted.length > 0 ? [`dirty tree: uncommitted changes left behind: ${uncommitted.join(", ")}`] : []),
   ];
 }

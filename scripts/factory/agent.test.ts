@@ -21,22 +21,35 @@ function cliOutput(result: string, overrides: Record<string, unknown> = {}): str
 }
 
 describe("verifyWork", () => {
+  const done = { status: "done", summary: "s" };
+  const blocked = { status: "blocked", summary: "s", blocked_reason: "needs a protected file" };
+
   test("passes when the agent committed and left the tree clean", () => {
-    assert.deepEqual(verifyWork("aaa", "bbb", ""), []);
+    assert.deepEqual(verifyWork(done, "aaa", "bbb", ""), []);
   });
 
   test("fails when nothing was committed", () => {
-    assert.deepEqual(verifyWork("aaa", "aaa", ""), ["no commit: HEAD is still aaa"]);
+    assert.deepEqual(verifyWork(done, "aaa", "aaa", ""), ["no commit: HEAD is still aaa"]);
   });
 
   test("fails on a dirty tree, listing what was left", () => {
-    assert.deepEqual(verifyWork("aaa", "bbb", " M src/a.cs\n?? tmp.txt\n"), [
+    assert.deepEqual(verifyWork(done, "aaa", "bbb", " M src/a.cs\n?? tmp.txt\n"), [
       "dirty tree: uncommitted changes left behind: src/a.cs, tmp.txt",
     ]);
   });
 
   test("reports both when nothing was committed and the tree is dirty", () => {
-    assert.equal(verifyWork("aaa", "aaa", "?? x\n").length, 2);
+    assert.equal(verifyWork(done, "aaa", "aaa", "?? x\n").length, 2);
+  });
+
+  test("lets a blocked answer pass without a commit: the caller acts on the answer", () => {
+    assert.deepEqual(verifyWork(blocked, "aaa", "aaa", ""), []);
+  });
+
+  test("still wants a clean tree from a blocked answer", () => {
+    assert.deepEqual(verifyWork(blocked, "aaa", "aaa", "?? tmp.txt\n"), [
+      "dirty tree: uncommitted changes left behind: tmp.txt",
+    ]);
   });
 });
 

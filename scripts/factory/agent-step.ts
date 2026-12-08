@@ -156,7 +156,7 @@ function run(): void {
       writeFileSync(answerFile, `${JSON.stringify(step.answer, null, 2)}\n`);
       output("answer-file", answerFile);
       summary(`answer-${attempt}: valid, written to ${answerFile}`);
-      verify(baseSha);
+      verify(step.answer, baseSha);
       return;
     }
     if (step.kind === "fail") {
@@ -167,8 +167,8 @@ function run(): void {
 }
 
 /** Spec §7 step 13: the work counts only as commits since `baseSha` on a clean tree. */
-function verify(baseSha: string): void {
-  const problems = verifyWork(baseSha, git("rev-parse", "HEAD").trim(), git("status", "--porcelain"));
+function verify(answer: unknown, baseSha: string): void {
+  const problems = verifyWork(answer, baseSha, git("rev-parse", "HEAD").trim(), git("status", "--porcelain"));
   if (problems.length > 0) {
     fail(`verify: ${problems.join("; ")}`);
   }
