@@ -60,7 +60,7 @@ Each enum is defined once, in Domain (example: `ErrorCode` in `src/NetCoreAngula
 
 Dependencies point inward only, as in [`docs/architecture.md`](architecture.md): Domain depends on nothing; Application on Domain; Infrastructure and Persistence on Application; Api on all of them. No Application type references `NetCoreAngularApp.Template.Infrastructure` or `NetCoreAngularApp.Template.Persistence`; Application reaches the database only through `IApplicationDbContext`.
 
-- Enforced by: `tests/NetCoreAngularApp.Template.Architecture.Tests` (NetArchTest.Rules over the compiled Domain and Application assemblies: no dependency on an outer layer's namespace, every type under its own layer's namespace, project references only inward): the `arch` id of `scripts/check.sh`, and in CI the solution's `dotnet test`; plus `ProjectReference`s (MSBuild refuses cycles).
+- Enforced by: `tests/NetCoreAngularApp.Template.Architecture.Tests` (NetArchTest.Rules over the compiled Domain and Application assemblies: no dependency on an outer layer's namespace, every type under its own layer's namespace, project references only inward): the `arch` id of `scripts/check.sh`, locally and in the PR check; plus `ProjectReference`s (MSBuild refuses cycles).
 
 ## Derive, do not store
 
@@ -75,8 +75,6 @@ Rules and brakes with no automated check yet. Review verdicts ("rules wanted and
 | Check | Guards | Planned carrier |
 | --- | --- | --- |
 | ASP.NET Core constants in Domain or Application | [Errors travel as results](#errors-travel-as-results): `arch` reads IL, so a `const` such as `StatusCodes.Status404NotFound` is inlined and escapes it; the `Microsoft.AspNetCore.App` framework reference it needs does not | Architecture test that the Application and Domain projects carry no `Microsoft.AspNetCore.App` `FrameworkReference` |
-| `ef-pending` in CI | Model and migrations agree, checked on every PR (the umbrella's `ef-pending` id runs locally only) | `scripts/check.sh` in the PR check (spec step 9) |
-| Secrets in CI | No secrets committed, checked on every PR (the umbrella's `secrets` id runs locally only) | `gitleaks/gitleaks-action` in the PR check |
 | Unit has tests | Each `Application/<Feature>/` and `Domain/Entities/` unit has a matching test folder | `scripts/check-unit-tests.sh` |
 | Clock | [Inject the clock](#inject-the-clock) | Banned-API analyzer (`BannedSymbols.txt` for `DateTime.Now`/`UtcNow`, `DateTimeOffset.Now`/`UtcNow`) outside seed data |
 | Pagination bounds | [Parse at the edge](#parse-at-the-edge), [Paginate every list endpoint](#paginate-every-list-endpoint) | Range validation on `BasePaginationQuery` plus an API test that a list endpoint rejects `PageSize=0` |
