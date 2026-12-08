@@ -1,6 +1,6 @@
 // Thin GitHub client (REST, plus one GraphQL read for the edit history): reads what the decisions need and
 // carries out their actions.
-// No decisions here (they live in decisions.ts, behind tests); proved by the live tracer run.
+// No decisions here (they live in decisions.ts, behind tests); proved by the live tracer (#26, #28) and review (#29) runs.
 
 import { createSign } from "node:crypto";
 import type { Action, Comment, Edit, IssueSnapshot } from "./decisions.ts";

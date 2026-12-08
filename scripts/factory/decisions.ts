@@ -102,7 +102,7 @@ export function agentComments<C extends Comment>(comments: readonly C[]): C[] {
   return comments.filter((c) => TRUSTED_ASSOCIATIONS.has(c.association) && !c.body.includes(ANY_MARKER));
 }
 
-/** `${{ job.status }}` values, parsed at the edge (tracer.ts). */
+/** `${{ job.status }}` values, parsed at the edge (review-step.ts). */
 export const JOB_STATUSES = ["success", "failure", "cancelled"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 

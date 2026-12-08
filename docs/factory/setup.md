@@ -28,7 +28,7 @@ Create it at **Settings → Developer settings → GitHub Apps → New GitHub Ap
 
 Then, on the App's page:
 
-1. **About → App ID** and **Client ID**: note both (secrets in section 3). Tokens are minted with the Client ID (`actions/create-github-app-token` v3 deprecates `app-id`); the App ID signs the JWT the tracer's permission probe uses.
+1. **About → App ID** and **Client ID**: note both (secrets in section 3). Tokens are minted with the Client ID (`actions/create-github-app-token` v3 deprecates `app-id`); the App ID signs App JWTs (the tracer's permission probe used one until #29 removed it; no workflow reads `FACTORY_APP_ID` today).
 2. **Private keys → Generate a private key**: a `.pem` file downloads. It goes into a secret in section 3, then delete the local file.
 
 **Check**: the App's **Permissions & events** page lists exactly the four read-and-write permissions above plus Metadata read, and no events.
@@ -63,12 +63,11 @@ gh label create agent:review         --repo "$R" --color 1D76DB --description "F
 gh label create agent:implement      --repo "$R" --color 0E8A16 --description "Factory: implement this issue as a draft PR"
 gh label create agent:explore        --repo "$R" --color 5319E7 --description "Factory: explore this issue and post findings"
 gh label create agent:implement-spec --repo "$R" --color FBCA04 --description "Factory: decompose this spec and queue its children"
-gh label create agent:tracer         --repo "$R" --color C5DEF5 --description "Factory: tracer run, no agent (scaffolding until review lands)"
 ```
 
 `gh label create` fails on a label that already exists; add `--force` to update it instead.
 
-**Check**: `gh label list --repo "$R" --search agent: --json name --jq '.[].name'` prints the five `agent:` labels.
+**Check**: `gh label list --repo "$R" --search agent: --json name --jq '.[].name'` lists the four trigger labels above (state labels such as `agent:in-progress` show too). `agent:tracer` was created here for the tracer scaffolding and deleted with it (#29).
 
 ## 5. Actions settings
 

@@ -48,11 +48,10 @@ NetCoreAngularApp.Template/
 │       ├── decisions.ts               # Pure decisions: trusted sender, trusted comments, claim/skip/refuse/loop cap, release, protected paths
 │       ├── decisions.test.ts          # Their tests (node --test)
 │       ├── github.ts                  # Thin client (REST, GraphQL edit history): reads the issue, carries out the actions
-│       ├── guard.ts                   # Trust guard steps: sender gate (claude.yml, tracer, review), protected paths before a push
+│       ├── guard.ts                   # Trust guard steps: sender gate (claude.yml, review), protected paths before a push
 │       ├── review.ts                  # Review decisions: standards rules, answer schema and check, linked spec, the COMMENT review
 │       ├── review.test.ts             # Their tests (node --test)
 │       ├── review-step.ts             # Steps of factory-review.yml: claim, inputs, post verdict and ready, release
-│       ├── tracer.ts                  # Steps of factory-tracer.yml (scaffolding)
 │       └── workflows.test.ts          # Guards read off the workflow files: no ${{ }} in run:, gate first, queued concurrency
 │
 ├── .githooks/
@@ -67,7 +66,6 @@ NetCoreAngularApp.Template/
 │   │   ├── codeql.yml                # Security: CodeQL scanning
 │   │   ├── factory-agent-step.yml    # Factory: agent step on a test issue, by hand (scaffolding)
 │   │   ├── factory-review.yml        # Factory: agent:review label on an in-repo PR, cold review, fix commits, verdict
-│   │   ├── factory-tracer.yml        # Factory: agent:tracer label, claim/comment/release, no agent (scaffolding)
 │   │   └── jekyll-gh-pages.yml       # Docs: GitHub Pages
 │   ├── pull_request_template.md
 │   └── ISSUE_TEMPLATE/               # Bug report, feature request templates
