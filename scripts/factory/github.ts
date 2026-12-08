@@ -1,9 +1,11 @@
 // Thin GitHub client (REST, plus one GraphQL read for the edit history): reads what the decisions need and
 // carries out their actions.
-// No decisions here (they live in decisions.ts, behind tests); proved by the live tracer (#26, #28) and review (#29) runs.
+// No decisions here (they live in decisions.ts, behind tests); proved by the live tracer (#26, #28), review (#29) and
+// implement (#30) runs.
 
 import { createSign } from "node:crypto";
 import type { Action, Comment, Edit, IssueSnapshot } from "./decisions.ts";
+import type { PullRequestRequest } from "./implement.ts";
 import type { ReviewRequest } from "./review.ts";
 
 export interface GitHubClient {
@@ -270,4 +272,10 @@ export async function markReadyForReview(gh: GitHubClient, nodeId: string): Prom
   if (result.errors !== undefined) {
     throw new Error(`mark the PR ready for review: ${JSON.stringify(result.errors)}`);
   }
+}
+
+/** Opens the pull request (draft, typed in implement.ts) and returns its number. */
+export async function createPullRequest(gh: GitHubClient, pr: PullRequestRequest): Promise<number> {
+  const response = await ensureOk(await request(gh, "POST", "/pulls", pr), `open a PR from ${pr.head}`);
+  return ((await response.json()) as { number: number }).number;
 }

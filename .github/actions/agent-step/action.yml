@@ -79,8 +79,8 @@ runs:
         echo "$cli/bin" >> "$GITHUB_PATH"
         "$cli/bin/claude" --version
 
-    # Commits go through the pre-commit hook (restore skips setting it when GITHUB_ACTIONS is set). The
-    # implement task (spec §7 step 16) commits as the App instead.
+    # Commits go through the pre-commit hook (restore skips setting it when GITHUB_ACTIONS is set). The App
+    # pushes them and opens the PR (implement, review); the commit author stays factory-agent.
     - name: Prepare
       id: prepare
       shell: bash
