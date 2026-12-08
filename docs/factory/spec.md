@@ -234,7 +234,7 @@ Each step is one or more tickets with a checkable done-when. Admin steps need th
 | Point | What settles it | Owner | Status |
 | --- | --- | --- | --- |
 | `Build` is red on Linux today from the Aspire/MessagePack advisories | A PR's `Build` run before step 2 | Owner | Open (hypothesis) |
-| The GitHub App path works: token minting, `[bot]` authorship, its pushes start workflows | Steps 10 and 12 | Owner | Open |
+| The GitHub App path works: token minting, `[bot]` authorship, its pushes start workflows | Steps 10 and 12 | Owner | Partly closed 2026-12-08 (#26): tracer run on #71 minted an Issues-only token (`actions/create-github-app-token` v3, `client-id`), comments authored by `ormikopo1988-factory[bot]`, installation permissions equal setup.md §1; the App's `agent:in-progress` label started a (skipped) tracer run, so the App's writes start workflows. Open: an App push starting `build.yml` (step 16) |
 | `require_last_push_approval` stops the App's own approval counting | Step 9: App posts an approval on a test PR; merge stays blocked | Owner | Open, moved to #25 (needs the App); `require_last_push_approval: true` set on ruleset 8843559 2026-12-08 (#62); fallback decided: code-only stop, known limit |
 | Claude Code CLI runs headless in Actions on the subscription OAuth token, and the pinned version's JSON output supports the two-pass structured answer | Step 13 | Owner | Open (the action is seen; the CLI path is read) |
 | Subscription usage limits hold under factory load alongside the owner's own use | Month 1 runs; record throttling events in `baseline.md` | Owner | Open; fallback decided: API key with spend cap |

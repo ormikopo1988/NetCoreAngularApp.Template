@@ -98,7 +98,7 @@ Fill in after set-up (none of these is secret):
 
 | Item | Value |
 | --- | --- |
-| App name | |
+| App name | `ormikopo1988-factory` (bot login `ormikopo1988-factory[bot]`) |
 | App installed on (date) | |
 | Outsider account login | |
 
