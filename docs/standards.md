@@ -20,8 +20,8 @@ Never read the current time directly (`DateTime.Now`, `DateTime.UtcNow`, `DateTi
 Expected failures (not found, validation, upstream down) are values, not exceptions. Application services return `IResult<T>` built with the `Results` factory (`src/NetCoreAngularApp.Template.Domain/Common/Results.cs`); a caught exception becomes `Results.InternalServerError<T>(ex, LogEventId.X)`. Mapping to HTTP happens in one place only: `ResultExtensions.AsActionResult()` (`src/NetCoreAngularApp.Template.Api/Extensions/ResultExtensions.cs`), which turns `ErrorCode` into the status code and RFC 7807 ProblemDetails ([`docs/architecture.md`](architecture.md), Error Handling).
 
 - Controllers do not build status codes or `ProblemDetails` by hand; they end in `.AsActionResult()`.
-- Application and Domain do not reference ASP.NET Core HTTP types.
-- Enforced by: review (and the `arch` check once built).
+- Application and Domain do not reference ASP.NET Core types.
+- Enforced by: `arch` (no `Microsoft.AspNetCore` type in Domain or Application; a `const` such as `StatusCodes.Status404NotFound` is inlined at compile time and escapes it), review (controllers).
 
 ## One transaction per request
 
@@ -74,7 +74,7 @@ Rules and brakes with no automated check yet. Review verdicts ("rules wanted and
 
 | Check | Guards | Planned carrier |
 | --- | --- | --- |
-| No ASP.NET Core in Application | [Errors travel as results](#errors-travel-as-results) (no ASP.NET Core types in Application) | One more NetArchTest rule in `tests/NetCoreAngularApp.Template.Architecture.Tests`, run by `arch` |
+| ASP.NET Core constants in Domain or Application | [Errors travel as results](#errors-travel-as-results): `arch` reads IL, so a `const` such as `StatusCodes.Status404NotFound` is inlined and escapes it; the `Microsoft.AspNetCore.App` framework reference it needs does not | Architecture test that the Application and Domain projects carry no `Microsoft.AspNetCore.App` `FrameworkReference` |
 | `ef-pending` in CI | Model and migrations agree, checked on every PR (the umbrella's `ef-pending` id runs locally only) | `scripts/check.sh` in the PR check (spec step 9) |
 | Secrets in CI | No secrets committed, checked on every PR (the umbrella's `secrets` id runs locally only) | `gitleaks/gitleaks-action` in the PR check |
 | Unit has tests | Each `Application/<Feature>/` and `Domain/Entities/` unit has a matching test folder | `scripts/check-unit-tests.sh` |
