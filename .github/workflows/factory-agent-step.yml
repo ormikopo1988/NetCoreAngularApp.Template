@@ -30,9 +30,10 @@ concurrency:
 jobs:
   agent-step:
     runs-on: ubuntu-latest
-    # Spec §3 "Runner": agent jobs 60 min. Placeholder until #27's timed run: set it from the job's total time
-    # on the run page (setup and answer passes included), not from work-seconds alone.
-    timeout-minutes: 60
+    # Set from #27's timed run (2026-12-08, spec §8): the whole job took 53 s (setup 36 s, agent 10 s) on a
+    # one-line task. 15 min leaves room for a small change with a cold build and check runs; implement keeps
+    # spec §3's 60 until its own first run is timed.
+    timeout-minutes: 15
     permissions:
       contents: read
       issues: read
