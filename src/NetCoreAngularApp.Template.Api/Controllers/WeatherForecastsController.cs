@@ -1,11 +1,11 @@
-﻿using System.Threading;
+﻿using NetCoreAngularApp.Template.Application.WeatherForecasts.Interfaces;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NetCoreAngularApp.Template.Api.Extensions;
 using NetCoreAngularApp.Template.Application.Common.Models;
 using NetCoreAngularApp.Template.Application.WeatherForecasts.Dtos;
-using NetCoreAngularApp.Template.Application.WeatherForecasts.Interfaces;
+using System.Threading;
 
 namespace NetCoreAngularApp.Template.Api.Controllers;
 
