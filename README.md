@@ -150,7 +150,7 @@ dotnet sonarscanner end /d:sonar.token="{yourSonarToken}"
 
 ### Continuous Integration and Continuous Deployment (CI/CD)
 
-* **build.yml**: The template includes a GitHub Actions workflow (`.github/workflows/build.yml`) for CI. It runs on every pull request to `main` and `factory`, with no path filter, and its job `Build code, run tests and analyze codebase` is the status check to require in the branch ruleset. This workflow handles:
+* **build.yml**: The template includes a GitHub Actions workflow (`.github/workflows/build.yml`) for CI. It runs on every pull request to `main`, with no path filter, and its job `Build code, run tests and analyze codebase` is the status check to require in the branch ruleset. This workflow handles:
     * Running every repository check with `scripts/check.sh`, the same command as locally: build, backend and frontend tests, formatting, lint, architecture tests, EF Core migration agreement, secret scan and a clean working tree (see `AGENTS.md`, Checks).
     * Analyzing code quality with SonarQube.
     * Security scanning with Snyk.

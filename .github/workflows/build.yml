@@ -6,7 +6,6 @@ on:
     types: [opened, synchronize, reopened]
     branches:
       - main
-      - factory
     # No paths-ignore: the job below is a required status check, and a skipped
     # workflow never reports it, so a README-only PR could not merge (spec §4 PR check run).
   workflow_call:

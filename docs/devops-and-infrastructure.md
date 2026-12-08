@@ -4,7 +4,7 @@
 
 ### build.yml -- Continuous Integration
 
-**Trigger**: Every pull request to `main` or `factory` (no `paths-ignore`: the job is a required status check, and a workflow skipped by path filters never reports it, so the PR could not merge); also called by `azure-dev.yml`
+**Trigger**: Every pull request to `main` (no `paths-ignore`: the job is a required status check, and a workflow skipped by path filters never reports it, so the PR could not merge); also called by `azure-dev.yml`
 **Runner**: `ubuntu-latest`
 **Required check**: the job name `Build code, run tests and analyze codebase` is the status check for the branch ruleset to require, with `require_last_push_approval` (owner, admin: ruleset 8843559, spec §7 step 9)
 
