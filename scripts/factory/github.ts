@@ -47,11 +47,8 @@ async function getJson<T>(gh: GitHubClient, path: string, what: string): Promise
 /** Labels, every comment and the text's edit history of the issue, read now (the event payload is as of label time). */
 export async function readIssue(gh: GitHubClient, issueNumber: number, triggerLabel: string): Promise<IssueSnapshot> {
   const issue = await getJson<{ labels: { name: string }[] }>(gh, `/issues/${issueNumber}`, `read issue #${issueNumber}`);
-  return {
-    labels: issue.labels.map((l) => l.name),
-    comments: await readComments(gh, issueNumber),
-    ...(await readTextHistory(gh, issueNumber, triggerLabel)),
-  };
+  const { labeledAt, edits } = await readTextHistory(gh, issueNumber, triggerLabel);
+  return { labels: issue.labels.map((l) => l.name), comments: await readComments(gh, issueNumber), labeledAt, edits };
 }
 
 /** Comments from `page` on, 100 per page, one page after another until a short page. */
@@ -72,6 +69,7 @@ interface Actor {
 interface TextHistory {
   userContentEdits: { totalCount: number; nodes: { editedAt: string; editor: Actor | null }[] };
   timelineItems: {
+    totalCount: number;
     nodes: (
       | { __typename: "LabeledEvent"; createdAt: string; label: { name: string } }
       | { __typename: "RenamedTitleEvent"; createdAt: string; actor: Actor | null }
@@ -86,6 +84,7 @@ const TEXT_HISTORY_FIELDS = `
           nodes { editedAt editor { ... on User { databaseId } ... on Bot { databaseId } } }
         }
         timelineItems(last: 100, itemTypes: [LABELED_EVENT, RENAMED_TITLE_EVENT]) {
+          totalCount
           nodes {
             __typename
             ... on LabeledEvent { createdAt label { name } }
@@ -105,15 +104,18 @@ const TEXT_HISTORY_QUERY = `query($owner: String!, $name: String!, $number: Int!
 }`;
 
 /**
- * Spec §6 item 4: when the trigger label was last applied to the issue or PR, and who changed the body (userContentEdits) or the
- * title (renamed events), and when. Only GraphQL names the editors. More than 100 body edits fails the read
- * rather than judge on part of the history.
+ * Spec §6 item 4: when the trigger label was last applied to the issue or PR, and who changed the body
+ * (userContentEdits) or the title (renamed events), and when. Only GraphQL names the editors. More than 100 body
+ * edits fails the read rather than judge on part of the history. `complete` is false when there are more than 100
+ * label and rename events: the last 100 hold every one after a recent trigger label, but not older renames.
+ * On a pull request GitHub's totalCount ignores itemTypes and counts every timeline item (seen 2026-12-08, PR #81:
+ * 3 items, 0 label or rename events), so `complete` is only meaningful for issues; specFile reads it only there.
  */
 export async function readTextHistory(
   gh: GitHubClient,
   issueNumber: number,
   triggerLabel: string,
-): Promise<Pick<IssueSnapshot, "labeledAt" | "edits">> {
+): Promise<Pick<IssueSnapshot, "labeledAt" | "edits"> & { complete: boolean }> {
   const [owner, name] = gh.repo.split("/");
   const response = await ensureOk(
     await fetch(gh.graphqlUrl, {
@@ -145,7 +147,7 @@ export async function readTextHistory(
     .flatMap((item) => (item.__typename === "LabeledEvent" && item.label.name === triggerLabel ? [item.createdAt] : []))
     .sort((a, b) => Date.parse(a) - Date.parse(b))
     .at(-1);
-  return { labeledAt, edits };
+  return { labeledAt, edits, complete: timelineItems.totalCount <= timelineItems.nodes.length };
 }
 
 /** Carries out the actions one after another, in order; stops at the first failure. */

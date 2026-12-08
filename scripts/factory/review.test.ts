@@ -71,7 +71,14 @@ describe("linkedIssue", () => {
 });
 
 describe("specFile", () => {
-  const issue = { authorId: 4105189, title: "Page the list", body: "Add paging.", isPullRequest: false, editorIds: [4105189] };
+  const issue = {
+    authorId: 4105189,
+    title: "Page the list",
+    body: "Add paging.",
+    isPullRequest: false,
+    editorIds: [4105189],
+    historyComplete: true,
+  };
 
   test("gives the linked issue's title and body when trusted people wrote and edited it", () => {
     assert.equal(specFile(29, issue, "4105189"), "# Page the list (#29)\n\nAdd paging.\n");
@@ -89,6 +96,13 @@ describe("specFile", () => {
     assert.equal(
       specFile(29, { ...issue, editorIds: [4105189, null] }, "4105189"),
       "No spec: issue #29 was edited by an unknown user, who is not in FACTORY_TRUSTED_IDS.\n",
+    );
+  });
+
+  test("says no spec when the issue's edit history was not read to the end: an early outsider rename could hide there", () => {
+    assert.equal(
+      specFile(29, { ...issue, historyComplete: false }, "4105189"),
+      "No spec: issue #29 has more label and title events than the factory reads (100), so its editors are unknown.\n",
     );
   });
 

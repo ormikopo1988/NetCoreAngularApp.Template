@@ -130,6 +130,11 @@ async function claim(): Promise<void> {
   await applyActions(gh, prNumber, decision.actions);
 }
 
+/** The linked issue's editors and whether all were read (specFile). */
+function linkedHistory(history: Awaited<ReturnType<typeof readTextHistory>>): { editorIds: (number | null)[]; historyComplete: boolean } {
+  return { editorIds: history.edits.map((e) => e.editorId), historyComplete: history.complete };
+}
+
 async function inputs(): Promise<void> {
   const gh = client();
   const inputDir = join(env("RUNNER_TEMP"), "factory-input");
@@ -147,7 +152,7 @@ async function inputs(): Promise<void> {
       : {
           ...(await readIssueText(gh, issueNumber)),
           // No trigger label on the linked issue: only its editors matter (specFile).
-          editorIds: (await readTextHistory(gh, issueNumber, "")).edits.map((e) => e.editorId),
+          ...linkedHistory(await readTextHistory(gh, issueNumber, "")),
         };
   const spec = specFile(issueNumber, issue, trustedIds);
   writeFileSync(join(inputDir, "issue.md"), spec);

@@ -84,6 +84,8 @@ export interface LinkedIssue {
   body: string;
   isPullRequest: boolean;
   editorIds: (number | null)[];
+  /** False when the issue has more label and title events than one read returns: earlier renames are unseen. */
+  historyComplete: boolean;
 }
 
 /**
@@ -99,6 +101,9 @@ export function specFile(issueNumber: number | undefined, issue: LinkedIssue | u
   }
   if (!gate(issue.authorId, trustedIds).go) {
     return `No spec: issue #${issueNumber} was written by user ${issue.authorId}, who is not in FACTORY_TRUSTED_IDS.\n`;
+  }
+  if (!issue.historyComplete) {
+    return `No spec: issue #${issueNumber} has more label and title events than the factory reads (100), so its editors are unknown.\n`;
   }
   const outsider = issue.editorIds.find((id) => id === null || !gate(id, trustedIds).go);
   if (outsider !== undefined) {

@@ -161,13 +161,13 @@ describe("planClaim, review task (spec §5 Review)", () => {
   const REVIEW: Run = { ...RUN, task: "review" };
   const pr = (comments: IssueSnapshot["comments"] = []): IssueSnapshot => issue({ labels: ["agent:review"], comments });
 
-  test("claims a PR labelled agent:review as run 1 of 3", () => {
+  test("claims a PR labelled agent:review as run 1 of 3, naming it a pull request", () => {
     const decision = planClaim(pr(), REVIEW);
 
     assert.equal(decision.outcome, "claim");
     assert.deepEqual(decision.actions.at(-1), {
       kind: "comment",
-      body: "<!-- factory:review -->\nFactory review run 1 of 3 claimed this issue: https://github.com/o/r/actions/runs/42",
+      body: "<!-- factory:review -->\nFactory review run 1 of 3 claimed this pull request: https://github.com/o/r/actions/runs/42",
     });
   });
 
@@ -182,6 +182,10 @@ describe("planClaim, review task (spec §5 Review)", () => {
       { kind: "removeLabel", label: "agent:review" },
       { kind: "addLabel", label: "needs-a-human" },
     ]);
+    assert.match(
+      (decision.actions[2] as { body: string }).body,
+      /^Factory review stopped: this pull request already had 3 review runs \(the cap\)\./m,
+    );
   });
 });
 

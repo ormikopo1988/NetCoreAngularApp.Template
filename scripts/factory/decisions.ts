@@ -30,6 +30,9 @@ export type Task = "tracer" | "review";
 /** Runs per issue or PR before the factory stops and asks a human (spec §5 loop caps). */
 export const LOOP_CAPS: Record<Task, number> = { tracer: 3, review: 3 };
 
+/** What each task's trigger label sits on, as status comments name it. */
+const SUBJECTS: Record<Task, string> = { tracer: "issue", review: "pull request" };
+
 export const IN_PROGRESS = "agent:in-progress";
 export const BLOCKED = "agent:blocked";
 export const NEEDS_A_HUMAN = "needs-a-human";
@@ -126,7 +129,7 @@ export function planClaim(issue: IssueSnapshot, run: Run): ClaimDecision {
         { kind: "addLabel", label: NEEDS_A_HUMAN },
         {
           kind: "comment",
-          body: `${marker(run.task, "cap")}\nFactory ${run.task} stopped: this issue already had ${cap} ${run.task} runs (the cap). A human takes it from here: ${run.runUrl}`,
+          body: `${marker(run.task, "cap")}\nFactory ${run.task} stopped: this ${SUBJECTS[run.task]} already had ${cap} ${run.task} runs (the cap). A human takes it from here: ${run.runUrl}`,
         },
       ],
     };
@@ -142,7 +145,7 @@ export function planClaim(issue: IssueSnapshot, run: Run): ClaimDecision {
       ...unblock,
       {
         kind: "comment",
-        body: `${marker(run.task)}\nFactory ${run.task} run ${runNumber} of ${cap} claimed this issue: ${run.runUrl}`,
+        body: `${marker(run.task)}\nFactory ${run.task} run ${runNumber} of ${cap} claimed this ${SUBJECTS[run.task]}: ${run.runUrl}`,
       },
     ],
   };
