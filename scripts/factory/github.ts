@@ -43,45 +43,49 @@ async function getJson<T>(gh: GitHubClient, path: string, what: string): Promise
 /** Labels and every comment of the issue, read now (the event payload is as of label time). */
 export async function readIssue(gh: GitHubClient, issueNumber: number): Promise<IssueSnapshot> {
   const issue = await getJson<{ labels: { name: string }[] }>(gh, `/issues/${issueNumber}`, `read issue #${issueNumber}`);
-  const comments: IssueSnapshot["comments"] = [];
-  for (let page = 1; ; page++) {
-    const batch = await getJson<{ user: { login: string } | null; body: string | null }[]>(
-      gh,
-      `/issues/${issueNumber}/comments?per_page=100&page=${page}`,
-      `read comments of #${issueNumber}`,
-    );
-    comments.push(...batch.map((c) => ({ author: c.user?.login ?? "", body: c.body ?? "" })));
-    if (batch.length < 100) {
-      break;
-    }
-  }
-  return { labels: issue.labels.map((l) => l.name), comments };
+  return { labels: issue.labels.map((l) => l.name), comments: await readComments(gh, issueNumber, 1) };
 }
 
-/** Carries out the actions in order; stops at the first failure. */
+/** Comments from `page` on, 100 per page, one page after another until a short page. */
+async function readComments(gh: GitHubClient, issueNumber: number, page: number): Promise<IssueSnapshot["comments"]> {
+  const batch = await getJson<{ user: { login: string } | null; body: string | null }[]>(
+    gh,
+    `/issues/${issueNumber}/comments?per_page=100&page=${page}`,
+    `read comments of #${issueNumber}`,
+  );
+  const comments = batch.map((c) => ({ author: c.user?.login ?? "", body: c.body ?? "" }));
+  return batch.length < 100 ? comments : [...comments, ...(await readComments(gh, issueNumber, page + 1))];
+}
+
+/** Carries out the actions one after another, in order; stops at the first failure. */
 export async function applyActions(gh: GitHubClient, issueNumber: number, actions: Action[]): Promise<void> {
-  for (const action of actions) {
-    switch (action.kind) {
-      case "addLabel":
-        await ensureOk(
-          await request(gh, "POST", `/issues/${issueNumber}/labels`, { labels: [action.label] }),
-          `add ${action.label}`,
-        );
-        break;
-      case "removeLabel": {
-        const response = await request(gh, "DELETE", `/issues/${issueNumber}/labels/${encodeURIComponent(action.label)}`);
-        // 404: the label was not on the issue, which is the state we wanted.
-        if (response.status !== 404) {
-          await ensureOk(response, `remove ${action.label}`);
-        }
-        break;
+  await actions.reduce<Promise<void>>(
+    (previous, action) => previous.then(() => applyAction(gh, issueNumber, action)),
+    Promise.resolve(),
+  );
+}
+
+async function applyAction(gh: GitHubClient, issueNumber: number, action: Action): Promise<void> {
+  switch (action.kind) {
+    case "addLabel":
+      await ensureOk(
+        await request(gh, "POST", `/issues/${issueNumber}/labels`, { labels: [action.label] }),
+        `add ${action.label}`,
+      );
+      break;
+    case "removeLabel": {
+      const response = await request(gh, "DELETE", `/issues/${issueNumber}/labels/${encodeURIComponent(action.label)}`);
+      // 404: the label was not on the issue, which is the state we wanted.
+      if (response.status !== 404) {
+        await ensureOk(response, `remove ${action.label}`);
       }
-      case "comment":
-        await ensureOk(await request(gh, "POST", `/issues/${issueNumber}/comments`, { body: action.body }), "post comment");
-        break;
+      break;
     }
-    console.log(`done: ${action.kind} ${action.kind === "comment" ? "" : action.label}`.trimEnd());
+    case "comment":
+      await ensureOk(await request(gh, "POST", `/issues/${issueNumber}/comments`, { body: action.body }), "post comment");
+      break;
   }
+  console.log(`done: ${action.kind} ${action.kind === "comment" ? "" : action.label}`.trimEnd());
 }
 
 /** A 9-minute App JWT (RS256), as GitHub's App authentication requires; backdated 60 s for clock drift. */

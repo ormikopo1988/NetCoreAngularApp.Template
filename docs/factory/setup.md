@@ -98,8 +98,8 @@ Fill in after set-up (none of these is secret):
 
 | Item | Value |
 | --- | --- |
-| App name | |
-| App installed on (date) | |
+| App name | `ormikopo1988-factory` (bot login `ormikopo1988-factory[bot]`) |
+| App installed on (date) | 2026-12-08 |
 | Outsider account login | |
 
 Then tick #25's acceptance criteria and start #62 (the ruleset).

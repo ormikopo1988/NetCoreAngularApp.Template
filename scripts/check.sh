@@ -39,22 +39,22 @@ BUILT=0
 # Set when build fails in this run, so the test checks report that instead of rebuilding.
 BUILD_FAILED=0
 
-restore_flag() { [ "$RESTORED" = 1 ] && printf -- '--no-restore'; }
+restore_flag() { [[ "$RESTORED" = 1 ]] && printf -- '--no-restore'; }
 # Without a build in this run, dotnet test builds; GITHUB_ACTIONS=true on every dotnet
 # build or test keeps the DotnetFormatOnBuild target (Directory.Build.targets) from rewriting files.
 build_flags() {
   restore_flag
-  [ "$BUILT" = 1 ] && printf -- ' --no-build'
+  [[ "$BUILT" = 1 ]] && printf -- ' --no-build'
 }
 build_ok() {
-  if [ "$BUILD_FAILED" = 1 ]; then
+  if [[ "$BUILD_FAILED" = 1 ]]; then
     echo "skipped: build failed"
     return 1
   fi
 }
 
 need_node_modules() {
-  if [ ! -d "$CLIENT/node_modules" ]; then
+  if [[ ! -d "$CLIENT/node_modules" ]]; then
     echo "$CLIENT/node_modules is missing"
     return 1
   fi
@@ -120,7 +120,7 @@ check_ef-pending() {
   build_ok || return 1
   dotnet tool restore || return 1
   local no_build=()
-  [ "$BUILT" = 1 ] && no_build=(--no-build)
+  [[ "$BUILT" = 1 ]] && no_build=(--no-build)
   GITHUB_ACTIONS=true dotnet tool run dotnet-ef migrations has-pending-model-changes \
     -p "$MIGRATIONS" -s "$API" --configuration Release "${no_build[@]}"
 }
@@ -133,7 +133,7 @@ check_factory() {
 check_clean() {
   local status
   status="$(git status --porcelain)" || return 1
-  if [ -n "$status" ]; then
+  if [[ -n "$status" ]]; then
     echo "Working tree is not clean:"
     echo "$status"
     return 1
@@ -184,13 +184,14 @@ fix_line() {
       ;;
     factory) echo "fix the type errors or failing tests above (decisions live in scripts/factory/decisions.ts), then run: scripts/check.sh factory" ;;
     clean) echo "commit your own changes before checking; if a build or test wrote the file, delete it and add it to .gitignore or make it write to a temp folder (package-lock.json rewritten? run: git checkout -- $CLIENT/package-lock.json)" ;;
+    *) echo "rerun: scripts/check.sh $id" ;;
   esac
 }
 
 # Lines worth showing from a failed check's log; falls back to its tail.
 excerpt() {
   local log="$1" lines=""
-  if [ "$(wc -l <"$log")" -le 20 ]; then
+  if [[ "$(wc -l <"$log")" -le 20 ]]; then
     lines="$(cat "$log")"
   else
     # Error-looking lines, first occurrence only, in log order.
@@ -198,7 +199,7 @@ excerpt() {
       grep -v -E -i '^[[:space:]]*0 error|build succeeded|passed!|failed: +0,' |
       awk '!seen[$0]++' | head -n 20)"
   fi
-  if [ -z "$lines" ]; then
+  if [[ -z "$lines" ]]; then
     lines="$(tail -n 20 "$log")"
   fi
   printf '%s\n' "$lines" | sed 's/^/    /'
@@ -225,7 +226,7 @@ for arg in "$@"; do
       ;;
   esac
 done
-[ "${#SELECTED[@]}" -eq 0 ] && SELECTED=("${ALL_IDS[@]}")
+[[ "${#SELECTED[@]}" -eq 0 ]] && SELECTED=("${ALL_IDS[@]}")
 
 cd "$ROOT" || exit 2
 LOG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/check.XXXXXX")" || exit 2
@@ -236,7 +237,7 @@ passed=0
 failed=()
 for id in "${SELECTED[@]}"; do
   # --quick trims the full list only; ids named on the command line always run.
-  if [ "$QUICK" = 1 ] && [ "$NAMED" = 0 ] && [[ "$QUICK_SKIP" == *" $id "* ]]; then
+  if [[ "$QUICK" = 1 ]] && [[ "$NAMED" = 0 ]] && [[ "$QUICK_SKIP" == *" $id "* ]]; then
     continue
   fi
   log="$LOG_DIR/$id.log"
@@ -245,7 +246,7 @@ for id in "${SELECTED[@]}"; do
   "check_$id" >"$log" 2>&1 </dev/null
   rc=$?
   cd "$ROOT" || exit 2
-  if [ "$rc" -eq 0 ]; then
+  if [[ "$rc" -eq 0 ]]; then
     passed=$((passed + 1))
   else
     failed+=("$id")
@@ -257,7 +258,7 @@ for id in "${SELECTED[@]}"; do
   fi
 done
 
-if [ "${#failed[@]}" -eq 0 ]; then
+if [[ "${#failed[@]}" -eq 0 ]]; then
   echo "check.sh: $passed passed"
   rm -rf "$LOG_DIR"
   exit 0

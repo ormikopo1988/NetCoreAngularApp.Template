@@ -135,6 +135,7 @@ describe("protectedPaths", () => {
       "Directory.Build.targets",
       ".gitleaksignore",
       "docs/factory/spec.md",
+      "scripts/factory/decisions.ts",
       "docs/standards.md",
     ];
 
@@ -147,6 +148,7 @@ describe("protectedPaths", () => {
       "Directory.Build.targets",
       ".gitleaksignore",
       "docs/factory/spec.md",
+      "scripts/factory/decisions.ts",
     ]);
   });
 
