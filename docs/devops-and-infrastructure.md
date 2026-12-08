@@ -15,7 +15,7 @@
 4. Install Node and run `npm ci` for the client (the `npmci` set-up step)
 5. Begin SonarCloud analysis (when `SONAR_TOKEN` is set)
 6. Run `scripts/check.sh`: every check id in AGENTS.md (Checks), from `restore` to `clean`; failures only, each with a fix line
-7. Collect backend test coverage and factory decision-seam coverage (`node --test` lcov over `scripts/factory`; the thin client `github.ts` and CLI `tracer.ts` are excluded from coverage, proved by the live tracer run), then end SonarCloud analysis, with its quality gate (when `SONAR_TOKEN` is set)
+7. Collect backend test coverage and factory decision-seam coverage (`node --test` lcov over `scripts/factory`; the thin client `github.ts` and the CLIs `tracer.ts` and `agent-step.ts` are excluded from coverage, proved by the live tracer run), then end SonarCloud analysis, with its quality gate (when `SONAR_TOKEN` is set)
 8. Run Snyk vulnerability scan (when `SNYK_TOKEN` is set; also after a failed check, so one run reports every failure)
 9. Optionally publish build artifacts:
     - Website zip (published .NET app)
@@ -56,6 +56,12 @@
 **Trigger**: label `agent:tracer` on an issue (`issues: labeled`; workflows on issue events run from `main` only)
 **Purpose**: proves the factory's plumbing with no agent ([`docs/factory/spec.md`](factory/spec.md) §7 step 12). Steps: trusted-sender gate against variable `FACTORY_TRUSTED_IDS` before any token exists (a refused run writes nothing); App permission probe (reads the installation's permissions with an App JWT; must equal [`setup.md`](factory/setup.md) §1 exactly, else the run stops before claiming); claim (`agent:tracer` off, `agent:in-progress` on, a status comment marked `<!-- factory:tracer -->` with the run link); placeholder work step; release in an `always()` step (`agent:in-progress` off; on failure `agent:blocked` and a comment saying re-apply the label). Loop cap: 3 runs per issue, counted from the App's marked comments; then `needs-a-human`. One run per issue at a time (job-level concurrency group, never cancelled; job level so the App's own label events never join it). An issue body containing `<!-- tracer:fail -->` fails the work step (failure drill). Every decision lives in `scripts/factory/decisions.ts`, tested by check `factory`. Removed when the review task lands (step 15).
 **Secrets**: `FACTORY_APP_CLIENT_ID` and `FACTORY_APP_PRIVATE_KEY` (token minted by `actions/create-github-app-token`, Issues write only), `FACTORY_APP_ID` (signs the probe's App JWT)
+
+### factory-agent-step.yml -- Factory agent step test (scaffolding)
+
+**Trigger**: `workflow_dispatch` by hand, inputs `issue` (number) and `drill` (`none` or `invalid-answer`)
+**Purpose**: runs the agent step, composite action `.github/actions/agent-step` ([`docs/factory/spec.md`](factory/spec.md) §3 "Agent harness", §7 step 13), on a test issue. A gate first: the dispatcher and the issue author must both be in `FACTORY_TRUSTED_IDS`; the issue text goes into input files outside the work tree. The action sets up .NET (`global.json`) and Node 24, runs `npm ci`, `dotnet restore` and `dotnet tool restore`, pulls `postgres:17`, and installs the pinned Claude Code CLI (`@anthropic-ai/claude-code-linux-x64`, native binary, `--ignore-scripts`). It copies `scripts/factory` and the prompt and schema out of the work tree (the agent cannot rewrite its judge), then runs a work pass (`claude -p`, `stream-json`) with only the model token, `HOME`, `PATH`, `LANG`, `TMPDIR`, `DOTNET_*` and `NUGET_*` in its environment. Answer passes follow on the same session (`--resume`, `--tools ""`, `json`), validated against the schema with two retries, else the run fails. The run also fails when there is no commit or the tree is dirty. The transcript, the answers and `work.patch` are uploaded as an artifact (14 days). Nothing is pushed. Drill `invalid-answer` swaps in a schema no answer can match. Decisions live in `scripts/factory/agent.ts`, tested by check `factory`.
+**Secrets**: `CLAUDE_CODE_OAUTH_TOKEN` (agent process only); the gate reads the issue with the read-only `GITHUB_TOKEN`
 
 ### jekyll-gh-pages.yml -- Documentation
 

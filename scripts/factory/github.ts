@@ -102,3 +102,26 @@ export async function readInstallationPermissions(gh: GitHubClient): Promise<Rec
   const installation = await getJson<{ permissions: Record<string, string> }>(gh, "/installation", "read the App installation");
   return installation.permissions;
 }
+
+export interface IssueText {
+  authorId: number;
+  title: string;
+  body: string;
+  /** True when the number names a pull request (the issues API serves both). */
+  isPullRequest: boolean;
+}
+
+/** Title, body and author of an issue, read now: the text an agent run is given (spec §6 item 3). */
+export async function readIssueText(gh: GitHubClient, issueNumber: number): Promise<IssueText> {
+  const issue = await getJson<{ user: { id: number }; title: string; body: string | null; pull_request?: unknown }>(
+    gh,
+    `/issues/${issueNumber}`,
+    `read issue #${issueNumber}`,
+  );
+  return {
+    authorId: issue.user.id,
+    title: issue.title,
+    body: issue.body ?? "",
+    isPullRequest: issue.pull_request !== undefined,
+  };
+}
