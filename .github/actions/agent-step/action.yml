@@ -13,7 +13,7 @@ inputs:
     description: Task prompt, a file in the repository (read before the agent runs).
     required: true
   schema-file:
-    description: JSON Schema of the structured answer (the subset in scripts/factory/agent.ts).
+    description: JSON Schema of the structured answer, passed to the CLI as --json-schema.
     required: true
   input-dir:
     description: Folder outside the work tree holding the task's input files (issue text etc.).
@@ -89,7 +89,7 @@ runs:
         echo "claude-bin=$RUNNER_TEMP/claude-code/bin/claude" >> "$GITHUB_OUTPUT"
         echo "git-bin=$(command -v git)" >> "$GITHUB_OUTPUT"
 
-    # One process runs the work pass, the answer passes and the commit and clean-tree check; it reads its code,
+    # One process runs the work pass, the answer pass and the commit and clean-tree check; it reads its code,
     # the prompt and the schema before the agent starts (scripts/factory/agent-step.ts).
     - name: Run agent
       id: agent
