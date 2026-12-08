@@ -15,7 +15,7 @@
 4. Install Node and run `npm ci` for the client (the `npmci` set-up step)
 5. Begin SonarCloud analysis (when `SONAR_TOKEN` is set)
 6. Run `scripts/check.sh`: every check id in AGENTS.md (Checks), from `restore` to `clean`; failures only, each with a fix line
-7. Collect backend test coverage and end SonarCloud analysis, with its quality gate (when `SONAR_TOKEN` is set)
+7. Collect backend test coverage and factory decision-seam coverage (`node --test` lcov over `scripts/factory`; the thin client `github.ts` and CLI `tracer.ts` are excluded from coverage, proved by the live tracer run), then end SonarCloud analysis, with its quality gate (when `SONAR_TOKEN` is set)
 8. Run Snyk vulnerability scan (when `SNYK_TOKEN` is set; also after a failed check, so one run reports every failure)
 9. Optionally publish build artifacts:
     - Website zip (published .NET app)

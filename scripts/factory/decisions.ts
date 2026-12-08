@@ -64,8 +64,10 @@ export const trigger = (task: Task): string => `agent:${task}`;
  * Hidden marker opening each status comment. The plain one counts a run (loop cap); `cap` and `blocked`
  * mark the other status comments and never count.
  */
-export const marker = (task: Task, kind?: "cap" | "blocked"): string =>
-  `<!-- factory:${task}${kind === undefined ? "" : `:${kind}`} -->`;
+export const marker = (task: Task, kind?: "cap" | "blocked"): string => {
+  const name = kind === undefined ? task : `${task}:${kind}`;
+  return `<!-- factory:${name} -->`;
+};
 
 /** `${{ job.status }}` values, parsed at the edge (tracer.ts). */
 export const JOB_STATUSES = ["success", "failure", "cancelled"] as const;
@@ -165,7 +167,7 @@ function globToRegExp(glob: string): RegExp {
       if (part === "*") {
         return "[^/]*";
       }
-      return part.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+      return part.replace(/[.+?^${}()|[\]\\]/g, String.raw`\$&`);
     })
     .join("");
   return new RegExp(`^${source}$`);
@@ -182,7 +184,9 @@ export const APP_PERMISSIONS: Readonly<Record<string, string>> = {
 
 /** Differences between the installation's permissions and APP_PERMISSIONS; empty when they match. */
 export function appPermissionProblems(installed: Readonly<Record<string, string>>): string[] {
-  const names = [...new Set([...Object.keys(APP_PERMISSIONS), ...Object.keys(installed)])].sort();
+  const names = [...new Set([...Object.keys(APP_PERMISSIONS), ...Object.keys(installed)])].sort((a, b) =>
+    a.localeCompare(b),
+  );
   return names
     .map((name) => ({ name, want: APP_PERMISSIONS[name] ?? "none", has: installed[name] ?? "none" }))
     .filter(({ want, has }) => want !== has)

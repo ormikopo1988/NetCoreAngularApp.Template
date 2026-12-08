@@ -89,7 +89,7 @@ export function appJwt(appId: string, privateKeyPem: string): string {
   const now = Math.floor(Date.now() / 1000);
   const encode = (part: object): string => Buffer.from(JSON.stringify(part)).toString("base64url");
   const unsigned = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ iat: now - 60, exp: now + 540, iss: appId })}`;
-  const signature = createSign("RSA-SHA256").update(unsigned).sign(privateKeyPem.replace(/\\n/g, "\n"), "base64url");
+  const signature = createSign("RSA-SHA256").update(unsigned).sign(privateKeyPem.replaceAll(String.raw`\n`, "\n"), "base64url");
   return `${unsigned}.${signature}`;
 }
 
