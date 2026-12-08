@@ -39,7 +39,12 @@ NetCoreAngularApp.Template/
 ├── scripts/
 │   ├── check.sh                       # Umbrella check: every check, failures only (see AGENTS.md "Checks")
 │   ├── check-file-size.sh             # filesize: files over 5000 tokens (bytes/4) fail
-│   └── check-secrets.sh               # secrets: gitleaks over the change (binary or Docker image)
+│   ├── check-secrets.sh               # secrets: gitleaks over the change (binary or Docker image)
+│   └── factory/                       # Factory decision seam (TypeScript run by Node 24; check id `factory`)
+│       ├── decisions.ts               # Pure decisions: trusted sender, claim/skip/loop cap, release, protected paths
+│       ├── decisions.test.ts          # Their tests (node --test)
+│       ├── github.ts                  # Thin REST client: reads the issue, carries out the actions
+│       └── tracer.ts                  # Steps of factory-tracer.yml (scaffolding)
 │
 ├── .githooks/
 │   └── pre-commit                     # Format + Prettier + file size on staged files; installed by restore (core.hooksPath)
@@ -49,6 +54,7 @@ NetCoreAngularApp.Template/
 │   │   ├── build.yml                  # CI: scripts/check.sh, SonarCloud, Snyk
 │   │   ├── azure-dev.yml             # CD: Azure deployment via azd
 │   │   ├── codeql.yml                # Security: CodeQL scanning
+│   │   ├── factory-tracer.yml        # Factory: agent:tracer label, claim/comment/release, no agent (scaffolding)
 │   │   └── jekyll-gh-pages.yml       # Docs: GitHub Pages
 │   ├── pull_request_template.md
 │   └── ISSUE_TEMPLATE/               # Bug report, feature request templates

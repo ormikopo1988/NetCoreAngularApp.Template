@@ -15,7 +15,7 @@
 4. Install Node and run `npm ci` for the client (the `npmci` set-up step)
 5. Begin SonarCloud analysis (when `SONAR_TOKEN` is set)
 6. Run `scripts/check.sh`: every check id in AGENTS.md (Checks), from `restore` to `clean`; failures only, each with a fix line
-7. Collect backend test coverage and end SonarCloud analysis, with its quality gate (when `SONAR_TOKEN` is set)
+7. Collect backend test coverage and factory decision-seam coverage (`node --test` lcov over `scripts/factory`; the thin client `github.ts` and CLI `tracer.ts` are excluded from coverage, proved by the live tracer run), then end SonarCloud analysis, with its quality gate (when `SONAR_TOKEN` is set)
 8. Run Snyk vulnerability scan (when `SNYK_TOKEN` is set; also after a failed check, so one run reports every failure)
 9. Optionally publish build artifacts:
     - Website zip (published .NET app)
@@ -50,6 +50,12 @@
 
 **Trigger**: Pull requests and pushes to `main`
 **Purpose**: CodeQL analysis for C# code to detect security vulnerabilities
+
+### factory-tracer.yml -- Factory tracer (scaffolding)
+
+**Trigger**: label `agent:tracer` on an issue (`issues: labeled`; workflows on issue events run from `main` only)
+**Purpose**: proves the factory's plumbing with no agent ([`docs/factory/spec.md`](factory/spec.md) §7 step 12). Steps: trusted-sender gate against variable `FACTORY_TRUSTED_IDS` before any token exists (a refused run writes nothing); App permission probe (reads the installation's permissions with an App JWT; must equal [`setup.md`](factory/setup.md) §1 exactly, else the run stops before claiming); claim (`agent:tracer` off, `agent:in-progress` on, a status comment marked `<!-- factory:tracer -->` with the run link); placeholder work step; release in an `always()` step (`agent:in-progress` off; on failure `agent:blocked` and a comment saying re-apply the label). Loop cap: 3 runs per issue, counted from the App's marked comments; then `needs-a-human`. One run per issue at a time (job-level concurrency group, never cancelled; job level so the App's own label events never join it). An issue body containing `<!-- tracer:fail -->` fails the work step (failure drill). Every decision lives in `scripts/factory/decisions.ts`, tested by check `factory`. Removed when the review task lands (step 15).
+**Secrets**: `FACTORY_APP_CLIENT_ID` and `FACTORY_APP_PRIVATE_KEY` (token minted by `actions/create-github-app-token`, Issues write only), `FACTORY_APP_ID` (signs the probe's App JWT)
 
 ### jekyll-gh-pages.yml -- Documentation
 
@@ -178,4 +184,4 @@ The `AppHost` project orchestrates local development:
 | ESLint (angular-eslint) | `scripts/check.sh` (local and build.yml) | Client lint (`npm run lint`) |
 | Warnings as Errors | Build (Directory.Build.props) | Strict compilation |
 | `.githooks/pre-commit` | Local, on `git commit` (installed by `dotnet restore` outside GitHub Actions) | `dotnet format whitespace` on staged `.cs` files, Prettier on staged client files, file size on all staged files; about 2 s |
-| `scripts/check.sh` | Local (Linux, Git Bash) and build.yml (the required PR check) | Runs restore, build, backend tests, `dotnet format`, Prettier, ESLint, Angular tests and build, file size (`scripts/check-file-size.sh`), architecture tests (`arch`, layer direction and no ASP.NET Core in Domain or Application), EF model/migration agreement (`dotnet ef migrations has-pending-model-changes` via the pinned tool), gitleaks secret scan (`scripts/check-secrets.sh`); failures only with a fix line, then a clean-tree check (`--list`, `--quick`, ids) |
+| `scripts/check.sh` | Local (Linux, Git Bash) and build.yml (the required PR check) | Runs restore, build, backend tests, `dotnet format`, Prettier, ESLint, Angular tests and build, file size (`scripts/check-file-size.sh`), architecture tests (`arch`, layer direction and no ASP.NET Core in Domain or Application), EF model/migration agreement (`dotnet ef migrations has-pending-model-changes` via the pinned tool), gitleaks secret scan (`scripts/check-secrets.sh`), factory decision tests (`factory`: `tsc -p scripts/factory`, type check only, and `node --test` over `scripts/factory`); failures only with a fix line, then a clean-tree check (`--list`, `--quick`, ids) |
