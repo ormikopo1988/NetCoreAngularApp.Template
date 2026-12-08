@@ -62,7 +62,7 @@ Create it at **Settings → Developer settings → GitHub Apps → New GitHub Ap
 
 | Field | Value |
 | --- | --- |
-| GitHub App name | `nca-template-factory` (any free, globally unique name; record it in section 8) |
+| GitHub App name | `ormikopo1988-factory` (globally unique; if taken, pick another and record it in section 8) |
 | Homepage URL | `https://github.com/ormikopo1988/NetCoreAngularApp.Template` |
 | Callback URL, Setup URL, device flow | Empty, off |
 | Webhook → Active | **Off** (the workflows mint tokens; nothing listens for webhooks) |
