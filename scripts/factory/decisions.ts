@@ -37,6 +37,8 @@ export const NEEDS_A_HUMAN = "needs-a-human";
 /** The one run being decided about. */
 export interface Run {
   task: Task;
+  /** FACTORY_TRUSTED_IDS, as gate() reads it: who may edit the issue text after the trigger. */
+  trustedIds: string;
   /** The App's login, `<slug>[bot]`: only its marked comments count as runs. */
   botLogin: string;
   runUrl: string;
@@ -46,6 +48,16 @@ export interface Run {
 export interface IssueSnapshot {
   labels: string[];
   comments: { author: string; body: string }[];
+  /** When the trigger label was last applied (ISO 8601); undefined when no such label event was found. */
+  labeledAt: string | undefined;
+  /** Every change to the text an agent reads: body edits and title renames, with the editor's user id (null: unknown). */
+  edits: Edit[];
+}
+
+export interface Edit {
+  editorId: number | null;
+  /** ISO 8601 */
+  at: string;
 }
 
 export type Action =
@@ -54,20 +66,38 @@ export type Action =
   | { kind: "comment"; body: string };
 
 export interface ClaimDecision {
-  outcome: "claim" | "skip" | "cap";
+  outcome: "claim" | "skip" | "refuse" | "cap";
   reason: string;
   actions: Action[];
 }
 
 export const trigger = (task: Task): string => `agent:${task}`;
 /**
- * Hidden marker opening each status comment. The plain one counts a run (loop cap); `cap` and `blocked`
- * mark the other status comments and never count.
+ * Hidden marker opening each status comment. The plain one counts a run (loop cap); `cap`, `blocked` and
+ * `refused` mark the other status comments and never count.
  */
-export const marker = (task: Task, kind?: "cap" | "blocked"): string => {
+export const marker = (task: Task, kind?: "cap" | "blocked" | "refused"): string => {
   const name = kind === undefined ? task : `${task}:${kind}`;
   return `<!-- factory:${name} -->`;
 };
+
+/** An issue comment as the agent might see it; `association` is the API's `author_association`. */
+export interface Comment {
+  author: string;
+  association: string;
+  body: string;
+}
+
+const TRUSTED_ASSOCIATIONS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+const ANY_MARKER = "<!-- factory:";
+
+/**
+ * Spec §6 item 3: the comments whose text may reach an agent. Only people with write access wrote them, and
+ * none carries a factory marker (the factory's own status comments, or someone quoting one back).
+ */
+export function agentComments<C extends Comment>(comments: readonly C[]): C[] {
+  return comments.filter((c) => TRUSTED_ASSOCIATIONS.has(c.association) && !c.body.includes(ANY_MARKER));
+}
 
 /** `${{ job.status }}` values, parsed at the edge (tracer.ts). */
 export const JOB_STATUSES = ["success", "failure", "cancelled"] as const;
@@ -80,6 +110,10 @@ export function planClaim(issue: IssueSnapshot, run: Run): ClaimDecision {
   }
   if (issue.labels.includes(IN_PROGRESS)) {
     return { outcome: "skip", reason: `another run holds ${IN_PROGRESS}`, actions: [] };
+  }
+  const refusal = outsiderEdit(issue, run);
+  if (refusal !== undefined) {
+    return refusal;
   }
   const cap = LOOP_CAPS[run.task];
   const runNumber = earlierRuns(issue, run) + 1;
@@ -112,6 +146,41 @@ export function planClaim(issue: IssueSnapshot, run: Run): ClaimDecision {
       },
     ],
   };
+}
+
+/**
+ * Spec §6 item 4: the trusted label approves the issue text as of the label time. An edit after it by anyone
+ * outside FACTORY_TRUSTED_IDS takes the trigger off and hands the issue to a human.
+ */
+function outsiderEdit(issue: IssueSnapshot, run: Run): ClaimDecision | undefined {
+  const label = trigger(run.task);
+  const refuse = (reason: string, comment: string): ClaimDecision => ({
+    outcome: "refuse",
+    reason,
+    actions: [
+      { kind: "removeLabel", label },
+      { kind: "addLabel", label: NEEDS_A_HUMAN },
+      {
+        kind: "comment",
+        body: `${marker(run.task, "refused")}\nFactory ${run.task} refused: ${comment}. A trusted person reads the text and re-applies ${label} to run: ${run.runUrl}`,
+      },
+    ],
+  });
+  if (issue.labeledAt === undefined) {
+    return refuse(`no ${label} label event found on the issue`, `no ${label} label event was found to approve the text`);
+  }
+  const labeledAt = Date.parse(issue.labeledAt);
+  const late = issue.edits.find(
+    (edit) => Date.parse(edit.at) > labeledAt && (edit.editorId === null || !gate(edit.editorId, run.trustedIds).go),
+  );
+  if (late === undefined) {
+    return undefined;
+  }
+  const editor = late.editorId === null ? "an unknown user" : `user ${late.editorId}`;
+  return refuse(
+    `issue text edited after the trigger by ${editor} at ${late.at}`,
+    `the issue text was edited after ${label} was applied, by ${editor} at ${late.at}, who is not trusted`,
+  );
 }
 
 /** Spec §5 loop cap: runs are counted from the App's own marked status comments; a forged marker does not count. */
@@ -154,7 +223,7 @@ export const PROTECTED_PATHS = [
 const protectedPatterns = PROTECTED_PATHS.map(globToRegExp);
 
 /** The changed paths (repository-relative, `/`-separated) that fall under PROTECTED_PATHS. */
-export function protectedPaths(changed: string[]): string[] {
+export function protectedPaths(changed: readonly string[]): string[] {
   return changed.filter((path) => protectedPatterns.some((pattern) => pattern.test(path)));
 }
 

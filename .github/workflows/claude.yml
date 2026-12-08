@@ -11,10 +11,11 @@ on:
     types: [submitted]
 
 jobs:
-  claude:
+  # Spec §6 item 1 (§7 step 14): the sender must be in FACTORY_TRUSTED_IDS too, not only a trusted author.
+  # Its own job so the check runs before the Claude job, its token and its write permissions exist.
+  gate:
     # Only trusted authors (OWNER, MEMBER, COLLABORATOR) may start the agent: it holds the owner's
     # Claude token. Each event type carries the author's association at a different path.
-    # The sender.id check against FACTORY_TRUSTED_IDS comes with the trust guards (spec §7 step 14).
     if: |
       (github.event_name == 'issue_comment' &&
         contains(github.event.comment.body, '@claude') &&
@@ -28,6 +29,32 @@ jobs:
       (github.event_name == 'issues' &&
         (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')) &&
         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      go: ${{ steps.sender.outputs.go }}
+    steps:
+      - name: Checkout factory scripts
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/factory
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      - name: Gate (trusted sender)
+        id: sender
+        env:
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+        run: node scripts/factory/guard.ts sender
+
+  claude:
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

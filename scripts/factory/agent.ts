@@ -1,6 +1,8 @@
 // The agent step's decisions (docs/factory/spec.md §3 "Agent harness", §7 step 13): pure functions, no I/O.
 // scripts/factory/agent-step.ts runs the Claude Code CLI and feeds these.
 
+import { protectedPaths } from "./decisions.ts";
+
 /**
  * The answer pass's prompt (spec §3). The schema itself travels as `--json-schema`: the CLI hands the model a
  * StructuredOutput tool, validates each call against the schema and asks again on a mismatch.
@@ -72,17 +74,28 @@ export function agentEnv(runner: Readonly<Record<string, string | undefined>>): 
 
 /**
  * Spec §7 step 13: the agent's work counts only as commits on a clean tree; a blocked answer needs no commit.
- * `porcelain` is `git status --porcelain` after the run; empty list when the work is acceptable.
+ * Spec §6 item 8: the commits change no protected path, so nothing after this step pushes one.
+ * `porcelain` is `git status --porcelain` after the run; `changed` is `git diff --name-only --no-renames
+ * <base>..HEAD` (no rename detection: a file moved out of a protected folder is listed under its old path too).
+ * Empty list when the work is acceptable.
  */
-export function verifyWork(answer: unknown, baseSha: string, headSha: string, porcelain: string): string[] {
+export function verifyWork(
+  answer: unknown,
+  baseSha: string,
+  headSha: string,
+  porcelain: string,
+  changed: readonly string[],
+): string[] {
   // A blocked answer may come with no commit (the work could not be done); the caller acts on the answer.
   const blocked = typeof answer === "object" && answer !== null && (answer as { status?: unknown }).status === "blocked";
   const uncommitted = porcelain
     .split("\n")
     .filter((line) => line.trim() !== "")
     .map((line) => line.slice(3));
+  const touched = protectedPaths(changed);
   return [
     ...(headSha === baseSha && !blocked ? [`no commit: HEAD is still ${baseSha}`] : []),
     ...(uncommitted.length > 0 ? [`dirty tree: uncommitted changes left behind: ${uncommitted.join(", ")}`] : []),
+    ...(touched.length > 0 ? [`protected paths changed (spec §6 item 8): ${touched.join(", ")}`] : []),
   ];
 }
