@@ -25,7 +25,7 @@ ARCH_TESTS=tests/NetCoreAngularApp.Template.Architecture.Tests
 MIGRATIONS=src/NetCoreAngularApp.Template.Migrations
 API=src/NetCoreAngularApp.Template.Api
 
-ALL_IDS=(restore build test-unit test-int format prettier eslint ngtest ngbuild filesize arch ef-pending secrets clean)
+ALL_IDS=(restore build test-unit test-int format prettier eslint ngtest ngbuild filesize arch ef-pending secrets factory clean)
 QUICK_SKIP=" test-int ngtest ngbuild "
 
 usage() {
@@ -125,6 +125,11 @@ check_ef-pending() {
     -p "$MIGRATIONS" -s "$API" --configuration Release "${no_build[@]}"
 }
 
+# Factory decision seam (scripts/factory): type check with the client's TypeScript, then Node's test runner.
+check_factory() {
+  need_node_modules && "$CLIENT/node_modules/.bin/tsc" -p scripts/factory && node --test "scripts/factory/*.test.ts"
+}
+
 check_clean() {
   local status
   status="$(git status --porcelain)" || return 1
@@ -177,6 +182,7 @@ fix_line() {
         echo "remove each secret above (rotate it if real; a committed one must leave the branch history, not just the tree); a false positive goes in .gitleaksignore by its Fingerprint, which a human must add. Then run: scripts/check.sh secrets"
       fi
       ;;
+    factory) echo "fix the type errors or failing tests above (decisions live in scripts/factory/decisions.ts), then run: scripts/check.sh factory" ;;
     clean) echo "commit your own changes before checking; if a build or test wrote the file, delete it and add it to .gitignore or make it write to a temp folder (package-lock.json rewritten? run: git checkout -- $CLIENT/package-lock.json)" ;;
   esac
 }
@@ -188,7 +194,7 @@ excerpt() {
     lines="$(cat "$log")"
   else
     # Error-looking lines, first occurrence only, in log order.
-    lines="$(grep -E ': error |^error|[[:space:]]error[[:space:]]|ERROR|[Ff]ailed|FAIL|\[warn\]|✗|×' "$log" |
+    lines="$(grep -E ': error |^error|[[:space:]]error[[:space:]]|ERROR|[Ff]ailed|FAIL|\[warn\]|✗|✖|×' "$log" |
       grep -v -E -i '^[[:space:]]*0 error|build succeeded|passed!|failed: +0,' |
       awk '!seen[$0]++' | head -n 20)"
   fi

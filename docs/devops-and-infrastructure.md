@@ -51,6 +51,12 @@
 **Trigger**: Pull requests and pushes to `main`
 **Purpose**: CodeQL analysis for C# code to detect security vulnerabilities
 
+### factory-tracer.yml -- Factory tracer (scaffolding)
+
+**Trigger**: label `agent:tracer` on an issue (`issues: labeled`; workflows on issue events run from `main` only)
+**Purpose**: proves the factory's plumbing with no agent ([`docs/factory/spec.md`](factory/spec.md) §7 step 12). Steps: trusted-sender gate against variable `FACTORY_TRUSTED_IDS` before any token exists (a refused run writes nothing); App permission probes against [`setup.md`](factory/setup.md) §1; claim (`agent:tracer` off, `agent:in-progress` on, a status comment marked `<!-- factory:tracer -->` with the run link); placeholder work step; release in an `always()` step (`agent:in-progress` off; on failure `agent:blocked` and a comment saying re-apply the label). Loop cap: 3 runs per issue, counted from the App's marked comments; then `needs-a-human`. One run per issue at a time (concurrency group, never cancelled). An issue body containing `<!-- tracer:fail -->` fails the work step (failure drill). Every decision lives in `scripts/factory/decisions.ts`, tested by check `factory`. Removed when the review task lands (step 15).
+**Secrets**: `FACTORY_APP_ID`, `FACTORY_APP_PRIVATE_KEY` (tokens minted per step by `actions/create-github-app-token`, Issues write only for the run's own token)
+
 ### jekyll-gh-pages.yml -- Documentation
 
 **Purpose**: Builds and deploys Jekyll documentation to GitHub Pages
@@ -178,4 +184,4 @@ The `AppHost` project orchestrates local development:
 | ESLint (angular-eslint) | `scripts/check.sh` (local and build.yml) | Client lint (`npm run lint`) |
 | Warnings as Errors | Build (Directory.Build.props) | Strict compilation |
 | `.githooks/pre-commit` | Local, on `git commit` (installed by `dotnet restore` outside GitHub Actions) | `dotnet format whitespace` on staged `.cs` files, Prettier on staged client files, file size on all staged files; about 2 s |
-| `scripts/check.sh` | Local (Linux, Git Bash) and build.yml (the required PR check) | Runs restore, build, backend tests, `dotnet format`, Prettier, ESLint, Angular tests and build, file size (`scripts/check-file-size.sh`), architecture tests (`arch`, layer direction and no ASP.NET Core in Domain or Application), EF model/migration agreement (`dotnet ef migrations has-pending-model-changes` via the pinned tool), gitleaks secret scan (`scripts/check-secrets.sh`); failures only with a fix line, then a clean-tree check (`--list`, `--quick`, ids) |
+| `scripts/check.sh` | Local (Linux, Git Bash) and build.yml (the required PR check) | Runs restore, build, backend tests, `dotnet format`, Prettier, ESLint, Angular tests and build, file size (`scripts/check-file-size.sh`), architecture tests (`arch`, layer direction and no ASP.NET Core in Domain or Application), EF model/migration agreement (`dotnet ef migrations has-pending-model-changes` via the pinned tool), gitleaks secret scan (`scripts/check-secrets.sh`), factory decision tests (`factory`: `tsc --noEmit` and `node --test` over `scripts/factory`); failures only with a fix line, then a clean-tree check (`--list`, `--quick`, ids) |

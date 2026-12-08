@@ -40,6 +40,7 @@ The checks (build, tests, format, lint) are in **Checks** below.
 ```bash
 # Run a single test by name
 dotnet test tests/NetCoreAngularApp.Template.Api.Tests.Unit --filter "FullyQualifiedName~GetAll_ShouldReturnForecasts_WhenCalled"
+node --test --test-name-pattern="loop cap" scripts/factory/decisions.test.ts
 
 # Run the app locally — Aspire (recommended; orchestrates API + Client + PostgreSQL + AppInsights)
 dotnet run --project src/NetCoreAngularApp.Template.AppHost
@@ -88,7 +89,8 @@ Durations: laptop (Windows 11, Git Bash, Docker) in a fresh clone, 2026-12-07; c
 | 12 | `arch` | `dotnet test tests/NetCoreAngularApp.Template.Architecture.Tests -c Release --no-restore --no-build` (NetArchTest) | - / 2 s ³ / ¹ |
 | 13 | `ef-pending` | `dotnet tool restore && dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/NetCoreAngularApp.Template.Migrations -s src/NetCoreAngularApp.Template.Api` (pinned `dotnet-ef`, never a global one) | 10 s ³ / 6 s / - |
 | 14 | `secrets` | `scripts/check-secrets.sh`: gitleaks over the commits since the merge base with `main`, plus staged and unstaged changes (not untracked files); `gitleaks` from PATH (v8.19+), else Docker image `zricethezav/gitleaks:v8.30.1` (pinned, see `docs/tech-stack.md`); `--all` scans full history | 8 s ² / 8 s / - |
-| 15 | `clean` | `git status --porcelain` prints nothing | 1 s / 1 s / <1 s |
+| 15 | `factory` | `src/NetCoreAngularApp.Template.Client/node_modules/.bin/tsc -p scripts/factory && node --test "scripts/factory/*.test.ts"`: type check and tests of the factory decision seam (TypeScript run directly by Node 24; needs `npmci` for `tsc`) | <1 s / <1 s / - |
+| 16 | `clean` | `git status --porcelain` prints nothing | 1 s / 1 s / <1 s |
 
 ¹ Before #24, CI ran restore, build and backend tests as one step: 86 s together. Whole list warm, without `npmci`: about 80 s laptop, 2 min CI (plus Snyk, about 20 s, and SonarCloud when their tokens are set). `npm ci` deletes `node_modules`, so skip it when `package-lock.json` is unchanged; the build runs `npm install --no-save` when `node_modules` is missing or `package.json` changed.
 

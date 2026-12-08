@@ -1,0 +1,166 @@
+// The factory's decisions (docs/factory/spec.md §7 step 11): pure functions, facts in, decision out.
+// No I/O here; scripts/factory/github.ts carries out the actions against GitHub.
+
+export interface GateDecision {
+  go: boolean;
+  reason?: string;
+}
+
+/**
+ * Spec §6 item 1: only a sender in FACTORY_TRUSTED_IDS (comma-separated GitHub user ids) may start a run.
+ * Runs before the App token exists, so a refused run writes nothing.
+ */
+export function gate(senderId: number, trustedIds: string): GateDecision {
+  const trusted = trustedIds
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => id !== "")
+    .map(Number);
+  if (trusted.length === 0) {
+    return { go: false, reason: "FACTORY_TRUSTED_IDS is empty: nobody may start a run" };
+  }
+  return trusted.includes(senderId)
+    ? { go: true }
+    : { go: false, reason: `sender ${senderId} is not in FACTORY_TRUSTED_IDS` };
+}
+
+/** The tasks the factory runs; each is started by the label `agent:<task>`. */
+export type Task = "tracer";
+
+/** Runs per issue before the factory stops and asks a human (spec §5 loop caps). */
+export const LOOP_CAPS: Record<Task, number> = { tracer: 3 };
+
+export const IN_PROGRESS = "agent:in-progress";
+export const BLOCKED = "agent:blocked";
+export const NEEDS_A_HUMAN = "needs-a-human";
+
+/** The one run being decided about. */
+export interface Run {
+  task: Task;
+  /** The App's login, `<slug>[bot]`: only its marked comments count as runs. */
+  botLogin: string;
+  runUrl: string;
+}
+
+/** The issue as read from the API when the run starts (not the event payload, which can be stale). */
+export interface IssueSnapshot {
+  labels: string[];
+  comments: { author: string; body: string }[];
+}
+
+export type Action =
+  | { kind: "addLabel"; label: string }
+  | { kind: "removeLabel"; label: string }
+  | { kind: "comment"; body: string };
+
+export interface ClaimDecision {
+  outcome: "claim" | "skip" | "cap";
+  reason: string;
+  actions: Action[];
+}
+
+export const trigger = (task: Task): string => `agent:${task}`;
+export const runMarker = (task: Task): string => `<!-- factory:${task} -->`;
+
+/** Spec §5: claim the issue for this run, or say why not. */
+export function planClaim(issue: IssueSnapshot, run: Run): ClaimDecision {
+  if (!issue.labels.includes(trigger(run.task))) {
+    return { outcome: "skip", reason: `label ${trigger(run.task)} is no longer on the issue`, actions: [] };
+  }
+  if (issue.labels.includes(IN_PROGRESS)) {
+    return { outcome: "skip", reason: `another run holds ${IN_PROGRESS}`, actions: [] };
+  }
+  const cap = LOOP_CAPS[run.task];
+  const runNumber = earlierRuns(issue, run) + 1;
+  if (runNumber > cap) {
+    return {
+      outcome: "cap",
+      reason: `loop cap ${cap} reached`,
+      actions: [
+        { kind: "removeLabel", label: trigger(run.task) },
+        { kind: "addLabel", label: NEEDS_A_HUMAN },
+        {
+          kind: "comment",
+          body: `<!-- factory:${run.task}:cap -->\nFactory ${run.task} stopped: this issue already had ${cap} ${run.task} runs (the cap). A human takes it from here: ${run.runUrl}`,
+        },
+      ],
+    };
+  }
+  // Re-applying the trigger is how a human clears agent:blocked (spec §5 human re-entry).
+  const unblock: Action[] = issue.labels.includes(BLOCKED) ? [{ kind: "removeLabel", label: BLOCKED }] : [];
+  return {
+    outcome: "claim",
+    reason: `run ${runNumber} of ${cap}`,
+    actions: [
+      { kind: "addLabel", label: IN_PROGRESS },
+      { kind: "removeLabel", label: trigger(run.task) },
+      ...unblock,
+      {
+        kind: "comment",
+        body: `${runMarker(run.task)}\nFactory ${run.task} run ${runNumber} of ${cap} claimed this issue: ${run.runUrl}`,
+      },
+    ],
+  };
+}
+
+/** Spec §5 loop cap: runs are counted from the App's own marked status comments; a forged marker does not count. */
+function earlierRuns(issue: IssueSnapshot, run: Run): number {
+  const marker = runMarker(run.task);
+  return issue.comments.filter((c) => c.author === run.botLogin && c.body.includes(marker)).length;
+}
+
+/** `${{ job.status }}` of the job whose claim is being released. */
+export type JobStatus = "success" | "failure" | "cancelled";
+
+/** Spec §5: release the claim whatever happened; the workflow runs this in an always() step. */
+export function planRelease(status: JobStatus, run: Run): Action[] {
+  const release: Action = { kind: "removeLabel", label: IN_PROGRESS };
+  if (status === "success") {
+    return [release];
+  }
+  return [
+    release,
+    { kind: "addLabel", label: BLOCKED },
+    {
+      kind: "comment",
+      body: `<!-- factory:${run.task}:blocked -->\nFactory ${run.task} run ended: ${status}. See ${run.runUrl}; re-apply ${trigger(run.task)} to retry.`,
+    },
+  ];
+}
+
+/**
+ * Spec §6 item 8: paths no factory run may change; a push touching one is refused.
+ * Globs from the repository root: `**` crosses folders, `*` stays inside one name.
+ */
+export const PROTECTED_PATHS = [
+  ".github/**",
+  ".githooks/**",
+  "scripts/check*.sh",
+  "scripts/ratchets/**",
+  "Directory.Build.targets",
+  ".gitleaksignore",
+  "docs/factory/**",
+];
+
+const protectedPatterns = PROTECTED_PATHS.map(globToRegExp);
+
+/** The changed paths (repository-relative, `/`-separated) that fall under PROTECTED_PATHS. */
+export function protectedPaths(changed: string[]): string[] {
+  return changed.filter((path) => protectedPatterns.some((pattern) => pattern.test(path)));
+}
+
+function globToRegExp(glob: string): RegExp {
+  const source = glob
+    .split(/(\*\*|\*)/)
+    .map((part) => {
+      if (part === "**") {
+        return ".*";
+      }
+      if (part === "*") {
+        return "[^/]*";
+      }
+      return part.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+    })
+    .join("");
+  return new RegExp(`^${source}$`);
+}

@@ -1,0 +1,24 @@
+{
+  // Type check only (`tsc --noEmit -p scripts/factory`, check id `factory`): Node runs the .ts files directly
+  // by stripping types, so only erasable syntax is allowed and imports name the .ts file.
+  // typescript and @types/node come from the client's node_modules (npm ci there first).
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "exactOptionalPropertyTypes": true,
+    "skipLibCheck": true,
+    "typeRoots": ["../../src/NetCoreAngularApp.Template.Client/node_modules/@types"],
+    "types": ["node"]
+  },
+  "include": ["*.ts"]
+}

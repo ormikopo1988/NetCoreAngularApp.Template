@@ -1,0 +1,126 @@
+name: Factory tracer
+
+# Spec §7 step 12 (docs/factory/spec.md): label agent:tracer on an issue; the run checks the sender, claims the
+# issue (agent:in-progress), posts a marked status comment with the run link and releases the claim, even on
+# failure. No agent. Every decision is in scripts/factory/decisions.ts, behind tests (check id `factory`).
+# Scaffolding: removed when the review task lands (step 15).
+#
+# Failure drill: an issue whose body contains <!-- tracer:fail --> fails the work step, to prove the release.
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+# One run per issue at a time, never cancelled (spec §5 "No double work").
+concurrency:
+  group: factory-tracer-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  tracer:
+    # The App's own label changes (agent:in-progress, agent:blocked) fire this event too; only the trigger runs.
+    if: github.event.label.name == 'agent:tracer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout factory scripts
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/factory
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      # Spec §6 item 1: before any token exists, so a refused run writes nothing.
+      - name: Gate (trusted sender)
+        id: gate
+        env:
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+        run: node scripts/factory/tracer.ts gate
+
+      # Proof that the App holds exactly docs/factory/setup.md §1 (#26): a token with all four read-and-write
+      # permissions mints; tokens asking for Workflows or Administration must be refused. Removed with this file.
+      - name: Probe App permissions (setup.md §1 granted)
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-actions: write
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Probe App permissions (Workflows never granted)
+        id: probe-workflows
+        if: steps.gate.outputs.go == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-workflows: write
+
+      - name: Probe App permissions (Administration never granted)
+        id: probe-administration
+        if: steps.gate.outputs.go == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-administration: read
+
+      - name: Probe App permissions (verdict)
+        if: steps.gate.outputs.go == 'true'
+        env:
+          WORKFLOWS: ${{ steps.probe-workflows.outcome }}
+          ADMINISTRATION: ${{ steps.probe-administration.outcome }}
+        run: |
+          echo "Workflows token: $WORKFLOWS; Administration token: $ADMINISTRATION (both must be failure)"
+          [ "$WORKFLOWS" = failure ] && [ "$ADMINISTRATION" = failure ]
+
+      # The run's own token: issues only (labels and comments).
+      - name: Mint App token
+        id: app-token
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-issues: write
+
+      - name: Claim
+        id: claim
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+        run: node scripts/factory/tracer.ts claim
+
+      - name: Work (placeholder, no agent)
+        if: steps.claim.outputs.claimed == 'true'
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          if printf '%s' "$ISSUE_BODY" | grep -qF '<!-- tracer:fail -->'; then
+            echo "::error::Failure drill: the issue body asks this run to fail"
+            exit 1
+          fi
+          echo "Tracer: no agent; nothing to do."
+
+      # always(): releases after a failed or cancelled step too (#26).
+      - name: Release
+        if: always() && steps.claim.outputs.claimed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          JOB_STATUS: ${{ job.status }}
+        run: node scripts/factory/tracer.ts release

@@ -1,0 +1,164 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { gate, planClaim, planRelease, protectedPaths, type IssueSnapshot, type Run } from "./decisions.ts";
+
+const OWNER = 4105189;
+
+describe("gate", () => {
+  test("lets a trusted sender start a run", () => {
+    assert.deepEqual(gate(OWNER, "4105189"), { go: true });
+  });
+
+  test("refuses a sender outside the trusted list, saying why", () => {
+    assert.deepEqual(gate(999, "4105189"), { go: false, reason: "sender 999 is not in FACTORY_TRUSTED_IDS" });
+  });
+
+  test("reads a comma-separated list with spaces", () => {
+    assert.deepEqual(gate(OWNER, " 12, 4105189 ,34"), { go: true });
+  });
+
+  test("refuses everyone when the trusted list is empty", () => {
+    assert.deepEqual(gate(OWNER, " "), { go: false, reason: "FACTORY_TRUSTED_IDS is empty: nobody may start a run" });
+  });
+});
+
+const RUN: Run = {
+  task: "tracer",
+  botLogin: "ormikopo1988-factory[bot]",
+  runUrl: "https://github.com/o/r/actions/runs/42",
+};
+
+function issue(overrides: Partial<IssueSnapshot> = {}): IssueSnapshot {
+  return { labels: ["agent:tracer"], comments: [], ...overrides };
+}
+
+describe("planClaim", () => {
+  test("claims a labelled issue: takes the trigger off, puts agent:in-progress on, posts a marked status comment with the run link", () => {
+    const decision = planClaim(issue(), RUN);
+
+    assert.equal(decision.outcome, "claim");
+    assert.deepEqual(decision.actions, [
+      { kind: "addLabel", label: "agent:in-progress" },
+      { kind: "removeLabel", label: "agent:tracer" },
+      {
+        kind: "comment",
+        body: "<!-- factory:tracer -->\nFactory tracer run 1 of 3 claimed this issue: https://github.com/o/r/actions/runs/42",
+      },
+    ]);
+  });
+
+  test("numbers the run from the App's earlier marked comments, ignoring anyone else's copy of the marker", () => {
+    const decision = planClaim(
+      issue({
+        comments: [
+          { author: RUN.botLogin, body: "<!-- factory:tracer -->\nrun 1" },
+          { author: "someone", body: "<!-- factory:tracer --> forged" },
+          { author: RUN.botLogin, body: "no marker" },
+          { author: RUN.botLogin, body: "<!-- factory:tracer -->\nrun 2" },
+        ],
+      }),
+      RUN,
+    );
+
+    assert.equal(decision.outcome, "claim");
+    assert.equal(decision.reason, "run 3 of 3");
+  });
+
+  test("stops at the loop cap: takes the trigger off, hands the issue to a human, says why", () => {
+    const earlier = [1, 2, 3].map((n) => ({ author: RUN.botLogin, body: `<!-- factory:tracer -->\nrun ${n}` }));
+
+    const decision = planClaim(issue({ comments: earlier }), RUN);
+
+    assert.equal(decision.outcome, "cap");
+    assert.deepEqual(decision.actions, [
+      { kind: "removeLabel", label: "agent:tracer" },
+      { kind: "addLabel", label: "needs-a-human" },
+      {
+        kind: "comment",
+        body: "<!-- factory:tracer:cap -->\nFactory tracer stopped: this issue already had 3 tracer runs (the cap). A human takes it from here: https://github.com/o/r/actions/runs/42",
+      },
+    ]);
+  });
+
+  test("skips, writing nothing, when the trigger label came off before the run started", () => {
+    const decision = planClaim(issue({ labels: ["bug"] }), RUN);
+
+    assert.deepEqual(decision, { outcome: "skip", reason: "label agent:tracer is no longer on the issue", actions: [] });
+  });
+
+  test("skips, writing nothing, while another run holds the claim", () => {
+    const decision = planClaim(issue({ labels: ["agent:tracer", "agent:in-progress"] }), RUN);
+
+    assert.deepEqual(decision, { outcome: "skip", reason: "another run holds agent:in-progress", actions: [] });
+  });
+
+  test("clears agent:blocked when the owner re-applies the trigger after a failed run", () => {
+    const decision = planClaim(issue({ labels: ["agent:tracer", "agent:blocked"] }), RUN);
+
+    assert.equal(decision.outcome, "claim");
+    assert.deepEqual(decision.actions.slice(0, 3), [
+      { kind: "addLabel", label: "agent:in-progress" },
+      { kind: "removeLabel", label: "agent:tracer" },
+      { kind: "removeLabel", label: "agent:blocked" },
+    ]);
+  });
+});
+
+describe("planRelease", () => {
+  test("takes the claim off after a successful run", () => {
+    assert.deepEqual(planRelease("success", RUN), [{ kind: "removeLabel", label: "agent:in-progress" }]);
+  });
+
+  for (const status of ["failure", "cancelled"] as const) {
+    test(`takes the claim off, marks the issue agent:blocked and says how to retry after a ${status} run`, () => {
+      assert.deepEqual(planRelease(status, RUN), [
+        { kind: "removeLabel", label: "agent:in-progress" },
+        { kind: "addLabel", label: "agent:blocked" },
+        {
+          kind: "comment",
+          body: `<!-- factory:tracer:blocked -->\nFactory tracer run ended: ${status}. See https://github.com/o/r/actions/runs/42; re-apply agent:tracer to retry.`,
+        },
+      ]);
+    });
+  }
+});
+
+describe("protectedPaths", () => {
+  test("returns every changed path under spec §6 item 8's protected list, in order", () => {
+    const changed = [
+      ".github/workflows/build.yml",
+      "src/NetCoreAngularApp.Template.Api/Program.cs",
+      ".githooks/pre-commit",
+      "scripts/check.sh",
+      "scripts/check-secrets.sh",
+      "scripts/ratchets/rule.txt",
+      "Directory.Build.targets",
+      ".gitleaksignore",
+      "docs/factory/spec.md",
+      "docs/standards.md",
+    ];
+
+    assert.deepEqual(protectedPaths(changed), [
+      ".github/workflows/build.yml",
+      ".githooks/pre-commit",
+      "scripts/check.sh",
+      "scripts/check-secrets.sh",
+      "scripts/ratchets/rule.txt",
+      "Directory.Build.targets",
+      ".gitleaksignore",
+      "docs/factory/spec.md",
+    ]);
+  });
+
+  test("matches whole path segments only: look-alike names stay free", () => {
+    const lookAlikes = [
+      "src/Directory.Build.targets",
+      "scripts/checks/run.sh",
+      "scripts/check.sh.bak",
+      "docs/factory-notes.md",
+      "src/.github/x.yml",
+    ];
+
+    assert.deepEqual(protectedPaths(lookAlikes), []);
+  });
+});
