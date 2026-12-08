@@ -39,6 +39,8 @@ gh workflow disable jekyll-gh-pages.yml --repo "$T"
 gh workflow disable azure-dev.yml --repo "$T"
 ```
 
+Right after the first push these fail with `HTTP 404: workflow ... not found on the default branch`: GitHub had not registered the workflows yet (seen 2026-12-08, `gh api "repos/$T/actions/workflows"` returned 0). Neither can run meanwhile (the trial has no `main` for Jekyll's push trigger; the Azure deploy is `workflow_dispatch` only), so run the two lines again after the next mirror push.
+
 **Keep it in step with `factory`.** After every merge into `factory` here:
 
 ```bash
