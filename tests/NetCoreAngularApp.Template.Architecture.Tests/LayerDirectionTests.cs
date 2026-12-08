@@ -25,8 +25,9 @@ public class LayerDirectionTests
     private const string Migrations = Root + ".Migrations";
     private const string AppHost = Root + ".AppHost";
 
-    private static readonly Assembly DomainAssembly = typeof(global::NetCoreAngularApp.Template.Domain.Common.Results).Assembly;
-    private static readonly Assembly ApplicationAssembly = typeof(global::NetCoreAngularApp.Template.Application.DependencyInjection).Assembly;
+    // Each layer's assembly is named after its root namespace.
+    private static readonly Assembly DomainAssembly = Assembly.Load(Domain);
+    private static readonly Assembly ApplicationAssembly = Assembly.Load(Application);
 
     [Fact]
     public void Domain_ShouldNotDependOnAnyOtherLayer_WhenCompiled()
@@ -70,33 +71,32 @@ public class LayerDirectionTests
     }
 
     [Theory]
-    [InlineData("Domain")]
-    [InlineData("Application")]
+    [InlineData(Domain)]
+    [InlineData(Application)]
     public void Types_ShouldResideInTheirLayerNamespace_WhenCompiled(string layer)
     {
         // Arrange
-        var layerNamespace = $"{Root}.{layer}";
-        var assembly = Assembly.Load(layerNamespace);
+        var assembly = Assembly.Load(layer);
 
         // Act
         var result = Types.InAssembly(assembly)
             .Should()
-            .ResideInNamespace(layerNamespace)
+            .ResideInNamespace(layer)
             .GetResult();
 
         // Assert
         ShouldHaveNoFailingTypes(
             result,
-            $"every type in the {layer} project lives under {layerNamespace}, so a type cannot hide another layer's code inside it");
+            $"every type in the {layer} project lives under that namespace, so a type cannot hide another layer's code inside it");
     }
 
     [Theory]
-    [InlineData("Domain", null)]
-    [InlineData("Application", Domain)]
+    [InlineData(Domain, null)]
+    [InlineData(Application, Domain)]
     public void Assembly_ShouldReferenceOnlyInnerProjects_WhenCompiled(string layer, string? allowedProject)
     {
         // Arrange
-        var assembly = Assembly.Load($"{Root}.{layer}");
+        var assembly = Assembly.Load(layer);
         string[] allowed = allowedProject is null ? [] : [allowedProject];
 
         // Act
