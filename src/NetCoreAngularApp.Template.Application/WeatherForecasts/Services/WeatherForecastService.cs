@@ -20,13 +20,16 @@ public class WeatherForecastService : IWeatherForecastService
 {
     private readonly ILogger<WeatherForecastService> _logger;
     private readonly IApplicationDbContext _applicationDbContext;
+    private readonly TimeProvider _timeProvider;
 
     public WeatherForecastService(
         ILogger<WeatherForecastService> logger,
-        IApplicationDbContext applicationDbContext)
+        IApplicationDbContext applicationDbContext,
+        TimeProvider timeProvider)
     {
         _logger = logger;
         _applicationDbContext = applicationDbContext;
+        _timeProvider = timeProvider;
     }
 
     public async Task<IResult<PaginatedList<WeatherForecastDto>>>
@@ -39,7 +42,7 @@ public class WeatherForecastService : IWeatherForecastService
 
         try
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
 
             var query = _applicationDbContext
                 .WeatherForecasts

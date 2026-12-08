@@ -133,6 +133,49 @@ public class WeatherForecastServiceTests : TestBase, IAsyncLifetime
         result.Data.PageSize.Should().Be(1);
     }
 
+    [Fact]
+    public async Task GetAllAsync_ShouldNotReturnPastWeatherForecasts_WhenSomeAreDatedBeforeToday()
+    {
+        // Arrange
+        DbContext
+            .WeatherForecasts
+            .Add(new()
+            {
+                Date = today.AddDays(-1),
+                TemperatureC = 5,
+                Summary = "Chilly"
+            });
+
+        DbContext
+            .WeatherForecasts
+            .Add(new()
+            {
+                Date = today,
+                TemperatureC = 20,
+                Summary = "Warm"
+            });
+
+        await DbContext
+            .SaveChangesAsync(
+                TestContext.Current.CancellationToken);
+
+        // Act
+        var result = await _sut.GetAllAsync(
+            new BasePaginationQuery
+            {
+                Page = 1,
+                PageSize = 10
+            },
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsError.Should().BeFalse();
+        result.Data.Should().NotBeNull();
+        result.Data.Total.Should().Be(1);
+        result.Data.Items.Should().ContainSingle()
+            .Which.Summary.Should().Be("Warm");
+    }
+
     public ValueTask InitializeAsync()
     {
         return ValueTask.CompletedTask;
