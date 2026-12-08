@@ -77,6 +77,7 @@
 | xUnit | 3.2.2 | Test framework |
 | xunit.runner.visualstudio | 3.1.5 | Test runner |
 | NSubstitute | 5.3.0 | Mocking |
+| NetArchTest.Rules | 1.3.2 | Architecture tests (layer direction) |
 | FluentAssertions | 8.9.0 | Assertion library |
 | Microsoft.NET.Test.Sdk | 18.4.0 | Test SDK |
 | coverlet.collector | 8.0.1 | Code coverage |

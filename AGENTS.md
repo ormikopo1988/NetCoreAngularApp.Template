@@ -31,7 +31,7 @@ Api (Presentation) → Infrastructure → Application → Domain
 - **Api**: Controllers, global exception handler, DI composition root. References all layers.
 - **Client**: Angular SPA. Builds to `Api/wwwroot/`.
 
-Dependency rule: `docs/standards.md#layer-direction`.
+Dependency rule: `docs/standards.md#layer-direction`, tested by `tests/NetCoreAngularApp.Template.Architecture.Tests` (CI runs it with the solution's tests; `scripts/check.sh` has no `arch` id yet, so run `dotnet test tests/NetCoreAngularApp.Template.Architecture.Tests` yourself).
 
 ## Other Commands
 
