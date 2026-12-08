@@ -45,7 +45,7 @@ To sum up, on a high-level, this template includes the following:
 
 ### Set up database
 
-> Install [dotnet ef tool](https://learn.microsoft.com/en-us/ef/core/cli/dotnet)
+> Install the [dotnet ef tool](https://learn.microsoft.com/en-us/ef/core/cli/dotnet) pinned in `.config/dotnet-tools.json` by running `dotnet tool restore` from the root folder.
 
 Go to the root folder of the project and run the following command to **update database** with the current migrations.:
 
@@ -150,8 +150,8 @@ dotnet sonarscanner end /d:sonar.token="{yourSonarToken}"
 
 ### Continuous Integration and Continuous Deployment (CI/CD)
 
-* **build.yml**: The template includes a GitHub Actions workflow (`.github/workflows/build.yml`) for CI. This workflow handles:
-    * Running tests and building the solution.
+* **build.yml**: The template includes a GitHub Actions workflow (`.github/workflows/build.yml`) for CI. It runs on every pull request to `main` and `factory`, with no path filter, and its job `Build code, run tests and analyze codebase` is the status check to require in the branch ruleset. This workflow handles:
+    * Running every repository check with `scripts/check.sh`, the same command as locally: build, backend and frontend tests, formatting, lint, architecture tests, EF Core migration agreement, secret scan and a clean working tree (see `AGENTS.md`, Checks).
     * Analyzing code quality with SonarQube.
     * Security scanning with Snyk.
 

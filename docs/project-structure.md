@@ -2,7 +2,7 @@
 
 ## Solution: NetCoreAngularApp.Template.sln
 
-The solution contains **11 projects** organized across source, test, and infrastructure concerns.
+The solution contains **15 projects** organized across source, test, and infrastructure concerns.
 
 ```
 NetCoreAngularApp.Template/
@@ -20,6 +20,8 @@ NetCoreAngularApp.Template/
 ├── tests/                             # Test projects
 │   ├── NetCoreAngularApp.Template.Api.Tests.Unit/              # API unit tests
 │   ├── NetCoreAngularApp.Template.Application.Tests.Unit/      # Application unit tests
+│   ├── NetCoreAngularApp.Template.Domain.Tests.Unit/           # Domain unit tests
+│   ├── NetCoreAngularApp.Template.Architecture.Tests/          # Layer-direction and no-ASP.NET-Core-in-Domain-or-Application rules (NetArchTest)
 │   └── NetCoreAngularApp.Template.Application.Tests.Integration/ # Integration tests (Testcontainers)
 │
 ├── infra/                             # Infrastructure as Code (Azure Bicep)
@@ -34,9 +36,17 @@ NetCoreAngularApp.Template/
 │   └── services/
 │       └── api.bicep                  # API-specific infrastructure
 │
+├── scripts/
+│   ├── check.sh                       # Umbrella check: every check, failures only (see AGENTS.md "Checks")
+│   ├── check-file-size.sh             # filesize: files over 5000 tokens (bytes/4) fail
+│   └── check-secrets.sh               # secrets: gitleaks over the change (binary or Docker image)
+│
+├── .githooks/
+│   └── pre-commit                     # Format + Prettier + file size on staged files; installed by restore (core.hooksPath)
+│
 ├── .github/                           # GitHub configuration
 │   ├── workflows/
-│   │   ├── build.yml                  # CI: build, test, SonarCloud, Snyk
+│   │   ├── build.yml                  # CI: scripts/check.sh, SonarCloud, Snyk
 │   │   ├── azure-dev.yml             # CD: Azure deployment via azd
 │   │   ├── codeql.yml                # Security: CodeQL scanning
 │   │   └── jekyll-gh-pages.yml       # Docs: GitHub Pages
@@ -56,8 +66,9 @@ NetCoreAngularApp.Template/
 │
 ├── NetCoreAngularApp.Template.sln     # Visual Studio solution
 ├── global.json                        # .NET SDK version (10.0.100)
+├── .config/dotnet-tools.json          # Local .NET tools: dotnet-ef pinned at the EF Core runtime version
 ├── Directory.Build.props              # Global build properties (net10.0, analyzers)
-├── Directory.Build.targets            # Global build targets
+├── Directory.Build.targets            # Global build targets (format on Release build, Git hook install on restore)
 ├── Directory.Packages.props           # Centralized NuGet package versions
 ├── azure.yaml                         # Azure Developer CLI config
 ├── nuget.config                       # NuGet sources
@@ -94,6 +105,7 @@ AppHost (Aspire Orchestrator)
 | File | Purpose |
 |------|---------|
 | `global.json` | Pins .NET SDK to 10.0.100 |
+| `.config/dotnet-tools.json` | Tool manifest: pins `dotnet-ef` to the EF Core runtime version; `dotnet tool restore` installs it |
 | `Directory.Build.props` | Sets TargetFramework (net10.0), enables nullable, treats warnings as errors |
 | `Directory.Packages.props` | Central package version management (45+ packages) |
 | `.editorconfig` | Code style and formatting rules |

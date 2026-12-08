@@ -7,7 +7,8 @@
 | .NET | 10.0 (SDK 10.0.100) | Runtime and SDK |
 | ASP.NET Core | 10.0 | Web API framework |
 | C# | 13 | Programming language |
-| Entity Framework Core | 10.0.5 | ORM / data access |
+| Entity Framework Core | 10.0.8 | ORM / data access |
+| dotnet-ef | 10.0.8 | EF Core CLI, pinned in `.config/dotnet-tools.json` at the runtime version (`dotnet tool restore`) |
 | Npgsql | 10.0.1 | PostgreSQL EF Core provider |
 | EFCore.NamingConventions | 10.0.1 | Snake_case database naming |
 
@@ -76,11 +77,12 @@
 | xUnit | 3.2.2 | Test framework |
 | xunit.runner.visualstudio | 3.1.5 | Test runner |
 | NSubstitute | 5.3.0 | Mocking |
+| NetArchTest.Rules | 1.3.2 | Architecture tests (layer direction, no ASP.NET Core in Domain or Application) |
 | FluentAssertions | 8.9.0 | Assertion library |
 | Microsoft.NET.Test.Sdk | 18.4.0 | Test SDK |
 | coverlet.collector | 8.0.1 | Code coverage |
 | Testcontainers | 4.17.0 | Docker-based integration tests |
-| Microsoft.AspNetCore.Mvc.Testing | 10.0.5 | WebApplicationFactory |
+| Microsoft.AspNetCore.Mvc.Testing | 10.0.8 | WebApplicationFactory |
 
 ## Testing (Frontend)
 
@@ -100,6 +102,7 @@
 | SonarAnalyzer.CSharp | 10.23.0 | Static analysis (.NET) |
 | SonarCloud | - | Continuous code quality |
 | Snyk | - | Dependency vulnerability scanning |
+| gitleaks | 8.30.1 | Secret scanning (`scripts/check-secrets.sh`; binary on PATH or the pinned Docker image) |
 | CodeQL | - | Security vulnerability scanning |
 
 ## Containerization
@@ -115,7 +118,7 @@
 | Technology | Purpose |
 |-----------|---------|
 | GitHub Actions | CI/CD pipeline |
-| `build.yml` | Build, test, format/lint checks, clean-tree check, SonarCloud, Snyk |
+| `build.yml` | `scripts/check.sh` (every check, the required PR check), SonarCloud, Snyk |
 | `azure-dev.yml` | Azure deployment with azd |
 | `codeql.yml` | CodeQL security analysis |
 | `jekyll-gh-pages.yml` | Documentation site |
@@ -137,3 +140,14 @@
 ## Authentication
 
 The template includes a minimal identity abstraction (`IUser` / `CurrentUser`) but does not ship with a full authentication implementation (no Identity, JWT, or OAuth configured). This is intentional -- the template provides the extension point for teams to plug in their preferred auth mechanism.
+
+## Version Sync Points
+
+These versions live in several places. A bump updates **all** listed locations in the same commit:
+
+| Concern | Locations |
+|---|---|
+| **EF Core runtime ↔ tooling** | `Directory.Packages.props` (`Microsoft.EntityFrameworkCore`, `Microsoft.EntityFrameworkCore.Tools`) **and** `.config/dotnet-tools.json` (`dotnet-ef` `version`), **and** this file (Backend table) |
+| **Node.js** | `.github/workflows/build.yml` (`node-version`), `src/NetCoreAngularApp.Template.Api/Dockerfile` (`setup_<X>.x`), this file (Frontend table), `docs/devops-and-infrastructure.md` (Dockerfile stage table and `package-lock.json` note), `AGENTS.md` (Quick Reference "SDK", Checks `npmci` row, Symptoms) |
+| **.NET SDK / target framework** | `global.json`, `Directory.Build.props` (`<TargetFramework>`), `src/NetCoreAngularApp.Template.Api/Dockerfile` (`dotnet/aspnet:<X.Y>`, `dotnet/sdk:<X.Y>`), `.github/workflows/build.yml` (`DOTNET_VERSION`) |
+| **.NET Aspire** | All `Aspire.Hosting.*` entries in `Directory.Packages.props` **and** the `Aspire.AppHost.Sdk` version in `src/NetCoreAngularApp.Template.AppHost/NetCoreAngularApp.Template.AppHost.csproj` must be the same version, **and** this file (Aspire table) |
