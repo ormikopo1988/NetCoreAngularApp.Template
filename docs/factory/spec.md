@@ -241,7 +241,7 @@ Each step is one or more tickets with a checkable done-when. Admin steps need th
 | Schedules disabled after 60 days of inactivity in a public repository | Step 18's watch; GitHub's notice | Owner | Open (read) |
 | Fork-PR review design (`pull_request_target`, API-fetched diff, no-tools agent) | Step 22 with a second account | Owner | Open (read) |
 | A push ruleset can protect `.github/**` etc. on a public personal repository | Step 14: try a push ruleset in the trial project | Owner | Open (read) |
-| `dotnet ef migrations has-pending-model-changes` exists in EF 10 tooling | Step 8 planted violation | Owner | Open (read) |
+| `dotnet ef migrations has-pending-model-changes` exists in EF 10 tooling | Step 8 planted violation | Owner | Closed 2026-12-08 (#22): `dotnet-ef` 10.0.8 has it; a planted entity property without a migration fails `ef-pending` |
 | NetArchTest.Rules, `@lavamoat/allow-scripts`, Stryker.NET `--since`, `gitleaks-action` behave as described for this stack | Their steps' planted violations | Owner | Open (read) |
 | Removing `paths-ignore` is required so the required check is never missing on README-only PRs | Step 9: a README-only PR | Owner | Open (read) |
 | Native sub-issues and dependencies could mirror the queue's body lines | Step 23 | Owner | Open (read) |
