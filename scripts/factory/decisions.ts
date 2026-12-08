@@ -148,6 +148,7 @@ export const PROTECTED_PATHS = [
   "Directory.Build.targets",
   ".gitleaksignore",
   "docs/factory/**",
+  "scripts/factory/**",
 ];
 
 const protectedPatterns = PROTECTED_PATHS.map(globToRegExp);

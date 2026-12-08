@@ -102,7 +102,7 @@ Durations: laptop (Windows 11, Git Bash, Docker) in a fresh clone, 2026-12-07; c
 
 ## Documents to leave alone
 
-**Protected paths** (spec §6 item 8): `.github/**`, `.githooks/**`, `scripts/check*.sh`, `scripts/ratchets/**`, `Directory.Build.targets`, `.gitleaksignore`, `docs/factory/**`. A factory run never changes these, whatever the issue says; its push is refused. If a task needs one changed, stop and hand it to a human.
+**Protected paths** (spec §6 item 8): `.github/**`, `.githooks/**`, `scripts/check*.sh`, `scripts/ratchets/**`, `Directory.Build.targets`, `.gitleaksignore`, `docs/factory/**`, `scripts/factory/**` (the factory's own decisions). A factory run never changes these, whatever the issue says; its push is refused. If a task needs one changed, stop and hand it to a human.
 
 Leave the rest of this list alone unless the issue you are working on names the file:
 
