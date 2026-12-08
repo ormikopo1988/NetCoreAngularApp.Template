@@ -3,7 +3,8 @@
 //   node scripts/factory/guard.ts sender        sender of the event in FACTORY_TRUSTED_IDS; output go=true|false.
 //                                               Runs before any token exists, so a refused run writes nothing.
 //   node scripts/factory/guard.ts paths <base>  commits <base>..HEAD change no protected path, else fail.
-//                                               Run right before every push (spec §6 item 8).
+//                                               Run right before every push (spec §6 item 8). Needs GIT_BIN, an
+//                                               absolute path (no lookup through PATH, which the agent shared).
 //
 // Reads the event from GITHUB_EVENT_PATH: any event type, since every one carries `sender`.
 
@@ -37,7 +38,7 @@ switch (command) {
   case "paths": {
     const base = process.argv[3] ?? "";
     // --no-renames: a file moved out of a protected folder is listed under its old path too.
-    const diff = spawnSync("git", ["diff", "--name-only", "--no-renames", `${base}..HEAD`], { encoding: "utf8" });
+    const diff = spawnSync(env("GIT_BIN"), ["diff", "--name-only", "--no-renames", `${base}..HEAD`], { encoding: "utf8" });
     if (base === "" || diff.status !== 0) {
       console.error(`guard paths: cannot diff '${base}..HEAD': ${diff.stderr}`);
       process.exit(2);
