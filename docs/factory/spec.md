@@ -113,10 +113,10 @@ Throttle: every trigger is a label the owner applies by hand, except retro (ever
 ### Implement (first useful task)
 
 - **Trigger**: label `agent:implement` on an issue, applied by the owner (`issues: labeled`).
-- **Inputs**: issue title and body (trusted author or approved by the label), trusted comments, explore findings comments, `AGENTS.md`, `docs/standards.md`.
+- **Inputs**: issue title and body (trusted author or approved by the label), trusted comments, explore findings comments (not read yet: explore is step 21, and the App's comments are filtered out today), `AGENTS.md`, `docs/standards.md`.
 - **Outputs**: commits on `agent/issue-<n>-<run_id>`; draft PR by the App with `Closes #<n>` and the run link; hand-off applies `agent:review` to the PR (never `|| true`). Schema: `{status: done|blocked, summary, blocked_reason?}`. The PR title is the issue's; the body puts the code's `Closes #<n>` first, then the agent's summary with HTML comments and other closing keywords defused, so merging closes only this issue (decided, #30). A `blocked` answer opens no PR: `agent:blocked` and a comment quoting the reason (decided, #30).
 - **Labels moved**: `agent:implement` → `agent:in-progress` → none, PR gets `agent:review`. Failure: `agent:blocked`; after the PR opened, the comment says re-label the PR.
-- **No double work**: concurrency group `implement` (repository-wide, one at a time), never cancelled; claim label.
+- **No double work**: concurrency group `factory-implement` on the job (repository-wide, one at a time), never cancelled; claim label.
 - **Human re-entry**: review of the PR; or `agent:blocked`/`needs-a-human` on the issue, cleared by putting `agent:implement` back.
 - **Loop cap**: 2 implement runs per issue, counted from `<!-- factory:implement -->` status comments; then `needs-a-human`.
 - **Needs first**: review task, everything review needs, agent step proven on a test ticket.

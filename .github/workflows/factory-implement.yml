@@ -133,6 +133,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
           BRANCH: ${{ steps.inputs.outputs.branch }}
+          ISSUE_TITLE: ${{ steps.inputs.outputs.title }}
         run: node scripts/factory/implement-step.ts pr
 
       # always(): releases after a failed or cancelled step too.

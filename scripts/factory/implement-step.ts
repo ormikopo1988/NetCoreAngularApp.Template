@@ -4,10 +4,10 @@
 //   node scripts/factory/implement-step.ts claim    claim, skip, refuse (outsider edit) or loop cap; output claimed.
 //                                                   Needs GH_TOKEN, BOT_LOGIN, FACTORY_TRUSTED_IDS
 //   node scripts/factory/implement-step.ts inputs   the issue and its trusted comments as input files; switches to the
-//                                                   run's branch; outputs input-dir, start-sha, branch. Needs GH_TOKEN, GIT_BIN
+//                                                   run's branch; outputs input-dir, start-sha, branch, title. Needs GH_TOKEN, GIT_BIN
 //   node scripts/factory/implement-step.ts answer   re-checks output.json; output status (done|blocked). Needs ANSWER_FILE
 //   node scripts/factory/implement-step.ts pr       opens the draft PR (Closes #n), output pr-number, then hands it to
-//                                                   review (label agent:review). Needs GH_TOKEN, ANSWER_FILE, BRANCH
+//                                                   review (label agent:review). Needs GH_TOKEN, ANSWER_FILE, BRANCH, ISSUE_TITLE
 //   node scripts/factory/implement-step.ts release  release the claim. Needs GH_TOKEN, BOT_LOGIN, JOB_STATUS; reads
 //                                                   ANSWER_FILE and PR_NUMBER when set
 //
@@ -128,15 +128,16 @@ async function inputs(): Promise<void> {
   output("input-dir", inputDir);
   output("start-sha", git("rev-parse", "HEAD").trim());
   output("branch", branch);
+  // The title as read now, right after claim's edit check: the PR step uses it, not a later read (spec §6 item 4).
+  output("title", issue.title.replaceAll(/[\r\n]+/g, " "));
   summary(`inputs: issue #${issueNumber}, ${comments.length} trusted comment(s), branch ${branch}`);
 }
 
 async function openPullRequest(): Promise<void> {
   const gh = client();
   const answer = readAnswer();
-  const issue = await readIssueText(gh, issueNumber);
   const request = pullRequest(
-    { number: issueNumber, title: issue.title },
+    { number: issueNumber, title: env("ISSUE_TITLE") },
     answer.summary,
     event.repository.default_branch,
     env("BRANCH"),
@@ -151,10 +152,19 @@ async function openPullRequest(): Promise<void> {
   summary(`pr: #${prNumber} handed to review (${trigger("review")})`);
 }
 
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
 async function release(): Promise<void> {
   const status = jobStatus();
   const answerFile = process.env["ANSWER_FILE"] ?? "";
-  const parsed = answerFile !== "" && existsSync(answerFile) ? parseImplementAnswer(JSON.parse(readFileSync(answerFile, "utf8"))) : undefined;
+  // Never throws: a missing or malformed answer must not stop the claim coming off.
+  const parsed = answerFile !== "" && existsSync(answerFile) ? parseImplementAnswer(parseJson(readFileSync(answerFile, "utf8"))) : undefined;
   const prNumber = Number(process.env["PR_NUMBER"] ?? "");
   const actions = planImplementRelease(status, currentRun(), {
     ...(parsed?.ok === true ? { answer: parsed.answer } : {}),
