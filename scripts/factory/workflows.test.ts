@@ -127,11 +127,12 @@ describe("factory workflows", () => {
 
   test("factory-review.yml checks the agent's fix commits for protected paths right before it pushes (spec §6 item 8)", () => {
     const scripts = runScripts(read(".github/workflows/factory-review.yml")).map((run) => run.script);
-    const push = scripts.find((script) => script.includes(" push origin "));
+    const pushCommand = /\spush\s/;
+    const push = scripts.find((script) => pushCommand.test(script));
 
     assert.ok(push !== undefined, "no step pushes the fix commits");
     const guardAt = push.indexOf("guard.ts paths");
-    assert.ok(guardAt >= 0 && guardAt < push.indexOf(" push origin "), "guard.ts paths runs before the push, in the same step");
+    assert.ok(guardAt >= 0 && guardAt < push.search(pushCommand), "guard.ts paths runs before the push, in the same step");
   });
 
   for (const file of factoryFiles) {
