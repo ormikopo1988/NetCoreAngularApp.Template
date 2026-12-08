@@ -86,6 +86,8 @@ runs:
         git config core.hooksPath .githooks
         echo "base-sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
         echo "out-dir=$RUNNER_TEMP/factory-transcript" >> "$GITHUB_OUTPUT"
+        echo "claude-bin=$RUNNER_TEMP/claude-code/bin/claude" >> "$GITHUB_OUTPUT"
+        echo "git-bin=$(command -v git)" >> "$GITHUB_OUTPUT"
 
     # One process runs the work pass, the answer passes and the commit and clean-tree check; it reads its code,
     # the prompt and the schema before the agent starts (scripts/factory/agent-step.ts).
@@ -98,6 +100,8 @@ runs:
         SCHEMA_FILE: ${{ inputs.schema-file }}
         INPUT_DIR: ${{ inputs.input-dir }}
         OUT_DIR: ${{ steps.prepare.outputs.out-dir }}
+        CLAUDE_BIN: ${{ steps.prepare.outputs.claude-bin }}
+        GIT_BIN: ${{ steps.prepare.outputs.git-bin }}
       run: node scripts/factory/agent-step.ts run
 
     # For the artifact: what the agent committed and what it left behind, whatever happened.

@@ -5,7 +5,7 @@
 //                               Needs GH_TOKEN (issues: read), FACTORY_TRUSTED_IDS, ISSUE, INPUT_DIR
 //   node agent-step.ts run      work pass; answer passes validated against the schema (2 retries); then at
 //                               least one commit and a clean tree. Needs CLAUDE_CODE_OAUTH_TOKEN, PROMPT_FILE,
-//                               SCHEMA_FILE, INPUT_DIR, OUT_DIR
+//                               SCHEMA_FILE, INPUT_DIR, OUT_DIR, CLAUDE_BIN, GIT_BIN (absolute paths)
 //
 // `run` judges the agent in the process that started it: this code, the prompt and the schema are read before
 // the work pass, so edits the agent makes to them in the work tree change nothing about this run. (The agent
@@ -42,7 +42,8 @@ function fail(line: string): never {
 }
 
 function git(...args: string[]): string {
-  const result = spawnSync("git", args, { encoding: "utf8" });
+  // Absolute paths from the action (GIT_BIN, CLAUDE_BIN): no lookup through PATH, which the agent shares.
+  const result = spawnSync(env("GIT_BIN"), args, { encoding: "utf8" });
   if (result.status !== 0) {
     throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
   }
@@ -66,7 +67,7 @@ function claude(name: string, prompt: string, args: string[]): CliPass {
   const stdoutFd = openSync(stdoutPath, "w");
   const stderrFd = openSync(join(outDir, `${name}.err`), "w");
   const started = Date.now();
-  const child = spawnSync("claude", ["-p", "--permission-mode", "bypassPermissions", ...args], {
+  const child = spawnSync(env("CLAUDE_BIN"), ["-p", "--permission-mode", "bypassPermissions", ...args], {
     input: prompt,
     stdio: ["pipe", stdoutFd, stderrFd],
     env: agentEnv(process.env),
@@ -172,7 +173,8 @@ function verify(answer: unknown, baseSha: string): void {
   if (problems.length > 0) {
     fail(`verify: ${problems.join("; ")}`);
   }
-  summary(`verify: ${git("rev-list", "--count", `${baseSha}..HEAD`).trim()} commit(s), clean tree`);
+  const commits = git("rev-list", "--count", baseSha + "..HEAD").trim();
+  summary(`verify: ${commits} commit(s), clean tree`);
 }
 
 const command = process.argv[2];

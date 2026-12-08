@@ -81,8 +81,14 @@ function parseJson(text: string): unknown {
 
 /** The body of a reply wrapped in one ``` or ```json code block; any other reply as is. */
 function unfence(reply: string): string {
-  const fenced = /^```(?:json)?\s*\n([\s\S]*?)\n```$/.exec(reply.trim());
-  return fenced?.[1] ?? reply;
+  const text = reply.trim();
+  const firstLineEnd = text.indexOf("\n");
+  const opening = firstLineEnd === -1 ? "" : text.slice(0, firstLineEnd).trim();
+  const closing = "\n```";
+  if ((opening !== "```" && opening !== "```json") || !text.endsWith(closing)) {
+    return reply;
+  }
+  return text.slice(firstLineEnd + 1, text.length - closing.length);
 }
 
 /** First 200 characters, one line: enough to see what came back without flooding the log or the prompt. */
@@ -183,7 +189,8 @@ export function planAnswer(attempt: number, validation: Validation): AnswerStep 
   return {
     kind: "retry",
     prompt:
-      `Your answer did not match the schema:\n${validation.errors.map((e) => `- ${e}\n`).join("")}` +
+      "Your answer did not match the schema:\n" +
+      validation.errors.map((error) => "- " + error + "\n").join("") +
       REPLY_RULE,
   };
 }
