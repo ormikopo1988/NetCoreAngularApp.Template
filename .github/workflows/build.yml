@@ -140,10 +140,11 @@ jobs:
         if: ${{ env.SONAR_TOKEN != '' }}
         run: ${{ runner.temp }}/scanner/dotnet-sonarscanner end /d:sonar.token="${{ env.SONAR_TOKEN }}"
 
+      # !cancelled(): runs even when the checks failed, so one CI run reports every failure.
       - name: Run Snyk to check for vulnerabilities
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        if: ${{ env.SNYK_TOKEN != '' }}
+        if: ${{ !cancelled() && env.SNYK_TOKEN != '' }}
         uses: snyk/actions/dotnet@master
         with:
           args: --file=./NetCoreAngularApp.Template.sln --severity-threshold=critical

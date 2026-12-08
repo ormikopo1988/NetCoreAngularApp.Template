@@ -6,7 +6,7 @@
 
 **Trigger**: Every pull request to `main` or `factory` (no `paths-ignore`: the job is a required status check, and a workflow skipped by path filters never reports it, so the PR could not merge); also called by `azure-dev.yml`
 **Runner**: `ubuntu-latest`
-**Required check**: the job name `Build code, run tests and analyze codebase`; the trial repository's ruleset requires it with `require_last_push_approval`, and this repository's ruleset gains the same at spec §7 step 26
+**Required check**: the job name `Build code, run tests and analyze codebase` is the status check for the branch ruleset to require, with `require_last_push_approval` (owner, admin: trial repository at spec §7 step 9, this repository's ruleset 8843559 at step 26)
 
 **Steps**:
 1. Setup Java 17 (SonarCloud scanner) and .NET 10.x SDK
@@ -16,7 +16,7 @@
 5. Begin SonarCloud analysis (when `SONAR_TOKEN` is set)
 6. Run `scripts/check.sh`: every check id in AGENTS.md (Checks), from `restore` to `clean`; failures only, each with a fix line
 7. Collect backend test coverage and end SonarCloud analysis, with its quality gate (when `SONAR_TOKEN` is set)
-8. Run Snyk vulnerability scan (when `SNYK_TOKEN` is set)
+8. Run Snyk vulnerability scan (when `SNYK_TOKEN` is set; also after a failed check, so one run reports every failure)
 9. Optionally publish build artifacts:
     - Website zip (published .NET app)
     - EF Core migrations bundle (`dotnet tool restore` installs `dotnet-ef` from `.config/dotnet-tools.json`)

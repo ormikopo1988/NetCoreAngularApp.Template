@@ -68,9 +68,9 @@ dotnet ef database update --project src/NetCoreAngularApp.Template.Migrations --
 
 Run them all with `scripts/check.sh` (Bash: Linux or Git Bash) from a committed tree. It runs every id below except `npmci` (set-up, run it yourself first), in this order, runs past failures, and prints only failures, each with a `run:` or fix line; full logs go to a temp folder. `scripts/check.sh --list` prints the ids; `scripts/check.sh format eslint` runs only those; `--quick` skips `test-int`, `ngtest` and `ngbuild`. Exit 0 = all passed, 1 = a check failed, 2 = bad usage. `clean` fails on any uncommitted change, so commit before the full run.
 
-CI (`.github/workflows/build.yml`) runs `npm ci` and then `scripts/check.sh` (every id, same order) on every PR to `main` and `factory`, with no path filter; its job `Build code, run tests and analyze codebase` is the status check the branch ruleset requires (trial repository now, this repository at spec §7 step 26). To run one by hand, run from the repository root unless the command says `cd`, and set `GITHUB_ACTIONS=true` for the Release build so it matches CI (see Symptoms; `scripts/check.sh` does this).
+CI (`.github/workflows/build.yml`) runs `npm ci` and then `scripts/check.sh` (every id, same order) on every PR to `main` and `factory`, with no path filter; its job `Build code, run tests and analyze codebase` is the status check to require in the branch ruleset (the owner adds it: trial repository at spec §7 step 9, this repository at step 26). To run one by hand, run from the repository root unless the command says `cd`, and set `GITHUB_ACTIONS=true` for the Release build so it matches CI (see Symptoms; `scripts/check.sh` does this).
 
-Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11, Git Bash, Docker running): cold = first run in the clone, warm = second run. CI = PR #51's Build run on `ubuntu-latest` (npm cache warm).
+Durations measured 2026-12-07 in a fresh clone on the owner's laptop (Windows 11, Git Bash, Docker running): cold = first run in the clone, warm = second run. CI = PR #51's Build run on `ubuntu-latest` (npm cache warm); `-` = runs in CI, not yet timed there.
 
 | # | Id | Command | Cold | Warm | CI |
 | --- | --- | --- | --- | --- | --- |
