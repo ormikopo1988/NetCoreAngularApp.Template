@@ -30,7 +30,8 @@ concurrency:
 jobs:
   agent-step:
     runs-on: ubuntu-latest
-    # Spec §3 "Runner": agent jobs 60 min until #27's timed run sets it.
+    # Spec §3 "Runner": agent jobs 60 min. Placeholder until #27's timed run: set it from the job's total time
+    # on the run page (setup and answer passes included), not from work-seconds alone.
     timeout-minutes: 60
     permissions:
       contents: read
@@ -55,13 +56,14 @@ jobs:
           ISSUE: ${{ inputs.issue }}
           DRILL: ${{ inputs.drill }}
         run: |
-          echo "input-dir=$RUNNER_TEMP/factory-input" >> "$GITHUB_OUTPUT"
+          export INPUT_DIR="$RUNNER_TEMP/factory-input"
+          echo "input-dir=$INPUT_DIR" >> "$GITHUB_OUTPUT"
           if [ "$DRILL" = invalid-answer ]; then
             echo "schema=scripts/factory/schemas/drill-unsatisfiable.schema.json" >> "$GITHUB_OUTPUT"
           else
             echo "schema=scripts/factory/schemas/implement.schema.json" >> "$GITHUB_OUTPUT"
           fi
-          INPUT_DIR="$RUNNER_TEMP/factory-input" node scripts/factory/agent-step.ts inputs
+          node scripts/factory/agent-step.ts inputs
 
       - name: Agent step
         id: agent

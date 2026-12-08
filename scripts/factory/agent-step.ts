@@ -3,17 +3,18 @@
 //
 //   node agent-step.ts inputs   trusted sender and issue author, then the issue as input files.
 //                               Needs GH_TOKEN (issues: read), FACTORY_TRUSTED_IDS, ISSUE, INPUT_DIR
-//   node agent-step.ts run      work pass, then answer passes validated against the schema (2 retries).
-//                               Needs CLAUDE_CODE_OAUTH_TOKEN, PROMPT_FILE, SCHEMA_FILE, INPUT_DIR, OUT_DIR
-//   node agent-step.ts verify   at least one commit since BASE_SHA and a clean tree. Needs BASE_SHA
+//   node agent-step.ts run      work pass; answer passes validated against the schema (2 retries); then at
+//                               least one commit and a clean tree. Needs CLAUDE_CODE_OAUTH_TOKEN, PROMPT_FILE,
+//                               SCHEMA_FILE, INPUT_DIR, OUT_DIR
 //
-// The action copies scripts/factory out of the work tree before the agent runs and calls this copy, so the
-// agent cannot rewrite the checks that judge it.
+// `run` judges the agent in the process that started it: this code, the prompt and the schema are read before
+// the work pass, so edits the agent makes to them in the work tree change nothing about this run. (The agent
+// shares the machine and could still tamper with the process: spec §6 known limits.)
 
 import { spawnSync } from "node:child_process";
 import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { agentEnv, planAnswer, schemaProblems, validateAnswer, verifyWork, type JsonSchema } from "./agent.ts";
+import { agentEnv, answerPrompt, planAnswer, schemaProblems, validateAnswer, verifyWork, type JsonSchema } from "./agent.ts";
 import { gate } from "./decisions.ts";
 import { readIssueText } from "./github.ts";
 
@@ -65,7 +66,7 @@ function claude(name: string, prompt: string, args: string[]): CliPass {
   const stdoutFd = openSync(stdoutPath, "w");
   const stderrFd = openSync(join(outDir, `${name}.err`), "w");
   const started = Date.now();
-  const run = spawnSync("claude", ["-p", "--permission-mode", "bypassPermissions", ...args], {
+  const child = spawnSync("claude", ["-p", "--permission-mode", "bypassPermissions", ...args], {
     input: prompt,
     stdio: ["pipe", stdoutFd, stderrFd],
     env: agentEnv(process.env),
@@ -73,8 +74,8 @@ function claude(name: string, prompt: string, args: string[]): CliPass {
   closeSync(stdoutFd);
   closeSync(stderrFd);
   const seconds = Math.round((Date.now() - started) / 1000);
-  if (run.error !== undefined) {
-    fail(`${name}: could not start claude: ${run.error.message}`);
+  if (child.error !== undefined) {
+    fail(`${name}: could not start claude: ${child.error.message}`);
   }
   const stdout = readFileSync(stdoutPath, "utf8");
   const lastResult = stdout
@@ -82,17 +83,8 @@ function claude(name: string, prompt: string, args: string[]): CliPass {
     .filter((line) => line.startsWith("{"))
     .map((line) => JSON.parse(line) as CliPass["result"] & { type?: string })
     .findLast((message) => message.type === "result");
-  summary(`${name}: exit ${run.status ?? "none"}, ${seconds} s, ${lastResult?.num_turns ?? "?"} turns, ${lastResult?.subtype ?? "no result"}`);
+  summary(`${name}: exit ${child.status ?? "none"}, ${seconds} s, ${lastResult?.num_turns ?? "?"} turns, ${lastResult?.subtype ?? "no result"}`);
   return { result: lastResult, stdout, seconds };
-}
-
-/** The first answer prompt: the schema, and the rule that only the JSON object counts. */
-function answerPrompt(schemaText: string): string {
-  return (
-    "The work is over. Report on it now as a single JSON object matching this JSON Schema:\n\n" +
-    `${schemaText.trim()}\n\n` +
-    "Reply with only the JSON object: no prose, no code fence. Do not change any file."
-  );
 }
 
 function readSchema(path: string): { schema: JsonSchema; text: string } {
@@ -113,6 +105,9 @@ async function inputs(): Promise<void> {
     fail(`inputs: refused, ${sender.reason ?? ""}`);
   }
   const issueNumber = Number(env("ISSUE"));
+  if (!Number.isInteger(issueNumber) || issueNumber < 1) {
+    fail(`inputs: ISSUE '${env("ISSUE")}' is not an issue number`);
+  }
   const issue = await readIssueText(
     { apiUrl: env("GITHUB_API_URL"), repo: env("GITHUB_REPOSITORY"), token: env("GH_TOKEN") },
     issueNumber,
@@ -137,6 +132,7 @@ function run(): void {
   mkdirSync(outDir, { recursive: true });
   const { schema, text: schemaText } = readSchema(env("SCHEMA_FILE"));
   const prompt = `${readFileSync(env("PROMPT_FILE"), "utf8").trim()}\n\nYour input files are in ${inputDir}.\n`;
+  const baseSha = git("rev-parse", "HEAD").trim();
 
   const work = claude("work", prompt, ["--output-format", "stream-json", "--verbose", "--add-dir", inputDir]);
   const sessionId = work.result?.session_id;
@@ -155,10 +151,12 @@ function run(): void {
       summary(`answer-${attempt}: invalid: ${validation.errors.join("; ")}`);
     }
     if (step.kind === "accept") {
-      const answerFile = join(outDir, "answer.json");
+      // Spec §6 item 7: output.json, read by later token steps as data only.
+      const answerFile = join(outDir, "output.json");
       writeFileSync(answerFile, `${JSON.stringify(step.answer, null, 2)}\n`);
       output("answer-file", answerFile);
       summary(`answer-${attempt}: valid, written to ${answerFile}`);
+      verify(baseSha);
       return;
     }
     if (step.kind === "fail") {
@@ -168,8 +166,8 @@ function run(): void {
   }
 }
 
-function verify(): void {
-  const baseSha = env("BASE_SHA");
+/** Spec §7 step 13: the work counts only as commits since `baseSha` on a clean tree. */
+function verify(baseSha: string): void {
   const problems = verifyWork(baseSha, git("rev-parse", "HEAD").trim(), git("status", "--porcelain"));
   if (problems.length > 0) {
     fail(`verify: ${problems.join("; ")}`);
@@ -185,10 +183,7 @@ switch (command) {
   case "run":
     run();
     break;
-  case "verify":
-    verify();
-    break;
   default:
-    console.error(`usage: node agent-step.ts inputs|run|verify (got '${command ?? ""}')`);
+    console.error(`usage: node agent-step.ts inputs|run (got '${command ?? ""}')`);
     process.exit(2);
 }

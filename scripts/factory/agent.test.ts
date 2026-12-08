@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { agentEnv, planAnswer, verifyWork, schemaProblems, validateAnswer, type JsonSchema } from "./agent.ts";
+import { agentEnv, answerPrompt, planAnswer, verifyWork, schemaProblems, validateAnswer, type JsonSchema } from "./agent.ts";
 
 /** Spec §5 implement: `{status: done|blocked, summary, blocked_reason?}`. */
 const IMPLEMENT: JsonSchema = {
@@ -41,7 +41,7 @@ describe("verifyWork", () => {
 });
 
 describe("agentEnv", () => {
-  test("keeps only spec §6 item 6's list: the model token, HOME, PATH, locale, temp, DOTNET_*, NUGET_*", () => {
+  test("keeps exactly spec §6 item 6's list: the model token, HOME, PATH, DOTNET_*, NUGET_PACKAGES", () => {
     const runner = {
       CLAUDE_CODE_OAUTH_TOKEN: "model",
       HOME: "/home/runner",
@@ -50,6 +50,7 @@ describe("agentEnv", () => {
       TMPDIR: "/tmp",
       DOTNET_ROOT: "/usr/share/dotnet",
       NUGET_PACKAGES: "/home/runner/.nuget/packages",
+      NUGET_AUTH_TOKEN: "feed",
       GITHUB_TOKEN: "ghs_x",
       GH_TOKEN: "ghs_y",
       ACTIONS_RUNTIME_TOKEN: "rt",
@@ -64,11 +65,20 @@ describe("agentEnv", () => {
       CLAUDE_CODE_OAUTH_TOKEN: "model",
       HOME: "/home/runner",
       PATH: "/usr/bin",
-      LANG: "C.UTF-8",
-      TMPDIR: "/tmp",
       DOTNET_ROOT: "/usr/share/dotnet",
       NUGET_PACKAGES: "/home/runner/.nuget/packages",
     });
+  });
+});
+
+describe("answerPrompt", () => {
+  test("asks for the report as one JSON object matching the schema, with no tools and no files changed", () => {
+    assert.equal(
+      answerPrompt('{ "type": "object" }\n'),
+      "The work is over. Report on it now as a single JSON object matching this JSON Schema:\n\n" +
+        '{ "type": "object" }\n\n' +
+        "Reply with only the JSON object: no prose, no code fence. Do not change any file.",
+    );
   });
 });
 
@@ -87,7 +97,7 @@ describe("planAnswer", () => {
       kind: "retry",
       prompt:
         "Your answer did not match the schema:\n- $.status: is required\n- $.extra: is not allowed\n" +
-        "Reply again with only the corrected JSON object: no prose, no code fence.",
+        "Reply with only the JSON object: no prose, no code fence. Do not change any file.",
     });
     assert.equal(planAnswer(2, invalid).kind, "retry");
   });

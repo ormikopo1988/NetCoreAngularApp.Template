@@ -21,12 +21,6 @@ inputs:
   transcript-name:
     description: Name of the transcript artifact.
     required: true
-  git-user-name:
-    description: Author name of the agent's commits.
-    default: factory-agent
-  git-user-email:
-    description: Author email of the agent's commits.
-    default: factory-agent@users.noreply.github.com
 
 outputs:
   answer-file:
@@ -81,49 +75,42 @@ runs:
         echo "$cli/bin" >> "$GITHUB_PATH"
         "$cli/bin/claude" --version
 
-    # The judge's copy: the agent can edit the work tree, so the scripts that check it run from outside it.
-    # Commits go through the pre-commit hook (restore skips setting it when GITHUB_ACTIONS is set).
+    # Commits go through the pre-commit hook (restore skips setting it when GITHUB_ACTIONS is set). The
+    # implement task (spec §7 step 16) commits as the App instead.
     - name: Prepare
       id: prepare
       shell: bash
-      env:
-        GIT_USER_NAME: ${{ inputs.git-user-name }}
-        GIT_USER_EMAIL: ${{ inputs.git-user-email }}
-        PROMPT_SOURCE: ${{ inputs.prompt-file }}
-        SCHEMA_SOURCE: ${{ inputs.schema-file }}
       run: |
-        judge="$RUNNER_TEMP/factory-judge"
-        rm -rf "$judge" && mkdir -p "$judge"
-        cp -R scripts/factory "$judge/scripts"
-        cp "$PROMPT_SOURCE" "$judge/prompt.md"
-        cp "$SCHEMA_SOURCE" "$judge/schema.json"
-        git config user.name "$GIT_USER_NAME"
-        git config user.email "$GIT_USER_EMAIL"
+        git config user.name factory-agent
+        git config user.email factory-agent@users.noreply.github.com
         git config core.hooksPath .githooks
-        echo "judge=$judge" >> "$GITHUB_OUTPUT"
         echo "base-sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
         echo "out-dir=$RUNNER_TEMP/factory-transcript" >> "$GITHUB_OUTPUT"
 
+    # One process runs the work pass, the answer passes and the commit and clean-tree check; it reads its code,
+    # the prompt and the schema before the agent starts (scripts/factory/agent-step.ts).
     - name: Run agent
       id: agent
       shell: bash
       env:
         CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.claude-code-oauth-token }}
-        PROMPT_FILE: ${{ steps.prepare.outputs.judge }}/prompt.md
-        SCHEMA_FILE: ${{ steps.prepare.outputs.judge }}/schema.json
+        PROMPT_FILE: ${{ inputs.prompt-file }}
+        SCHEMA_FILE: ${{ inputs.schema-file }}
         INPUT_DIR: ${{ inputs.input-dir }}
         OUT_DIR: ${{ steps.prepare.outputs.out-dir }}
-      run: node "${{ steps.prepare.outputs.judge }}/scripts/agent-step.ts" run
+      run: node scripts/factory/agent-step.ts run
 
-    - name: Verify commit and clean tree
+    # For the artifact: what the agent committed and what it left behind, whatever happened.
+    - name: Capture patch and status
+      if: always() && steps.prepare.outcome == 'success'
       shell: bash
       env:
         BASE_SHA: ${{ steps.prepare.outputs.base-sha }}
         OUT_DIR: ${{ steps.prepare.outputs.out-dir }}
       run: |
+        mkdir -p "$OUT_DIR"
         git format-patch --stdout "$BASE_SHA..HEAD" > "$OUT_DIR/work.patch"
         git status --porcelain > "$OUT_DIR/status.txt"
-        node "${{ steps.prepare.outputs.judge }}/scripts/agent-step.ts" verify
 
     # Spec §3 "Observability": every run, 14 days.
     - name: Upload transcript

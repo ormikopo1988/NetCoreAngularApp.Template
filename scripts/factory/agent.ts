@@ -149,6 +149,18 @@ function checkObject(schema: JsonSchema, value: Record<string, unknown>, path: s
   return [...known, ...missing, ...extra];
 }
 
+/** Closes every answer prompt, first and retry alike. */
+const REPLY_RULE = "Reply with only the JSON object: no prose, no code fence. Do not change any file.";
+
+/** The first answer pass's prompt (spec §3): the schema, and the rule that only the JSON object counts. */
+export function answerPrompt(schemaText: string): string {
+  return (
+    "The work is over. Report on it now as a single JSON object matching this JSON Schema:\n\n" +
+    `${schemaText.trim()}\n\n` +
+    REPLY_RULE
+  );
+}
+
 /** Spec §3: a wrong answer is retried with its errors, twice at most. */
 export const ANSWER_RETRIES = 2;
 
@@ -172,12 +184,12 @@ export function planAnswer(attempt: number, validation: Validation): AnswerStep 
     kind: "retry",
     prompt:
       `Your answer did not match the schema:\n${validation.errors.map((e) => `- ${e}\n`).join("")}` +
-      "Reply again with only the corrected JSON object: no prose, no code fence.",
+      REPLY_RULE,
   };
 }
 
-const AGENT_ENV_NAMES = new Set(["CLAUDE_CODE_OAUTH_TOKEN", "HOME", "PATH", "LANG", "TMPDIR"]);
-const AGENT_ENV_PREFIXES = ["DOTNET_", "NUGET_"];
+const AGENT_ENV_NAMES = new Set(["CLAUDE_CODE_OAUTH_TOKEN", "HOME", "PATH", "NUGET_PACKAGES"]);
+const AGENT_ENV_PREFIXES = ["DOTNET_"];
 
 /**
  * Spec §6 item 6: the environment the agent process gets. Only the model token and what builds and tests need;
@@ -198,12 +210,12 @@ export function agentEnv(runner: Readonly<Record<string, string | undefined>>): 
  * `git status --porcelain` after the run; empty list when the work is acceptable.
  */
 export function verifyWork(baseSha: string, headSha: string, porcelain: string): string[] {
-  const left = porcelain
+  const uncommitted = porcelain
     .split("\n")
     .filter((line) => line.trim() !== "")
     .map((line) => line.slice(3));
   return [
     ...(headSha === baseSha ? [`no commit: HEAD is still ${baseSha}`] : []),
-    ...(left.length > 0 ? [`dirty tree: uncommitted changes left behind: ${left.join(", ")}`] : []),
+    ...(uncommitted.length > 0 ? [`dirty tree: uncommitted changes left behind: ${uncommitted.join(", ")}`] : []),
   ];
 }
