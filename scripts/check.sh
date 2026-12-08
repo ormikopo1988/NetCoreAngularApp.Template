@@ -107,7 +107,7 @@ check_ngbuild() {
 check_filesize() { scripts/check-file-size.sh; }
 check_secrets() { scripts/check-secrets.sh; }
 
-# Layer direction (docs/standards.md#layer-direction), read from the compiled assemblies.
+# Architecture rules (docs/standards.md#layer-direction, #errors-travel-as-results), read from the compiled assemblies.
 check_arch() {
   build_ok || return 1
   # shellcheck disable=SC2046
@@ -160,7 +160,7 @@ fix_line() {
     ngtest) echo "fix the failing tests (no Chrome? install it or set CHROME_BIN), then run: scripts/check.sh ngtest" ;;
     ngbuild) echo "fix the build errors above, then run: scripts/check.sh ngbuild" ;;
     filesize) echo "split each file above by feature, then run: scripts/check.sh filesize" ;;
-    arch) echo "move each type above so it depends only on inner layers (docs/standards.md#layer-direction: Domain on nothing, Application on Domain only), then run: scripts/check.sh arch" ;;
+    arch) echo "fix each type above per the docs/standards.md anchor named in the failure message, then run: scripts/check.sh arch" ;;
     ef-pending)
       if grep -q -i -E 'Cannot find a (manifest file|tool in the manifest)|dotnet tool restore' "$log" 2>/dev/null; then
         echo "run: dotnet tool restore  (needs .config/dotnet-tools.json pinning dotnet-ef at the EF Core runtime version), then run: scripts/check.sh ef-pending"
