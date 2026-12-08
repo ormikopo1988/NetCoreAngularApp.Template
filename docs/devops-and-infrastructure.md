@@ -4,9 +4,9 @@
 
 ### build.yml -- Continuous Integration
 
-**Trigger**: Every pull request to `main` or `factory` (no `paths-ignore`: the job is a required status check, and a workflow skipped by path filters never reports it, so the PR could not merge); also called by `azure-dev.yml`
+**Trigger**: Every pull request to `main` (no `paths-ignore`: the job is a required status check, and a workflow skipped by path filters never reports it, so the PR could not merge); also called by `azure-dev.yml`
 **Runner**: `ubuntu-latest`
-**Required check**: the job name `Build code, run tests and analyze codebase` is the status check for the branch ruleset to require, with `require_last_push_approval` (owner, admin: trial repository at spec §7 step 9, this repository's ruleset 8843559 at step 26)
+**Required check**: the job name `Build code, run tests and analyze codebase` is the status check for the branch ruleset to require, with `require_last_push_approval` (owner, admin: ruleset 8843559, spec §7 step 9)
 
 **Steps**:
 1. Setup Java 17 (SonarCloud scanner) and .NET 10.x SDK
