@@ -50,9 +50,15 @@ gh secret set FACTORY_APP_PRIVATE_KEY --repo "$R" < "<path to the downloaded .pe
 gh variable set FACTORY_TRUSTED_IDS --repo "$R" --body "4105189"
 ```
 
+The implement task hands its PR to review by labelling it as the App, so the review gate also reads the App's bot user id (spec §5 Review trigger, #30; trusted only to label `agent:review` on its own PR, never added to `FACTORY_TRUSTED_IDS`):
+
+```bash
+gh variable set FACTORY_APP_BOT_ID --repo "$R" --body "$(gh api 'users/<app-slug>%5Bbot%5D' --jq .id)"   # 366513017
+```
+
 Then delete the `.pem` file. If the key is lost, generate a new one on the App page, set the secret again and delete the old key there.
 
-**Check**: `gh secret list --repo "$R"` lists `CLAUDE_CODE_OAUTH_TOKEN`, `FACTORY_APP_ID`, `FACTORY_APP_CLIENT_ID`, `FACTORY_APP_PRIVATE_KEY`; `gh variable get FACTORY_TRUSTED_IDS --repo "$R"` prints `4105189`.
+**Check**: `gh secret list --repo "$R"` lists `CLAUDE_CODE_OAUTH_TOKEN`, `FACTORY_APP_ID`, `FACTORY_APP_CLIENT_ID`, `FACTORY_APP_PRIVATE_KEY`; `gh variable get FACTORY_TRUSTED_IDS --repo "$R"` prints `4105189`; `gh variable get FACTORY_APP_BOT_ID --repo "$R"` prints `366513017`.
 
 ## 4. Trigger labels
 
