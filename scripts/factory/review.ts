@@ -17,8 +17,12 @@ export function standardsRules(standards: string): string[] {
     .filter((heading) => heading !== NOT_A_RULE);
 }
 
-/** Spec §5: at most 30 findings per review. */
+/** Spec §5: at most 30 findings per review; the other limits keep the verdict under GitHub's 65536-character body. */
 export const MAX_FINDINGS = 30;
+const MAX_SECTION = 3000;
+const MAX_FINDING_TEXT = 1000;
+const MAX_RULES_MISSING = 10;
+const MAX_RULE_MISSING_TEXT = 300;
 /** A finding that breaks no written rule; its text goes under "rules wanted and not found" if one should exist. */
 export const NO_RULE = "none";
 /** The verdict's fixed headings (spec §5), in order, each a required text in the answer. */
@@ -41,7 +45,7 @@ export function reviewSchema(rules: readonly string[]): object {
     type: "object",
     properties: {
       verdict: { type: "string", enum: ["pass", "fail"], description: "fail: the PR should not merge as it stands" },
-      ...Object.fromEntries(HEADINGS.map((h) => [h.key, { ...text(3000), description: `The verdict's ${h.title} section` }])),
+      ...Object.fromEntries(HEADINGS.map((h) => [h.key, { ...text(MAX_SECTION), description: `The verdict's ${h.title} section` }])),
       findings: {
         type: "array",
         maxItems: MAX_FINDINGS,
@@ -51,13 +55,13 @@ export function reviewSchema(rules: readonly string[]): object {
             path: { type: "string", description: "Repository-relative path, / separated" },
             line: { type: "integer", minimum: 1, description: "Line in the PR's head version of the file" },
             rule: { type: "string", enum: [...rules, NO_RULE], description: "The docs/standards.md heading it breaks" },
-            text: text(1000),
+            text: text(MAX_FINDING_TEXT),
           },
           required: ["path", "line", "rule", "text"],
           additionalProperties: false,
         },
       },
-      rules_missing: { type: "array", maxItems: 10, items: text(300), description: "Rules wanted and not found" },
+      rules_missing: { type: "array", maxItems: MAX_RULES_MISSING, items: text(MAX_RULE_MISSING_TEXT), description: "Rules wanted and not found" },
     },
     required: ["verdict", ...HEADINGS.map((h) => h.key), "findings", "rules_missing"],
     additionalProperties: false,
@@ -232,24 +236,24 @@ export function parseReviewAnswer(value: unknown, rules: readonly string[]): Par
       (line as number) >= 1 &&
       typeof rule === "string" &&
       cited.has(rule) &&
-      isText(text, 1000) &&
+      isText(text, MAX_FINDING_TEXT) &&
       Object.keys(rest).length === 0
     );
   };
   const findings = Array.isArray(answer["findings"]) ? (answer["findings"] as unknown[]) : undefined;
   const badFinding = findings?.findIndex((f) => !isFinding(f)) ?? -1;
   const missing = answer["rules_missing"];
-  const wrongText = HEADINGS.map((h) => h.key).find((key) => !isText(answer[key], 3000));
+  const wrongText = HEADINGS.map((h) => h.key).find((key) => !isText(answer[key], MAX_SECTION));
   // In order; the first failing check names the problem.
   const checks: [failed: boolean, reason: string][] = [
     [extra !== undefined, `unexpected key ${extra ?? ""}`],
     [answer["verdict"] !== "pass" && answer["verdict"] !== "fail", "verdict is not pass or fail"],
-    [wrongText !== undefined, `${wrongText ?? ""} is not a string of at most 3000 characters`],
+    [wrongText !== undefined, `${wrongText ?? ""} is not a string of at most ${MAX_SECTION} characters`],
     [findings === undefined || findings.length > MAX_FINDINGS, `findings is not a list of at most ${MAX_FINDINGS}`],
     [badFinding >= 0, `finding ${badFinding + 1} is not {path, line, rule, text} citing a standards heading or none`],
     [
-      !(Array.isArray(missing) && missing.length <= 10 && missing.every((m) => isText(m, 300))),
-      "rules_missing is not a list of at most 10 strings",
+      !(Array.isArray(missing) && missing.length <= MAX_RULES_MISSING && missing.every((m) => isText(m, MAX_RULE_MISSING_TEXT))),
+      `rules_missing is not a list of at most ${MAX_RULES_MISSING} strings`,
     ],
   ];
   const failed = checks.find(([bad]) => bad);

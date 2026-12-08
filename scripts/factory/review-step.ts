@@ -5,9 +5,9 @@
 //                                                head-ref, base-ref. Needs GH_TOKEN, BOT_LOGIN, FACTORY_TRUSTED_IDS
 //   node scripts/factory/review-step.ts inputs   input files for the agent (diff, base standards, linked issue,
 //                                                trusted comments) and the answer schema; outputs input-dir,
-//                                                schema-file, start-sha. Needs GH_TOKEN, FACTORY_TRUSTED_IDS, BASE_REF, GIT_BIN
+//                                                schema-file, start-sha, base-sha. Needs GH_TOKEN, FACTORY_TRUSTED_IDS, BASE_REF, GIT_BIN
 //   node scripts/factory/review-step.ts post     re-checks output.json, posts the verdict as a COMMENT review with
-//                                                inline comments, then marks the PR ready. Needs GH_TOKEN, BASE_REF,
+//                                                inline comments, then marks the PR ready. Needs GH_TOKEN, BASE_SHA,
 //                                                START_SHA, ANSWER_FILE, GIT_BIN
 //   node scripts/factory/review-step.ts release  release the claim. Needs GH_TOKEN, BOT_LOGIN, JOB_STATUS
 //
@@ -99,15 +99,18 @@ function currentRunUrl(): string {
   return `${env("GITHUB_SERVER_URL")}/${env("GITHUB_REPOSITORY")}/actions/runs/${env("GITHUB_RUN_ID")}`;
 }
 
-/** The base branch's standards: the PR under review cannot loosen the rules it is judged by. */
-function baseRules(): { standards: string; rules: string[] } {
-  const standards = git("show", `origin/${env("BASE_REF")}:docs/standards.md`);
+/**
+ * The base's standards: the PR under review cannot loosen the rules it is judged by. `base` is a commit SHA read
+ * before the agent ran (inputs), so refs the agent could rewrite in .git play no part after it (spec §6 item 7).
+ */
+function baseRules(base: string): { standards: string; rules: string[] } {
+  const standards = git("show", `${base}:docs/standards.md`);
   return { standards, rules: standardsRules(standards) };
 }
 
-/** Three-dot diff against the current base, as GitHub shows the PR. */
-function prDiff(): string {
-  return git("diff", `origin/${env("BASE_REF")}...HEAD`);
+/** Three-dot diff against the base, as GitHub shows the PR. */
+function prDiff(base: string): string {
+  return git("diff", `${base}...HEAD`);
 }
 
 async function claim(): Promise<void> {
@@ -131,9 +134,10 @@ async function inputs(): Promise<void> {
   const gh = client();
   const inputDir = join(env("RUNNER_TEMP"), "factory-input");
   mkdirSync(inputDir, { recursive: true });
-  const { standards, rules } = baseRules();
+  const baseSha = git("rev-parse", "--verify", `origin/${env("BASE_REF")}^{commit}`).trim();
+  const { standards, rules } = baseRules(baseSha);
   writeFileSync(join(inputDir, "standards.md"), standards);
-  writeFileSync(join(inputDir, "pr.diff"), prDiff());
+  writeFileSync(join(inputDir, "pr.diff"), prDiff(baseSha));
 
   const pr = await readPullRequest(gh, prNumber);
   const issueNumber = linkedIssue(pr.body);
@@ -161,6 +165,7 @@ async function inputs(): Promise<void> {
   output("input-dir", inputDir);
   output("schema-file", schemaFile);
   output("start-sha", git("rev-parse", "HEAD").trim());
+  output("base-sha", baseSha);
   summary(
     `inputs: PR #${prNumber}, ${rules.length} standards rules, spec: ${spec.startsWith("No spec") ? spec.trim() : `#${issueNumber}`}, ${comments.length} trusted comment(s)`,
   );
@@ -168,12 +173,13 @@ async function inputs(): Promise<void> {
 
 async function post(): Promise<void> {
   const gh = client();
-  const parsed = parseReviewAnswer(JSON.parse(readFileSync(env("ANSWER_FILE"), "utf8")), baseRules().rules);
+  const baseSha = env("BASE_SHA");
+  const parsed = parseReviewAnswer(JSON.parse(readFileSync(env("ANSWER_FILE"), "utf8")), baseRules(baseSha).rules);
   if (!parsed.ok) {
     fail(`post: output.json refused: ${parsed.reason}`);
   }
   const startSha = env("START_SHA");
-  const review = planReview(parsed.answer, prDiff(), {
+  const review = planReview(parsed.answer, prDiff(baseSha), {
     headSha: git("rev-parse", "HEAD").trim(),
     runUrl: currentRunUrl(),
     fixCommits: git("log", "--oneline", "--no-decorate", `${startSha}..HEAD`)

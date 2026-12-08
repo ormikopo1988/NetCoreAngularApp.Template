@@ -103,27 +103,30 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           START_SHA: ${{ steps.inputs.outputs.start-sha }}
           HEAD_REF: ${{ steps.claim.outputs.head-ref }}
+        # The agent shared this machine: git by absolute path (not through PATH), no hooks (a planted pre-push
+        # would see the token), and the push URL built here, not read from the agent-writable `origin`.
         run: |
-          if [ "$(git rev-parse HEAD)" = "$START_SHA" ]; then
+          git=/usr/bin/git
+          if [ "$($git rev-parse HEAD)" = "$START_SHA" ]; then
             echo "No fix commits." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          GIT_BIN="$(command -v git)" node scripts/factory/guard.ts paths "$START_SHA"
+          GIT_BIN="$git" node scripts/factory/guard.ts paths "$START_SHA"
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           echo "::add-mask::$auth"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
-            push origin "HEAD:refs/heads/$HEAD_REF"
-          git log --oneline "$START_SHA..HEAD" >> "$GITHUB_STEP_SUMMARY"
+          $git -c core.hooksPath=/dev/null -c "http.$GITHUB_SERVER_URL/.extraheader=AUTHORIZATION: basic $auth" \
+            push "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$HEAD_REF"
+          $git log --oneline "$START_SHA..HEAD" >> "$GITHUB_STEP_SUMMARY"
 
-      # Ready only after a valid verdict is posted (spec §5).
+      # Ready only after a valid verdict is posted (spec §5). BASE_SHA was read before the agent ran.
       - name: Post verdict and mark ready
         if: steps.claim.outputs.claimed == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          BASE_REF: ${{ steps.claim.outputs.base-ref }}
+          BASE_SHA: ${{ steps.inputs.outputs.base-sha }}
           START_SHA: ${{ steps.inputs.outputs.start-sha }}
           ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
-        run: GIT_BIN="$(command -v git)" node scripts/factory/review-step.ts post
+        run: GIT_BIN=/usr/bin/git node scripts/factory/review-step.ts post
 
       # always(): releases after a failed or cancelled step too.
       - name: Release
