@@ -77,6 +77,7 @@ export function agentEnv(runner: Readonly<Record<string, string | undefined>>): 
  * Spec §6 item 8: the commits change no protected path, so nothing after this step pushes one.
  * `porcelain` is `git status --porcelain` after the run; `changed` is `git diff --name-only --no-renames
  * <base>..HEAD` (no rename detection: a file moved out of a protected folder is listed under its old path too).
+ * `commitRequired: false` (review): fix commits are optional, so no commit is fine whatever the answer.
  * Empty list when the work is acceptable.
  */
 export function verifyWork(
@@ -85,6 +86,7 @@ export function verifyWork(
   headSha: string,
   porcelain: string,
   changed: readonly string[],
+  { commitRequired = true }: { commitRequired?: boolean } = {},
 ): string[] {
   // A blocked answer may come with no commit (the work could not be done); the caller acts on the answer.
   const blocked = typeof answer === "object" && answer !== null && (answer as { status?: unknown }).status === "blocked";
@@ -94,7 +96,7 @@ export function verifyWork(
     .map((line) => line.slice(3));
   const touched = protectedPaths(changed);
   return [
-    ...(headSha === baseSha && !blocked ? [`no commit: HEAD is still ${baseSha}`] : []),
+    ...(headSha === baseSha && commitRequired && !blocked ? [`no commit: HEAD is still ${baseSha}`] : []),
     ...(uncommitted.length > 0 ? [`dirty tree: uncommitted changes left behind: ${uncommitted.join(", ")}`] : []),
     ...(touched.length > 0 ? [`protected paths changed (spec §6 item 8): ${touched.join(", ")}`] : []),
   ];

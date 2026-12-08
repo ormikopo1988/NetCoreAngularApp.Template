@@ -1,0 +1,136 @@
+name: Factory review
+
+# Spec §5 "Review (in-repo PRs)", §7 step 15 (docs/factory/spec.md): label agent:review on a PR whose head is in
+# this repository. The run checks the sender, claims the PR (agent:in-progress), gives a cold agent the three-dot
+# diff, the base branch's docs/standards.md, the issue named by `Closes #n` and trusted comments; pushes its fix
+# commits (made through the pre-commit hook) after the protected-path guard; posts the verdict as a COMMENT review
+# with inline comments inside the diff's hunks; marks the PR ready; and releases the claim, even on failure.
+# Loop cap: 3 runs per PR, then needs-a-human. Decisions: scripts/factory/decisions.ts and review.ts (check `factory`).
+#
+# On `pull_request`, this file and the scripts come from the PR itself: in-repo heads only, so only people with
+# write access (the owner) can change them, and the sender gate runs first.
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  review:
+    if: github.event.label.name == 'agent:review' && github.event.pull_request.head.repo.full_name == github.repository
+    # One run per PR at a time, never cancelled (spec §5 "No double work"); on the job so the App's own label
+    # events (skipped by the if above) never join the group.
+    concurrency:
+      group: factory-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    # Spec §3: agent jobs 60 min until a real run is timed.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      # Cold checkout of the head branch (not the merge commit), full history so origin/<base> is there for the
+      # three-dot diff; fix commits are pushed back to this branch.
+      - name: Checkout PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      # Spec §6 item 1: before any token exists, so a refused run writes nothing.
+      - name: Gate (trusted sender)
+        id: gate
+        env:
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+        run: node scripts/factory/guard.ts sender
+
+      # Labels and comments (issues), the review and ready mutation (pull requests), the fix push (contents).
+      - name: Mint App token
+        id: app-token
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      # Also refuses when an outsider edited the PR text after the label (spec §6 item 4), and at the loop cap
+      # hands the PR to a human.
+      - name: Claim
+        id: claim
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+        run: node scripts/factory/review-step.ts claim
+
+      - name: Input files
+        id: inputs
+        if: steps.claim.outputs.claimed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          BASE_REF: ${{ steps.claim.outputs.base-ref }}
+        run: GIT_BIN="$(command -v git)" node scripts/factory/review-step.ts inputs
+
+      - name: Agent step
+        id: agent
+        if: steps.claim.outputs.claimed == 'true'
+        uses: ./.github/actions/agent-step
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt-file: scripts/factory/prompts/review.md
+          schema-file: ${{ steps.inputs.outputs.schema-file }}
+          input-dir: ${{ steps.inputs.outputs.input-dir }}
+          transcript-name: review-${{ github.event.pull_request.number }}-${{ github.run_id }}
+          commit-required: 'false'
+
+      # Spec §6 item 8: only the agent's own commits (start-sha..HEAD) are checked; the PR's may touch anything.
+      # A plain push, never forced: if the branch moved during the review, it fails and the run ends blocked.
+      - name: Push fix commits
+        if: steps.claim.outputs.claimed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          START_SHA: ${{ steps.inputs.outputs.start-sha }}
+          HEAD_REF: ${{ steps.claim.outputs.head-ref }}
+        run: |
+          if [ "$(git rev-parse HEAD)" = "$START_SHA" ]; then
+            echo "No fix commits." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          GIT_BIN="$(command -v git)" node scripts/factory/guard.ts paths "$START_SHA"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push origin "HEAD:refs/heads/$HEAD_REF"
+          git log --oneline "$START_SHA..HEAD" >> "$GITHUB_STEP_SUMMARY"
+
+      # Ready only after a valid verdict is posted (spec §5).
+      - name: Post verdict and mark ready
+        if: steps.claim.outputs.claimed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BASE_REF: ${{ steps.claim.outputs.base-ref }}
+          START_SHA: ${{ steps.inputs.outputs.start-sha }}
+          ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
+        run: GIT_BIN="$(command -v git)" node scripts/factory/review-step.ts post
+
+      # always(): releases after a failed or cancelled step too.
+      - name: Release
+        if: always() && steps.claim.outputs.claimed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          JOB_STATUS: ${{ job.status }}
+        run: node scripts/factory/review-step.ts release

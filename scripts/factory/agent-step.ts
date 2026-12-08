@@ -5,7 +5,8 @@
 //                               Needs GH_TOKEN (issues: read), FACTORY_TRUSTED_IDS, ISSUE, INPUT_DIR
 //   node agent-step.ts run      work pass; answer pass the CLI validates against the schema (--json-schema,
 //                               3 attempts); then at least one commit and a clean tree. Needs CLAUDE_CODE_OAUTH_TOKEN, PROMPT_FILE,
-//                               SCHEMA_FILE, INPUT_DIR, OUT_DIR, CLAUDE_BIN, GIT_BIN (absolute paths)
+//                               SCHEMA_FILE, INPUT_DIR, OUT_DIR, CLAUDE_BIN, GIT_BIN (absolute paths); COMMIT_REQUIRED=false
+//                               lets a run end with no commit (review)
 //
 // `run` judges the agent in the process that started it: this code, the prompt and the schema are read before
 // the work pass, so edits the agent makes to them in the work tree change nothing about this run. (The agent
@@ -164,12 +165,15 @@ function run(): void {
   verify(read.answer, baseSha);
 }
 
-/** Spec §7 step 13 and §6 item 8: the work counts only as commits since `baseSha`, on a clean tree, off protected paths. */
+/** Spec §7 step 13 and §6 item 8: the work counts only as commits since `baseSha` (if required), on a clean tree, off protected paths. */
 function verify(answer: unknown, baseSha: string): void {
   const changed = git("diff", "--name-only", "--no-renames", `${baseSha}..HEAD`)
     .split("\n")
     .filter((path) => path !== "");
-  const problems = verifyWork(answer, baseSha, git("rev-parse", "HEAD").trim(), git("status", "--porcelain"), changed);
+  // COMMIT_REQUIRED=false (review): fix commits are optional.
+  const commitRequired = process.env["COMMIT_REQUIRED"] !== "false";
+  const head = git("rev-parse", "HEAD").trim();
+  const problems = verifyWork(answer, baseSha, head, git("status", "--porcelain"), changed, { commitRequired });
   if (problems.length > 0) {
     fail(`verify: ${problems.join("; ")}`);
   }

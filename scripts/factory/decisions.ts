@@ -25,10 +25,10 @@ export function gate(senderId: number, trustedIds: string): GateDecision {
 }
 
 /** The tasks the factory runs; each is started by the label `agent:<task>`. */
-export type Task = "tracer";
+export type Task = "tracer" | "review";
 
-/** Runs per issue before the factory stops and asks a human (spec §5 loop caps). */
-export const LOOP_CAPS: Record<Task, number> = { tracer: 3 };
+/** Runs per issue or PR before the factory stops and asks a human (spec §5 loop caps). */
+export const LOOP_CAPS: Record<Task, number> = { tracer: 3, review: 3 };
 
 export const IN_PROGRESS = "agent:in-progress";
 export const BLOCKED = "agent:blocked";
@@ -73,10 +73,10 @@ export interface ClaimDecision {
 
 export const trigger = (task: Task): string => `agent:${task}`;
 /**
- * Hidden marker opening each status comment. The plain one counts a run (loop cap); `cap`, `blocked` and
- * `refused` mark the other status comments and never count.
+ * Hidden marker opening each status comment. The plain one counts a run (loop cap); `cap`, `blocked`,
+ * `refused` and `verdict` mark the other status comments and never count.
  */
-export const marker = (task: Task, kind?: "cap" | "blocked" | "refused"): string => {
+export const marker = (task: Task, kind?: "cap" | "blocked" | "refused" | "verdict"): string => {
   const name = kind === undefined ? task : `${task}:${kind}`;
   return `<!-- factory:${name} -->`;
 };
