@@ -157,6 +157,38 @@ describe("planClaim", () => {
   });
 });
 
+describe("planClaim, review task (spec §5 Review)", () => {
+  const REVIEW: Run = { ...RUN, task: "review" };
+  const pr = (comments: IssueSnapshot["comments"] = []): IssueSnapshot => issue({ labels: ["agent:review"], comments });
+
+  test("claims a PR labelled agent:review as run 1 of 3, naming it a pull request", () => {
+    const decision = planClaim(pr(), REVIEW);
+
+    assert.equal(decision.outcome, "claim");
+    assert.deepEqual(decision.actions.at(-1), {
+      kind: "comment",
+      body: "<!-- factory:review -->\nFactory review run 1 of 3 claimed this pull request: https://github.com/o/r/actions/runs/42",
+    });
+  });
+
+  test("the 4th label ends on needs-a-human, counting only the App's review markers", () => {
+    const earlier = [1, 2, 3].map((n) => ({ author: RUN.botLogin, body: `<!-- factory:review -->\nrun ${n}` }));
+    const verdict = { author: RUN.botLogin, body: "<!-- factory:review:verdict -->\nverdict" };
+
+    const decision = planClaim(pr([...earlier, verdict]), REVIEW);
+
+    assert.equal(decision.outcome, "cap");
+    assert.deepEqual(decision.actions.slice(0, 2), [
+      { kind: "removeLabel", label: "agent:review" },
+      { kind: "addLabel", label: "needs-a-human" },
+    ]);
+    assert.match(
+      (decision.actions[2] as { body: string }).body,
+      /^Factory review stopped: this pull request already had 3 review runs \(the cap\)\./m,
+    );
+  });
+});
+
 describe("planRelease", () => {
   test("takes the claim off after a successful run", () => {
     assert.deepEqual(planRelease("success", RUN), [{ kind: "removeLabel", label: "agent:in-progress" }]);

@@ -4,6 +4,7 @@
 
 import { createSign } from "node:crypto";
 import type { Action, Comment, Edit, IssueSnapshot } from "./decisions.ts";
+import type { ReviewRequest } from "./review.ts";
 
 export interface GitHubClient {
   apiUrl: string;
@@ -46,11 +47,8 @@ async function getJson<T>(gh: GitHubClient, path: string, what: string): Promise
 /** Labels, every comment and the text's edit history of the issue, read now (the event payload is as of label time). */
 export async function readIssue(gh: GitHubClient, issueNumber: number, triggerLabel: string): Promise<IssueSnapshot> {
   const issue = await getJson<{ labels: { name: string }[] }>(gh, `/issues/${issueNumber}`, `read issue #${issueNumber}`);
-  return {
-    labels: issue.labels.map((l) => l.name),
-    comments: await readComments(gh, issueNumber),
-    ...(await readTextHistory(gh, issueNumber, triggerLabel)),
-  };
+  const { labeledAt, edits } = await readTextHistory(gh, issueNumber, triggerLabel);
+  return { labels: issue.labels.map((l) => l.name), comments: await readComments(gh, issueNumber), labeledAt, edits };
 }
 
 /** Comments from `page` on, 100 per page, one page after another until a short page. */
@@ -68,48 +66,56 @@ interface Actor {
   databaseId?: number;
 }
 
-interface TextHistoryData {
-  repository: {
-    issue: {
-      userContentEdits: { totalCount: number; nodes: { editedAt: string; editor: Actor | null }[] };
-      timelineItems: {
-        nodes: (
-          | { __typename: "LabeledEvent"; createdAt: string; label: { name: string } }
-          | { __typename: "RenamedTitleEvent"; createdAt: string; actor: Actor | null }
-        )[];
-      };
-    };
+interface TextHistory {
+  userContentEdits: { totalCount: number; nodes: { editedAt: string; editor: Actor | null }[] };
+  timelineItems: {
+    totalCount: number;
+    nodes: (
+      | { __typename: "LabeledEvent"; createdAt: string; label: { name: string } }
+      | { __typename: "RenamedTitleEvent"; createdAt: string; actor: Actor | null }
+    )[];
   };
 }
 
+/** The same fields on an issue and on a pull request (the review task's trigger sits on a PR). */
+const TEXT_HISTORY_FIELDS = `
+        userContentEdits(first: 100) {
+          totalCount
+          nodes { editedAt editor { ... on User { databaseId } ... on Bot { databaseId } } }
+        }
+        timelineItems(last: 100, itemTypes: [LABELED_EVENT, RENAMED_TITLE_EVENT]) {
+          totalCount
+          nodes {
+            __typename
+            ... on LabeledEvent { createdAt label { name } }
+            ... on RenamedTitleEvent { createdAt actor { ... on User { databaseId } ... on Bot { databaseId } } }
+          }
+        }`;
+
 const TEXT_HISTORY_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
-    issue(number: $number) {
-      userContentEdits(first: 100) {
-        totalCount
-        nodes { editedAt editor { ... on User { databaseId } ... on Bot { databaseId } } }
+    issueOrPullRequest(number: $number) {
+      ... on Issue {${TEXT_HISTORY_FIELDS}
       }
-      timelineItems(last: 100, itemTypes: [LABELED_EVENT, RENAMED_TITLE_EVENT]) {
-        nodes {
-          __typename
-          ... on LabeledEvent { createdAt label { name } }
-          ... on RenamedTitleEvent { createdAt actor { ... on User { databaseId } ... on Bot { databaseId } } }
-        }
+      ... on PullRequest {${TEXT_HISTORY_FIELDS}
       }
     }
   }
 }`;
 
 /**
- * Spec §6 item 4: when the trigger label was last applied, and who changed the body (userContentEdits) or the
- * title (renamed events), and when. Only GraphQL names the editors. More than 100 body edits fails the read
- * rather than judge on part of the history.
+ * Spec §6 item 4: when the trigger label was last applied to the issue or PR, and who changed the body
+ * (userContentEdits) or the title (renamed events), and when. Only GraphQL names the editors. More than 100 body
+ * edits fails the read rather than judge on part of the history. `complete` is false when there are more than 100
+ * label and rename events: the last 100 hold every one after a recent trigger label, but not older renames.
+ * On a pull request GitHub's totalCount ignores itemTypes and counts every timeline item (seen 2026-12-08, PR #81:
+ * 3 items, 0 label or rename events), so `complete` is only meaningful for issues; specFile reads it only there.
  */
-async function readTextHistory(
+export async function readTextHistory(
   gh: GitHubClient,
   issueNumber: number,
   triggerLabel: string,
-): Promise<Pick<IssueSnapshot, "labeledAt" | "edits">> {
+): Promise<Pick<IssueSnapshot, "labeledAt" | "edits"> & { complete: boolean }> {
   const [owner, name] = gh.repo.split("/");
   const response = await ensureOk(
     await fetch(gh.graphqlUrl, {
@@ -119,11 +125,14 @@ async function readTextHistory(
     }),
     `read the edit history of #${issueNumber}`,
   );
-  const result = (await response.json()) as { data?: TextHistoryData; errors?: { message: string }[] };
+  const result = (await response.json()) as {
+    data?: { repository: { issueOrPullRequest: TextHistory } };
+    errors?: { message: string }[];
+  };
   if (result.data === undefined || result.errors !== undefined) {
     throw new Error(`read the edit history of #${issueNumber}: ${JSON.stringify(result.errors ?? result)}`);
   }
-  const { userContentEdits, timelineItems } = result.data.repository.issue;
+  const { userContentEdits, timelineItems } = result.data.repository.issueOrPullRequest;
   if (userContentEdits.totalCount > userContentEdits.nodes.length) {
     throw new Error(`#${issueNumber} has ${userContentEdits.totalCount} body edits; the guard reads 100 at most`);
   }
@@ -138,7 +147,7 @@ async function readTextHistory(
     .flatMap((item) => (item.__typename === "LabeledEvent" && item.label.name === triggerLabel ? [item.createdAt] : []))
     .sort((a, b) => Date.parse(a) - Date.parse(b))
     .at(-1);
-  return { labeledAt, edits };
+  return { labeledAt, edits, complete: timelineItems.totalCount <= timelineItems.nodes.length };
 }
 
 /** Carries out the actions one after another, in order; stops at the first failure. */
@@ -208,4 +217,57 @@ export async function readIssueText(gh: GitHubClient, issueNumber: number): Prom
     body: issue.body ?? "",
     isPullRequest: issue.pull_request !== undefined,
   };
+}
+
+export interface PullRequest {
+  body: string;
+  draft: boolean;
+  /** GraphQL node id, for the ready-for-review mutation. */
+  nodeId: string;
+  headRef: string;
+  headRepo: string;
+  baseRef: string;
+}
+
+/** The pull request as it is now (spec §6 item 7: branch and base come from the API, not from agent files). */
+export async function readPullRequest(gh: GitHubClient, number: number): Promise<PullRequest> {
+  const pr = await getJson<{
+    body: string | null;
+    draft: boolean;
+    node_id: string;
+    head: { ref: string; repo: { full_name: string } | null };
+    base: { ref: string };
+  }>(gh, `/pulls/${number}`, `read PR #${number}`);
+  return {
+    body: pr.body ?? "",
+    draft: pr.draft,
+    nodeId: pr.node_id,
+    headRef: pr.head.ref,
+    headRepo: pr.head.repo?.full_name ?? "",
+    baseRef: pr.base.ref,
+  };
+}
+
+/** POST a review; the request's `event` is typed COMMENT only (review.ts planReview). */
+export async function postReview(gh: GitHubClient, number: number, review: ReviewRequest): Promise<Response> {
+  return request(gh, "POST", `/pulls/${number}/reviews`, review);
+}
+
+/** Draft to ready: REST has no endpoint for it, so the GraphQL mutation. */
+export async function markReadyForReview(gh: GitHubClient, nodeId: string): Promise<void> {
+  const response = await ensureOk(
+    await fetch(gh.graphqlUrl, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${gh.token}`, "Content-Type": "application/json", "User-Agent": "factory-scripts" },
+      body: JSON.stringify({
+        query: "mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { isDraft } } }",
+        variables: { id: nodeId },
+      }),
+    }),
+    "mark the PR ready for review",
+  );
+  const result = (await response.json()) as { errors?: { message: string }[] };
+  if (result.errors !== undefined) {
+    throw new Error(`mark the PR ready for review: ${JSON.stringify(result.errors)}`);
+  }
 }

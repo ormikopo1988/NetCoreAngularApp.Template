@@ -2,8 +2,8 @@ name: Factory agent step
 description: >
   Spec §3 "Agent harness", §7 step 13 (docs/factory/spec.md). Sets up .NET and Node, installs and restores,
   pre-pulls postgres:17, runs the pinned Claude Code CLI on a prompt and input files, uploads the transcript,
-  validates a structured answer against a schema (two retries), and fails when the agent left no commit or a
-  dirty tree. The caller checks out the repository first (persist-credentials: false) and owns the trust checks.
+  validates a structured answer against a schema (two retries), and fails when the agent left no commit (unless
+  commit-required is 'false') or a dirty tree. The caller checks out the repository first (persist-credentials: false) and owns the trust checks.
 
 inputs:
   claude-code-oauth-token:
@@ -21,6 +21,10 @@ inputs:
   transcript-name:
     description: Name of the transcript artifact.
     required: true
+  commit-required:
+    description: "'false' lets the run end with no commit (review: fix commits are optional)."
+    required: false
+    default: 'true'
 
 outputs:
   answer-file:
@@ -102,6 +106,7 @@ runs:
         OUT_DIR: ${{ steps.prepare.outputs.out-dir }}
         CLAUDE_BIN: ${{ steps.prepare.outputs.claude-bin }}
         GIT_BIN: ${{ steps.prepare.outputs.git-bin }}
+        COMMIT_REQUIRED: ${{ inputs.commit-required }}
       run: node scripts/factory/agent-step.ts run
 
     # For the artifact: what the agent committed and what it left behind, whatever happened.

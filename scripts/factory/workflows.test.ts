@@ -108,11 +108,32 @@ describe("factory workflows", () => {
       assert.doesNotMatch(yaml.slice(0, jobAt), /^concurrency:/m, "no workflow-level group: skipped runs would join it");
       assert.match(
         yaml.slice(jobAt),
-        /^ {4}if: github\.event\.label\.name == 'agent:[a-z-]+'\s*$(?:\n {4}#.*$)*\n {4}concurrency:/m,
+        /^ {4}if: github\.event\.label\.name == 'agent:[a-z-]+'(?: && .*)?\s*$(?:\n {4}#.*$)*\n {4}concurrency:/m,
         "the job's concurrency sits under an if on the trigger label, so state-label runs are skipped before they queue",
       );
     });
   }
+
+  test("factory-review.yml reviews only PRs whose head is in this repository, one run per PR (spec §5 Review)", () => {
+    const yaml = read(".github/workflows/factory-review.yml");
+
+    assert.match(yaml, /^ {2}pull_request:\n {4}types: \[labeled\]$/m);
+    assert.match(
+      yaml,
+      /^ {4}if: github\.event\.label\.name == 'agent:review' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository$/m,
+    );
+    assert.match(yaml, /^ {6}group: factory-review-\$\{\{ github\.event\.pull_request\.number \}\}$/m);
+  });
+
+  test("factory-review.yml checks the agent's fix commits for protected paths right before it pushes (spec §6 item 8)", () => {
+    const scripts = runScripts(read(".github/workflows/factory-review.yml")).map((run) => run.script);
+    const pushCommand = /\spush\s/;
+    const push = scripts.find((script) => pushCommand.test(script));
+
+    assert.ok(push !== undefined, "no step pushes the fix commits");
+    const guardAt = push.indexOf("guard.ts paths");
+    assert.ok(guardAt >= 0 && guardAt < push.search(pushCommand), "guard.ts paths runs before the push, in the same step");
+  });
 
   for (const file of factoryFiles) {
     test(`${file}: every checkout drops its credentials (spec §6 item 6)`, () => {

@@ -42,6 +42,19 @@ describe("verifyWork", () => {
     ]);
   });
 
+  test("lets a review pass without a commit: fix commits are optional there", () => {
+    const verdict = { verdict: "pass", findings: [] };
+
+    assert.deepEqual(verifyWork(verdict, "aaa", "aaa", "", [], { commitRequired: false }), []);
+  });
+
+  test("still checks a review's tree and its fix commits' paths", () => {
+    assert.deepEqual(verifyWork({}, "aaa", "bbb", "?? x\n", [".githooks/pre-commit"], { commitRequired: false }), [
+      "dirty tree: uncommitted changes left behind: x",
+      "protected paths changed (spec §6 item 8): .githooks/pre-commit",
+    ]);
+  });
+
   test("still wants a clean tree from a blocked answer", () => {
     assert.deepEqual(verifyWork(blocked, "aaa", "aaa", "?? tmp.txt\n", []), [
       "dirty tree: uncommitted changes left behind: tmp.txt",
