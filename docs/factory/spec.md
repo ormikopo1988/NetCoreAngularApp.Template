@@ -57,7 +57,7 @@ Other findings from the survey:
 | Observability platform | None (decided) | Actions run pages plus the agent transcript uploaded as an artifact on every agent run, 14-day retention (decided). |
 | Agent harness | Claude Code CLI, version pinned in the workflow (decided) | `claude-code-action@v1` already runs here (seen); factory tasks call the CLI directly at a pinned version for control over prompt files and output (decided). Structured answer: a second `claude -p` pass over the same session with `--output-format json`, validated against a JSON schema by a plain step; on failure resume with the error, twice at most (read). |
 | Model credential | Claude subscription OAuth token (seen) | Secret `CLAUDE_CODE_OAUTH_TOKEN`, set 2026-04-10 (seen). The owner's subscription pays and its usage limits are shared with the owner's own use (decided). Only agent steps receive it (decided). Fallback if month 1 shows throttling or blocks the owner's own work: a separate Anthropic API key with a monthly spend cap, swapped in as one secret (decided). |
-| Identity for writes | A GitHub App installed on this repository only (decided) | Permissions: Issues RW, Pull requests RW, Contents RW, Actions RW (dispatch), Metadata R; never Workflows, never Administration (decided). Token minted per step by `actions/create-github-app-token` (read). PRs authored by `<app>[bot]`, so the owner's approval is a real review under the ruleset (decided). It never approves (code posts only `COMMENT` reviews) and never merges (no step calls merge; not a ruleset bypass actor) (decided). |
+| Identity for writes | A GitHub App installed on this repository and the trial repository only (decided; trial now, this repository at step 26) | Permissions: Issues RW, Pull requests RW, Contents RW, Actions RW (dispatch), Metadata R; never Workflows, never Administration (decided). Token minted per step by `actions/create-github-app-token` (read). PRs authored by `<app>[bot]`, so the owner's approval is a real review under the ruleset (decided). It never approves (code posts only `COMMENT` reviews) and never merges (no step calls merge; not a ruleset bypass actor) (decided). |
 
 Product facts:
 
@@ -192,6 +192,7 @@ Known limits:
 - One trusted person is both the only labeller and the only approver; no second human review.
 - Copilot code review in the ruleset is outside the factory's control.
 - The App's Pull requests permission can approve; if `require_last_push_approval` does not discount its approval, only the review code's closed `COMMENT` enum stops it.
+- The outsider for proofs is the owner's free machine account (§8); a hand-typed proof comment is a grey area of the Terms' "automated tasks" wording.
 - An outsider's issue text, once the owner labels it, reaches a full-tool agent as of the label time; the owner's label is the only screen.
 
 ## 7. Build order

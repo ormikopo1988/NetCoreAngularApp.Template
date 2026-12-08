@@ -9,7 +9,7 @@ Two repositories are involved:
 | `$T` (trial) | `ormikopo1988/NetCoreAngularApp.Template-trial` | Now (step 10) |
 | `$R` (this one) | `ormikopo1988/NetCoreAngularApp.Template` | At publish (step 26, #43) |
 
-Run the commands in Git Bash from a clone of this repository, signed in with `gh auth login` as the owner. Set the names once per shell:
+Run the commands in Git Bash from a clone of this repository, signed in with `gh auth login` as the owner. The token needs the `workflow` scope, because pushing `.github/workflows/*` over HTTPS is refused without it: `gh auth status` lists it under Token scopes (seen 2026-12-08), else run `gh auth refresh -s workflow`. Set the names once per shell:
 
 ```bash
 T=ormikopo1988/NetCoreAngularApp.Template-trial
@@ -47,7 +47,12 @@ git fetch origin && git push trial origin/factory:refs/heads/factory
 
 The push is a fast-forward only while nothing is merged into the trial's `factory` directly. Proof PRs in the trial are closed, never merged. If one was merged by mistake, `git push --force-with-lease trial origin/factory:refs/heads/factory` resets the trial to this repository's `factory` (it discards the trial-only commits). When the trial ruleset lands (#62), add the Repository admin role to its bypass list so these mirror pushes go through.
 
-**Check**: `gh repo view "$T" --json visibility,defaultBranchRef --jq '"\(.visibility) \(.defaultBranchRef.name)"'` prints `PUBLIC factory`, and `git rev-parse origin/factory` equals `git ls-remote trial refs/heads/factory`'s SHA.
+**Check**: `gh repo view "$T" --json visibility,defaultBranchRef --jq '"\(.visibility) \(.defaultBranchRef.name)"'` prints `PUBLIC factory`, and these two lines print the same SHA:
+
+```bash
+git rev-parse origin/factory
+git ls-remote trial refs/heads/factory | cut -f1
+```
 
 ## 2. GitHub App
 
@@ -82,7 +87,7 @@ Then, on the App's page:
 
 ## 4. Secrets and variable
 
-The App's id and key as secrets, the trusted-sender list as a variable (spec §6 item 1; `4105189` is the owner's GitHub user id, `gh api users/ormikopo1988 --jq .id`). The trial repository also needs the model token for the agent step (step 13); create it with `claude setup-token`.
+The App's id and key as secrets, the trusted-sender list as a variable (spec §6 item 1; `4105189` is the owner's GitHub user id, `gh api users/ormikopo1988 --jq .id`). The trial repository also needs the model token for the agent step (step 13; beyond step 10's list, set now so the trial is complete); create it with `claude setup-token`.
 
 ```bash
 gh secret set FACTORY_APP_ID --repo "$T" --body "<App ID from section 2>"
@@ -95,25 +100,25 @@ Then delete the `.pem` file. If the key is lost, generate a new one on the App p
 
 `SONAR_TOKEN` and `SNYK_TOKEN` are not needed in the trial: `build.yml` skips those steps when they are unset.
 
-At step 26 run the same four lines with `--repo "$R"` (`CLAUDE_CODE_OAUTH_TOKEN` already exists there).
+At step 26 run the two `FACTORY_APP_*` lines and the `FACTORY_TRUSTED_IDS` line with `--repo "$R"`. Skip the `CLAUDE_CODE_OAUTH_TOKEN` line there: the secret already exists, and re-setting it replaces the live token.
 
-**Check**: `gh secret list --repo "$T"` lists `CLAUDE_CODE_OAUTH_TOKEN`, `FACTORY_APP_ID`, `FACTORY_APP_PRIVATE_KEY`; `gh variable list --repo "$T"` prints `FACTORY_TRUSTED_IDS 4105189`.
+**Check**: `gh secret list --repo "$T"` lists `CLAUDE_CODE_OAUTH_TOKEN`, `FACTORY_APP_ID`, `FACTORY_APP_PRIVATE_KEY`; `gh variable get FACTORY_TRUSTED_IDS --repo "$T"` prints `4105189`.
 
 ## 5. Trigger labels
 
 Created by hand so their existence is the owner's decision; workflows only add and remove them (spec §5). State labels (`agent:in-progress`, `agent:blocked`, `agent:queued`, `factory:retro`, `factory:alarm`, `chain:<n>`) are created by the tickets that introduce them.
 
 ```bash
-for repo in "$T"; do   # add "$R" at step 26
-  gh label create agent:review         --repo "$repo" --color 1D76DB --description "Factory: review this PR"
-  gh label create agent:implement      --repo "$repo" --color 0E8A16 --description "Factory: implement this issue as a draft PR"
-  gh label create agent:explore        --repo "$repo" --color 5319E7 --description "Factory: explore this issue and post findings"
-  gh label create agent:implement-spec --repo "$repo" --color FBCA04 --description "Factory: decompose this spec and queue its children"
-  gh label create agent:tracer         --repo "$repo" --color C5DEF5 --description "Factory: tracer run, no agent (scaffolding until review lands)"
-done
+gh label create agent:review         --repo "$T" --color 1D76DB --description "Factory: review this PR"
+gh label create agent:implement      --repo "$T" --color 0E8A16 --description "Factory: implement this issue as a draft PR"
+gh label create agent:explore        --repo "$T" --color 5319E7 --description "Factory: explore this issue and post findings"
+gh label create agent:implement-spec --repo "$T" --color FBCA04 --description "Factory: decompose this spec and queue its children"
+gh label create agent:tracer         --repo "$T" --color C5DEF5 --description "Factory: tracer run, no agent (scaffolding until review lands)"
 ```
 
-The trial repository also needs the triage labels `ready` and `needs-a-human` (explore ends on them; `docs/agents/triage-labels.md`):
+At step 26 run the same five lines with `--repo "$R"`. `gh label create` fails on a label that already exists; add `--force` to update it instead.
+
+Beyond step 10's list: the trial repository also needs the triage labels `ready` and `needs-a-human`, which this repository already has (explore ends on them; `docs/agents/triage-labels.md`):
 
 ```bash
 gh label create ready         --repo "$T" --color 0E8A16 --description "Ready for an agent"
@@ -147,7 +152,11 @@ GitHub's Terms of Service allow one free personal account per person, plus one f
 2. Do **not** add it as a collaborator to `$T` or `$R`, and never add its id to `FACTORY_TRUSTED_IDS`.
 3. In a separate `gh` config so the owner's login is untouched: `GH_CONFIG_DIR=~/.config/gh-outsider gh auth login`. Proof scripts run as the outsider with that `GH_CONFIG_DIR`.
 
-**Check**: `GH_CONFIG_DIR=~/.config/gh-outsider gh api user --jq .id` prints an id other than `4105189`, and `gh api "repos/$T/collaborators" --jq '.[].login'` does not list the outsider.
+The step 5 proof (`@claude` skipped) runs on `$R`, because `claude.yml` is on `main` here; the other proofs run on `$T`.
+
+When the proofs are done (step 25 for `$T`, step 26 for `$R`), sign the outsider out and delete its config, so no live token stays on disk: `GH_CONFIG_DIR=~/.config/gh-outsider gh auth logout && rm -rf ~/.config/gh-outsider`.
+
+**Check**: `GH_CONFIG_DIR=~/.config/gh-outsider gh api user --jq .id` prints an id other than `4105189`, and neither `gh api "repos/$T/collaborators" --jq '.[].login'` nor `gh api "repos/$R/collaborators" --jq '.[].login'` lists the outsider.
 
 ## 8. Record
 
