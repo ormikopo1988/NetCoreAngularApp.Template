@@ -1,0 +1,88 @@
+name: Factory agent step (test)
+
+# Spec §7 step 13 (docs/factory/spec.md), #27: runs the agent step (.github/actions/agent-step) on a test issue
+# the owner wrote. Started by hand: Actions → this workflow → Run workflow, or
+#   gh workflow run factory-agent-step.yml -f issue=<n> [-f drill=invalid-answer]
+# Nothing is pushed: the agent's commits stay on the runner; the patch is in the transcript artifact.
+# Drill invalid-answer swaps in a schema no answer can match, to prove the two retries and the red run.
+# Scaffolding: the implement task (step 16) calls the action itself.
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Number of an issue written by a trusted person
+        required: true
+        type: number
+      drill:
+        description: Failure drill
+        required: true
+        type: choice
+        default: none
+        options: [none, invalid-answer]
+
+permissions: {}
+
+concurrency:
+  group: factory-agent-step
+  cancel-in-progress: false
+
+jobs:
+  agent-step:
+    runs-on: ubuntu-latest
+    # Spec §3 "Runner": agent jobs 60 min. Placeholder until #27's timed run: set it from the job's total time
+    # on the run page (setup and answer passes included), not from work-seconds alone.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      # Spec §6 items 1 and 3: the dispatcher and the issue's author are both in FACTORY_TRUSTED_IDS.
+      - name: Gate and input files
+        id: inputs
+        env:
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.issue }}
+          DRILL: ${{ inputs.drill }}
+        run: |
+          export INPUT_DIR="$RUNNER_TEMP/factory-input"
+          echo "input-dir=$INPUT_DIR" >> "$GITHUB_OUTPUT"
+          if [ "$DRILL" = invalid-answer ]; then
+            echo "schema=scripts/factory/schemas/drill-unsatisfiable.schema.json" >> "$GITHUB_OUTPUT"
+          else
+            echo "schema=scripts/factory/schemas/implement.schema.json" >> "$GITHUB_OUTPUT"
+          fi
+          node scripts/factory/agent-step.ts inputs
+
+      - name: Agent step
+        id: agent
+        uses: ./.github/actions/agent-step
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt-file: scripts/factory/prompts/agent-step-test.md
+          schema-file: ${{ steps.inputs.outputs.schema }}
+          input-dir: ${{ steps.inputs.outputs.input-dir }}
+          transcript-name: agent-step-${{ inputs.issue }}-${{ github.run_id }}
+
+      - name: Answer
+        env:
+          ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
+          WORK_SECONDS: ${{ steps.agent.outputs.work-seconds }}
+        run: |
+          {
+            echo "Work pass: ${WORK_SECONDS} s"
+            echo '```json'
+            cat "$ANSWER_FILE"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

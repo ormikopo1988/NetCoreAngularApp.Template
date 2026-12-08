@@ -41,6 +41,10 @@ NetCoreAngularApp.Template/
 │   ├── check-file-size.sh             # filesize: files over 5000 tokens (bytes/4) fail
 │   ├── check-secrets.sh               # secrets: gitleaks over the change (binary or Docker image)
 │   └── factory/                       # Factory decision seam (TypeScript run by Node 24; check id `factory`)
+│       ├── agent.ts                   # Agent step decisions: answer schema check, retry plan, agent env, commit/clean check
+│       ├── agent.test.ts              # Their tests (node --test)
+│       ├── agent-step.ts              # Steps of the agent step action: issue inputs, Claude Code passes, verify
+│       ├── prompts/, schemas/         # Agent prompts and answer schemas (implement; drill)
 │       ├── decisions.ts               # Pure decisions: trusted sender, claim/skip/loop cap, release, protected paths
 │       ├── decisions.test.ts          # Their tests (node --test)
 │       ├── github.ts                  # Thin REST client: reads the issue, carries out the actions
@@ -50,10 +54,13 @@ NetCoreAngularApp.Template/
 │   └── pre-commit                     # Format + Prettier + file size on staged files; installed by restore (core.hooksPath)
 │
 ├── .github/                           # GitHub configuration
+│   ├── actions/
+│   │   └── agent-step/action.yml     # Factory: setup, pinned Claude Code CLI, structured answer, commit/clean check
 │   ├── workflows/
 │   │   ├── build.yml                  # CI: scripts/check.sh, SonarCloud, Snyk
 │   │   ├── azure-dev.yml             # CD: Azure deployment via azd
 │   │   ├── codeql.yml                # Security: CodeQL scanning
+│   │   ├── factory-agent-step.yml    # Factory: agent step on a test issue, by hand (scaffolding)
 │   │   ├── factory-tracer.yml        # Factory: agent:tracer label, claim/comment/release, no agent (scaffolding)
 │   │   └── jekyll-gh-pages.yml       # Docs: GitHub Pages
 │   ├── pull_request_template.md

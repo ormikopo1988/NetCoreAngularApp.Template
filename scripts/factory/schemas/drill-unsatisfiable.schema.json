@@ -1,0 +1,9 @@
+{
+  "description": "Failure drill (#27): no answer can match, since never_set is required but not allowed. Proves the two retries and the red run.",
+  "type": "object",
+  "properties": {
+    "status": { "type": "string", "enum": ["done", "blocked"] }
+  },
+  "required": ["status", "never_set"],
+  "additionalProperties": false
+}

@@ -1,0 +1,11 @@
+{
+  "description": "Spec §5 implement: the agent's report on its run.",
+  "type": "object",
+  "properties": {
+    "status": { "type": "string", "enum": ["done", "blocked"], "description": "done: committed the change; blocked: could not" },
+    "summary": { "type": "string", "maxLength": 2000, "description": "What changed and how it was checked, for the PR body" },
+    "blocked_reason": { "type": "string", "maxLength": 2000, "description": "Only when status is blocked: what a human must decide or do" }
+  },
+  "required": ["status", "summary"],
+  "additionalProperties": false
+}

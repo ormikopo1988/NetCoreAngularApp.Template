@@ -1,0 +1,127 @@
+name: Factory agent step
+description: >
+  Spec §3 "Agent harness", §7 step 13 (docs/factory/spec.md). Sets up .NET and Node, installs and restores,
+  pre-pulls postgres:17, runs the pinned Claude Code CLI on a prompt and input files, uploads the transcript,
+  validates a structured answer against a schema (two retries), and fails when the agent left no commit or a
+  dirty tree. The caller checks out the repository first (persist-credentials: false) and owns the trust checks.
+
+inputs:
+  claude-code-oauth-token:
+    description: The model credential (secret CLAUDE_CODE_OAUTH_TOKEN). Only the agent process receives it.
+    required: true
+  prompt-file:
+    description: Task prompt, a file in the repository (read before the agent runs).
+    required: true
+  schema-file:
+    description: JSON Schema of the structured answer (the subset in scripts/factory/agent.ts).
+    required: true
+  input-dir:
+    description: Folder outside the work tree holding the task's input files (issue text etc.).
+    required: true
+  transcript-name:
+    description: Name of the transcript artifact.
+    required: true
+
+outputs:
+  answer-file:
+    description: The validated answer (JSON), outside the work tree.
+    value: ${{ steps.agent.outputs.answer-file }}
+  work-seconds:
+    description: Duration of the agent's work pass in seconds.
+    value: ${{ steps.agent.outputs.work-seconds }}
+
+runs:
+  using: composite
+  steps:
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        global-json-file: global.json
+
+    - name: Setup Node
+      uses: actions/setup-node@v6
+      with:
+        node-version: '24.x'
+        cache: npm
+        cache-dependency-path: src/NetCoreAngularApp.Template.Client/package-lock.json
+
+    - name: Install frontend dependencies
+      shell: bash
+      working-directory: src/NetCoreAngularApp.Template.Client
+      run: npm ci --ignore-scripts --no-audit --no-fund
+
+    - name: Restore .NET packages and tools
+      shell: bash
+      run: |
+        dotnet restore ./NetCoreAngularApp.Template.sln
+        dotnet tool restore
+
+    # Integration tests start postgres:17 through Testcontainers; pulled here so the agent rarely needs the network.
+    - name: Pull postgres:17
+      shell: bash
+      run: docker pull postgres:17
+
+    # Pinned (spec §3); bump on purpose. The platform package holds the native binary itself, so no install
+    # script runs (the wrapper package @anthropic-ai/claude-code needs its postinstall to link the same binary).
+    - name: Install Claude Code CLI
+      shell: bash
+      run: |
+        cli="$RUNNER_TEMP/claude-code"
+        npm install --prefix "$cli" --ignore-scripts --no-audit --no-fund --no-save \
+          @anthropic-ai/claude-code-linux-x64@2.1.337
+        mkdir -p "$cli/bin"
+        ln -sf "$cli/node_modules/@anthropic-ai/claude-code-linux-x64/claude" "$cli/bin/claude"
+        chmod +x "$cli/bin/claude"
+        echo "$cli/bin" >> "$GITHUB_PATH"
+        "$cli/bin/claude" --version
+
+    # Commits go through the pre-commit hook (restore skips setting it when GITHUB_ACTIONS is set). The
+    # implement task (spec §7 step 16) commits as the App instead.
+    - name: Prepare
+      id: prepare
+      shell: bash
+      run: |
+        git config user.name factory-agent
+        git config user.email factory-agent@users.noreply.github.com
+        git config core.hooksPath .githooks
+        echo "base-sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        echo "out-dir=$RUNNER_TEMP/factory-transcript" >> "$GITHUB_OUTPUT"
+        echo "claude-bin=$RUNNER_TEMP/claude-code/bin/claude" >> "$GITHUB_OUTPUT"
+        echo "git-bin=$(command -v git)" >> "$GITHUB_OUTPUT"
+
+    # One process runs the work pass, the answer passes and the commit and clean-tree check; it reads its code,
+    # the prompt and the schema before the agent starts (scripts/factory/agent-step.ts).
+    - name: Run agent
+      id: agent
+      shell: bash
+      env:
+        CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.claude-code-oauth-token }}
+        PROMPT_FILE: ${{ inputs.prompt-file }}
+        SCHEMA_FILE: ${{ inputs.schema-file }}
+        INPUT_DIR: ${{ inputs.input-dir }}
+        OUT_DIR: ${{ steps.prepare.outputs.out-dir }}
+        CLAUDE_BIN: ${{ steps.prepare.outputs.claude-bin }}
+        GIT_BIN: ${{ steps.prepare.outputs.git-bin }}
+      run: node scripts/factory/agent-step.ts run
+
+    # For the artifact: what the agent committed and what it left behind, whatever happened.
+    - name: Capture patch and status
+      if: always() && steps.prepare.outcome == 'success'
+      shell: bash
+      env:
+        BASE_SHA: ${{ steps.prepare.outputs.base-sha }}
+        OUT_DIR: ${{ steps.prepare.outputs.out-dir }}
+      run: |
+        mkdir -p "$OUT_DIR"
+        git format-patch --stdout "$BASE_SHA..HEAD" > "$OUT_DIR/work.patch"
+        git status --porcelain > "$OUT_DIR/status.txt"
+
+    # Spec §3 "Observability": every run, 14 days.
+    - name: Upload transcript
+      if: always() && steps.prepare.outcome == 'success'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.transcript-name }}
+        path: ${{ steps.prepare.outputs.out-dir }}
+        retention-days: 14
+        if-no-files-found: warn
