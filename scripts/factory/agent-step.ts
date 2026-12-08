@@ -3,8 +3,8 @@
 //
 //   node agent-step.ts inputs   trusted sender and issue author, then the issue as input files.
 //                               Needs GH_TOKEN (issues: read), FACTORY_TRUSTED_IDS, ISSUE, INPUT_DIR
-//   node agent-step.ts run      work pass; answer passes validated against the schema (2 retries); then at
-//                               least one commit and a clean tree. Needs CLAUDE_CODE_OAUTH_TOKEN, PROMPT_FILE,
+//   node agent-step.ts run      work pass; answer pass the CLI validates against the schema (--json-schema,
+//                               3 attempts); then at least one commit and a clean tree. Needs CLAUDE_CODE_OAUTH_TOKEN, PROMPT_FILE,
 //                               SCHEMA_FILE, INPUT_DIR, OUT_DIR, CLAUDE_BIN, GIT_BIN (absolute paths)
 //
 // `run` judges the agent in the process that started it: this code, the prompt and the schema are read before
@@ -14,7 +14,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { agentEnv, answerPrompt, planAnswer, schemaProblems, validateAnswer, verifyWork, type JsonSchema } from "./agent.ts";
+import { agentEnv, ANSWER_PROMPT, ANSWER_ATTEMPTS, readAnswer, verifyWork } from "./agent.ts";
 import { gate } from "./decisions.ts";
 import { readIssueText } from "./github.ts";
 
@@ -59,9 +59,9 @@ interface CliPass {
 
 /**
  * One `claude -p` call: prompt on stdin, output and errors into files under OUT_DIR (the transcript artifact).
- * Runs with agentEnv(): the model token and build variables only, no GitHub token.
+ * Runs with agentEnv(): the model token and build variables only, no GitHub token; `extraEnv` adds CLI settings.
  */
-function claude(name: string, prompt: string, args: string[]): CliPass {
+function claude(name: string, prompt: string, args: string[], extraEnv: Record<string, string> = {}): CliPass {
   const outDir = env("OUT_DIR");
   const stdoutPath = join(outDir, `${name}.out`);
   const stdoutFd = openSync(stdoutPath, "w");
@@ -70,7 +70,7 @@ function claude(name: string, prompt: string, args: string[]): CliPass {
   const child = spawnSync(env("CLAUDE_BIN"), ["-p", "--permission-mode", "bypassPermissions", ...args], {
     input: prompt,
     stdio: ["pipe", stdoutFd, stderrFd],
-    env: agentEnv(process.env),
+    env: { ...agentEnv(process.env), ...extraEnv },
   });
   closeSync(stdoutFd);
   closeSync(stderrFd);
@@ -86,16 +86,6 @@ function claude(name: string, prompt: string, args: string[]): CliPass {
     .findLast((message) => message.type === "result");
   summary(`${name}: exit ${child.status ?? "none"}, ${seconds} s, ${lastResult?.num_turns ?? "?"} turns, ${lastResult?.subtype ?? "no result"}`);
   return { result: lastResult, stdout, seconds };
-}
-
-function readSchema(path: string): { schema: JsonSchema; text: string } {
-  const text = readFileSync(path, "utf8");
-  const parsed: unknown = JSON.parse(text);
-  const problems = schemaProblems(parsed);
-  if (problems.length > 0) {
-    fail(`schema ${path}: ${problems.join("; ")}`);
-  }
-  return { schema: parsed as JsonSchema, text };
 }
 
 async function inputs(): Promise<void> {
@@ -131,7 +121,8 @@ function run(): void {
   const outDir = env("OUT_DIR");
   const inputDir = env("INPUT_DIR");
   mkdirSync(outDir, { recursive: true });
-  const { schema, text: schemaText } = readSchema(env("SCHEMA_FILE"));
+  // Parsed here so a broken schema fails before the work pass, not after it; the CLI checks it is a JSON Schema.
+  const schema = JSON.stringify(JSON.parse(readFileSync(env("SCHEMA_FILE"), "utf8")));
   const prompt = `${readFileSync(env("PROMPT_FILE"), "utf8").trim()}\n\nYour input files are in ${inputDir}.\n`;
   const baseSha = git("rev-parse", "HEAD").trim();
 
@@ -142,29 +133,24 @@ function run(): void {
   }
   output("work-seconds", String(work.seconds));
 
-  // Spec §3: the structured answer is a second pass over the same session, with no tools.
-  let answerText = answerPrompt(schemaText);
-  for (let attempt = 1; ; attempt++) {
-    const pass = claude(`answer-${attempt}`, answerText, ["--resume", sessionId, "--output-format", "json", "--tools", ""]);
-    const validation = validateAnswer(schema, pass.stdout);
-    const step = planAnswer(attempt, validation);
-    if (!validation.ok) {
-      summary(`answer-${attempt}: invalid: ${validation.errors.join("; ")}`);
-    }
-    if (step.kind === "accept") {
-      // Spec §6 item 7: output.json, read by later token steps as data only.
-      const answerFile = join(outDir, "output.json");
-      writeFileSync(answerFile, `${JSON.stringify(step.answer, null, 2)}\n`);
-      output("answer-file", answerFile);
-      summary(`answer-${attempt}: valid, written to ${answerFile}`);
-      verify(step.answer, baseSha);
-      return;
-    }
-    if (step.kind === "fail") {
-      fail(`answer: ${step.reason}`);
-    }
-    answerText = step.prompt;
+  // Spec §3: the structured answer is a second pass over the same session, with no tools of its own. The CLI
+  // validates it against the schema and retries with the errors; the transcript (answer.out) shows each attempt.
+  const answer = claude(
+    "answer",
+    ANSWER_PROMPT,
+    ["--resume", sessionId, "--output-format", "json", "--tools", "", "--json-schema", schema],
+    { MAX_STRUCTURED_OUTPUT_RETRIES: String(ANSWER_ATTEMPTS) },
+  );
+  const read = readAnswer(answer.stdout);
+  if (!read.ok) {
+    fail(`answer: ${read.reason}`);
   }
+  // Spec §6 item 7: output.json, read by later token steps as data only.
+  const answerFile = join(outDir, "output.json");
+  writeFileSync(answerFile, `${JSON.stringify(read.answer, null, 2)}\n`);
+  output("answer-file", answerFile);
+  summary(`answer: valid, written to ${answerFile}`);
+  verify(read.answer, baseSha);
 }
 
 /** Spec §7 step 13: the work counts only as commits since `baseSha` on a clean tree. */

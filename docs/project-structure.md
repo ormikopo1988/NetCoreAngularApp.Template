@@ -41,7 +41,7 @@ NetCoreAngularApp.Template/
 │   ├── check-file-size.sh             # filesize: files over 5000 tokens (bytes/4) fail
 │   ├── check-secrets.sh               # secrets: gitleaks over the change (binary or Docker image)
 │   └── factory/                       # Factory decision seam (TypeScript run by Node 24; check id `factory`)
-│       ├── agent.ts                   # Agent step decisions: answer schema check, retry plan, agent env, commit/clean check
+│       ├── agent.ts                   # Agent step decisions: reading the CLI's structured answer, agent env, commit/clean check
 │       ├── agent.test.ts              # Their tests (node --test)
 │       ├── agent-step.ts              # Steps of the agent step action: issue inputs, Claude Code passes, verify
 │       ├── prompts/, schemas/         # Agent prompts and answer schemas (implement; drill)
