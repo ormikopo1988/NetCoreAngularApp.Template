@@ -27,7 +27,7 @@ Meeting the bar opens the throttle: explore may label easy calls `agent:implemen
 
 ## PR log
 
-One line per factory PR. Columns:
+One line per factory PR. Proof runs (an issue filed to prove a factory step) say `proof` in the Issue column and do not count toward the stop rule. `?`: not recorded yet. Columns:
 
 - **PR**, **Issue**: links (`#n`).
 - **Merged?**: `yes`, `no` (closed unmerged), or `open`.
@@ -37,3 +37,7 @@ One line per factory PR. Columns:
 
 | PR | Issue | Merged? | Rewrite? | Owner minutes | Throttled? |
 | --- | --- | --- | --- | --- | --- |
+| #90 | #89 (proof, #30) | yes | no | ? | ? |
+| #94 | #93 (proof, #30) | yes | no | ? | ? |
+| #97 | #96 (proof, #30) | yes | no | ? | ? |
+| #106 | #104 (proof, #88) | yes | no | ? | ? |
