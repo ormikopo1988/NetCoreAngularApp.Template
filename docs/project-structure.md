@@ -52,6 +52,9 @@ NetCoreAngularApp.Template/
 │       ├── implement.ts               # Implement decisions: the draft PR, the answer check, release (blocked, failed before or after the PR)
 │       ├── implement.test.ts          # Their tests (node --test)
 │       ├── implement-step.ts          # Steps of factory-implement.yml: claim, inputs, answer, draft PR and hand-off, release
+│       ├── local-agent.sh             # Local loop: the agent step of a task in a Docker container (copy, no remote, model token only)
+│       ├── local-agent-entry.sh       # Its in-container half: copy from bundle, restore, agent-step.ts run, results out
+│       ├── local-agent.test.ts        # Each task's prompt, schema, input folder, commit rule vs its workflow; container env (node --test)
 │       ├── review.ts                  # Review decisions: standards rules, answer schema and check, linked spec, the COMMENT review
 │       ├── review.test.ts             # Their tests (node --test)
 │       ├── review-step.ts             # Steps of factory-review.yml: claim, inputs, post verdict and ready, release
