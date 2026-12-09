@@ -95,6 +95,9 @@ export const ALARM_LOOKBACK_HOURS = 48;
 export const CRON_SILENCE_HOURS = 24;
 
 const FACTORY_WORKFLOW = /^\.github\/workflows\/factory-[^/]+\.yml$/;
+
+/** A factory workflow file: the ones whose failures raise the alarm. */
+export const isFactoryWorkflow = (path: string): boolean => FACTORY_WORKFLOW.test(path);
 /** Run conclusions that count as a failed factory workflow; cancelled and skipped do not. */
 const FAILED_CONCLUSIONS = new Set(["failure", "timed_out", "startup_failure"]);
 
@@ -145,7 +148,8 @@ export type AlarmPlan =
  * Spec §6 item 11: one factory:alarm issue, opened by the App, gets a comment when a factory workflow failed or a
  * watched cron went silent. A failed run is reported once: any run the App already named on an alarm issue updated
  * within the lookback (a report of a run in the lookback cannot sit on an issue last updated before it) is skipped.
- * Only the App's own issues and comments count, so nobody else can open, silence or redirect the alarm.
+ * Only the App's own issues and comments count, so nobody else can open, silence or redirect the alarm. A silent
+ * cron is not deduplicated: it is named again each day until it runs, as a reminder.
  */
 export function planAlarm(input: AlarmInput): AlarmPlan {
   const own = input.alarmIssues.filter((issue) => issue.author === input.botLogin);
@@ -157,7 +161,7 @@ export function planAlarm(input: AlarmInput): AlarmPlan {
     ),
   );
   const failures = input.runs.filter(
-    (run) => FACTORY_WORKFLOW.test(run.path) && FAILED_CONCLUSIONS.has(run.conclusion ?? "") && !reported.has(run.id),
+    (run) => isFactoryWorkflow(run.path) && FAILED_CONCLUSIONS.has(run.conclusion ?? "") && !reported.has(run.id),
   );
   const silent = input.crons.flatMap((cron) => {
     const problem = cronProblem(cron, input.now);
@@ -196,6 +200,6 @@ function cronProblem(cron: CronFacts, now: Date): string | undefined {
  */
 export function scheduledWorkflows(files: readonly { path: string; text: string }[], selfPath: string): string[] {
   return files
-    .filter((file) => file.path !== selfPath && FACTORY_WORKFLOW.test(file.path) && /^ {2}schedule:\s*$/m.test(file.text))
+    .filter((file) => file.path !== selfPath && isFactoryWorkflow(file.path) && /^ {2}schedule:\s*$/m.test(file.text))
     .map((file) => file.path);
 }

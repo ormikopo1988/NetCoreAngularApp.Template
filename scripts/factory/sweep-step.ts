@@ -16,7 +16,7 @@ import {
   applyActions,
   createIssue,
   lastScheduledRunAt,
-  listIssuesUpdatedSince,
+  listIssues,
   listLabelled,
   listRunsSince,
   listWorkflows,
@@ -29,6 +29,7 @@ import { client, env, runUrl, summary } from "./step.ts";
 import {
   ALARM_LABEL,
   ALARM_LOOKBACK_HOURS,
+  isFactoryWorkflow,
   lastClaim,
   planAlarm,
   planStuckClaim,
@@ -55,8 +56,14 @@ async function claims(): Promise<void> {
   }
 }
 
+/**
+ * The open alarm issues, however long quiet (so a second is never opened beside one), and every alarm issue updated
+ * within the lookback (whose comments name the runs already reported).
+ */
 async function alarmIssues(gh: GitHubClient, since: string): Promise<AlarmIssue[]> {
-  const issues = await listIssuesUpdatedSince(gh, ALARM_LABEL, since);
+  const open = await listIssues(gh, ALARM_LABEL, { state: "open" });
+  const recent = await listIssues(gh, ALARM_LABEL, { state: "all", since });
+  const issues = [...open, ...recent.filter((issue) => !open.some((o) => o.number === issue.number))];
   return Promise.all(
     issues.map(async (issue) => ({
       number: issue.number,
@@ -72,7 +79,7 @@ async function alarm(): Promise<void> {
   const now = new Date();
   const since = new Date(now.getTime() - ALARM_LOOKBACK_HOURS * 3_600_000).toISOString();
   const workflows = await listWorkflows(gh);
-  const factory = workflows.filter((w) => w.path.startsWith(".github/workflows/factory-"));
+  const factory = workflows.filter((w) => isFactoryWorkflow(w.path));
   const runs = (await Promise.all(factory.map(async (w) => listRunsSince(gh, w.path, since)))).flat();
   // The checkout is the default branch, whose files are the ones that run on schedule.
   const files = readdirSync(".github/workflows").map((name) => ({

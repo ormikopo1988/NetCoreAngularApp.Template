@@ -293,15 +293,19 @@ export async function listLabelled(gh: GitHubClient, label: string, page = 1): P
   return batch.length < 100 ? numbers : [...numbers, ...(await listLabelled(gh, label, page + 1))];
 }
 
-/** Issues (not PRs) labelled `label`, open or closed, updated since `since` (ISO 8601), with author and body. */
-export async function listIssuesUpdatedSince(
+/**
+ * Issues (not PRs) labelled `label` with author and body: the open ones (`state: "open"`), or all updated since an
+ * ISO 8601 time. One page of 100: alarm issues are few.
+ */
+export async function listIssues(
   gh: GitHubClient,
   label: string,
-  since: string,
+  filter: { state: "open" } | { state: "all"; since: string },
 ): Promise<{ number: number; author: string; open: boolean; body: string }[]> {
+  const since = filter.state === "all" ? `&since=${encodeURIComponent(filter.since)}` : "";
   const issues = await getJson<
     { number: number; user: { login: string } | null; state: string; body: string | null; pull_request?: unknown }[]
-  >(gh, `/issues?labels=${encodeURIComponent(label)}&state=all&since=${encodeURIComponent(since)}&per_page=100`, `list ${label} issues`);
+  >(gh, `/issues?labels=${encodeURIComponent(label)}&state=${filter.state}${since}&per_page=100`, `list ${label} issues`);
   return issues
     .filter((issue) => issue.pull_request === undefined)
     .map((issue) => ({ number: issue.number, author: issue.user?.login ?? "", open: issue.state === "open", body: issue.body ?? "" }));
