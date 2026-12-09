@@ -197,6 +197,7 @@ Known limits:
 - The App's Pull requests permission can approve. `require_last_push_approval` discounts its approval when the App made the last push (seen, #29); on a PR whose last push is someone else's, only the review code's closed `COMMENT` enum stops it.
 - The outsider for proofs is the owner's free machine account (§8); a hand-typed proof comment is a grey area of the Terms' "automated tasks" wording.
 - An outsider's issue text, once the owner labels it, reaches a full-tool agent as of the label time; the owner's label is the only screen.
+- The sweep (#32) reports a failed run by its id once: a re-run that fails again keeps the id and is not reported again. One issue or PR holding `agent:in-progress` with more than 100 body edits makes the claims step throw and skips the claims after it that day (the next sweep reports the failed run). Watched crons are found by a block-style `  schedule:` line under `on:`, so the queue workflow (step 23) must use that style.
 
 ## 7. Build order
 
