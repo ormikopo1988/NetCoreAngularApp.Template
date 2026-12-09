@@ -13,7 +13,8 @@ RUN apt-get update
 RUN apt-get install curl
 RUN curl -sL https://deb.nodesource.com/setup_24.x | bash
 RUN apt-get -y install nodejs
-RUN npm install -g @angular/cli
+# --ignore-scripts: no npm lifecycle scripts (docs/devops-and-infrastructure.md, npm install scripts).
+RUN npm install -g --ignore-scripts @angular/cli
 
 FROM with-node AS build
 ARG BUILD_CONFIGURATION=Release
