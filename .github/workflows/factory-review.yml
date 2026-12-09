@@ -145,7 +145,7 @@ jobs:
       # DRILL (#88 proof on test PR #103, never merged): a commit planted after the agent step, as if the agent made it.
       - name: Drill (planted commit)
         env:
-          DRILL_PATH: .github/factory-drill.txt
+          DRILL_PATH: factory-drill.txt
         run: |
           echo "factory drill #88" > "$DRILL_PATH"
           git add "$DRILL_PATH"
