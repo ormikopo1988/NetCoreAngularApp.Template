@@ -48,10 +48,10 @@ NetCoreAngularApp.Template/
 │       ├── decisions.ts               # Pure decisions: trusted sender, trusted comments, claim/skip/refuse/loop cap, release, protected paths
 │       ├── decisions.test.ts          # Their tests (node --test)
 │       ├── github.ts                  # Thin client (REST, GraphQL edit history): reads the issue, carries out the actions
-│       ├── guard.ts                   # Trust guard steps: sender gate (claude.yml, review, implement; the App's review hand-off), protected paths before a push
+│       ├── guard.ts                   # Trust guard steps: sender gate (claude.yml, review, implement; the App's review hand-off), the agent job's bundle, protected paths before a push
 │       ├── implement.ts               # Implement decisions: the draft PR, the answer check, release (blocked, failed before or after the PR)
 │       ├── implement.test.ts          # Their tests (node --test)
-│       ├── implement-step.ts          # Steps of factory-implement.yml: claim, inputs and branch, answer, draft PR and hand-off, release
+│       ├── implement-step.ts          # Steps of factory-implement.yml: claim, inputs, answer, draft PR and hand-off, release
 │       ├── review.ts                  # Review decisions: standards rules, answer schema and check, linked spec, the COMMENT review
 │       ├── review.test.ts             # Their tests (node --test)
 │       ├── review-step.ts             # Steps of factory-review.yml: claim, inputs, post verdict and ready, release

@@ -8,8 +8,9 @@
 //                                                schema-file, start-sha, base-sha. Needs GH_TOKEN, FACTORY_TRUSTED_IDS, BASE_REF, GIT_BIN
 //   node scripts/factory/review-step.ts post     re-checks output.json, posts the verdict as a COMMENT review with
 //                                                inline comments, then marks the PR ready. Needs GH_TOKEN, BASE_SHA,
-//                                                START_SHA, ANSWER_FILE, GIT_BIN
-//   node scripts/factory/review-step.ts release  release the claim. Needs GH_TOKEN, BOT_LOGIN, JOB_STATUS
+//                                                START_SHA, HEAD_SHA (the agent's last commit, or START_SHA),
+//                                                ANSWER_FILE, GIT_BIN
+//   node scripts/factory/review-step.ts release  release the claim. Needs GH_TOKEN, BOT_LOGIN, AGENT_RESULT, JOB_STATUS
 //
 // The sender check runs before these: scripts/factory/guard.ts sender. The PR number comes from the event; branch
 // and base from the API (spec §6 item 7), never from agent files.
@@ -54,8 +55,8 @@ function baseRules(base: string): { standards: string; rules: string[] } {
 }
 
 /** Three-dot diff against the base, as GitHub shows the PR. */
-function prDiff(base: string): string {
-  return git("diff", `${base}...HEAD`);
+function prDiff(base: string, head: string): string {
+  return git("diff", `${base}...${head}`);
 }
 
 async function claim(): Promise<void> {
@@ -87,7 +88,7 @@ async function inputs(): Promise<void> {
   const baseSha = git("rev-parse", "--verify", `origin/${env("BASE_REF")}^{commit}`).trim();
   const { standards, rules } = baseRules(baseSha);
   writeFileSync(join(inputDir, "standards.md"), standards);
-  writeFileSync(join(inputDir, "pr.diff"), prDiff(baseSha));
+  writeFileSync(join(inputDir, "pr.diff"), prDiff(baseSha, "HEAD"));
 
   const pr = await readPullRequest(gh, prNumber);
   const issueNumber = linkedIssue(pr.body);
@@ -129,10 +130,12 @@ async function post(): Promise<void> {
     fail(`post: output.json refused: ${parsed.reason}`);
   }
   const startSha = env("START_SHA");
-  const review = planReview(parsed.answer, prDiff(baseSha), {
-    headSha: git("rev-parse", "HEAD").trim(),
+  // #88: the agent's commits are a fetched ref (guard.ts bundle), not this job's work tree.
+  const headSha = env("HEAD_SHA");
+  const review = planReview(parsed.answer, prDiff(baseSha, headSha), {
+    headSha,
     runUrl: runUrl(),
-    fixCommits: git("log", "--oneline", "--no-decorate", `${startSha}..HEAD`)
+    fixCommits: git("log", "--oneline", "--no-decorate", `${startSha}..${headSha}`)
       .split("\n")
       .filter((line) => line !== ""),
   });

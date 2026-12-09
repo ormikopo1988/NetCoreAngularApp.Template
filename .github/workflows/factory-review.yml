@@ -7,6 +7,10 @@ name: Factory review
 # with inline comments inside the diff's hunks; marks the PR ready; and releases the claim, even on failure.
 # Loop cap: 3 runs per PR, then needs-a-human. Decisions: scripts/factory/decisions.ts and review.ts (check `factory`).
 #
+# Three jobs (spec §6 item 6, #88): `claim` (App token, no agent) writes the input files; `agent` (no App token)
+# runs the agent and hands over only a git bundle of its commits and output.json; `publish` (App token, a fresh
+# runner) checks out the commit the agent started from, verifies the bundle, guards, pushes, posts and releases.
+#
 # On `pull_request`, this file and the scripts come from the PR itself: in-repo heads only, so only people with
 # write access (the owner) can change them, and the sender gate runs first.
 
@@ -16,22 +20,28 @@ on:
 
 permissions: {}
 
+# One run per PR at a time, never cancelled (spec §5 "No double work"), held across all three jobs. Any other
+# label (the App's own state labels) or a fork head gets a group of its own run, so it never queues behind or
+# replaces a real one (ignore-groups).
+concurrency:
+  group: ${{ github.event.label.name == 'agent:review' && github.event.pull_request.head.repo.full_name == github.repository && format('factory-review-{0}', github.event.pull_request.number) || format('factory-skipped-{0}', github.run_id) }}
+  cancel-in-progress: false
+
 jobs:
-  review:
+  claim:
     if: github.event.label.name == 'agent:review' && github.event.pull_request.head.repo.full_name == github.repository
-    # One run per PR at a time, never cancelled (spec §5 "No double work"); on the job so the App's own label
-    # events (skipped by the if above) never join the group.
-    concurrency:
-      group: factory-review-${{ github.event.pull_request.number }}
-      cancel-in-progress: false
     runs-on: ubuntu-latest
-    # Spec §3: agent jobs 60 min until a real run is timed.
-    timeout-minutes: 60
+    timeout-minutes: 10
     permissions:
       contents: read
+    outputs:
+      claimed: ${{ steps.claim.outputs.claimed }}
+      head-ref: ${{ steps.claim.outputs.head-ref }}
+      start-sha: ${{ steps.inputs.outputs.start-sha }}
+      base-sha: ${{ steps.inputs.outputs.base-sha }}
     steps:
       # Cold checkout of the head branch (not the merge commit), full history so origin/<base> is there for the
-      # three-dot diff; fix commits are pushed back to this branch.
+      # three-dot diff.
       - name: Checkout PR head
         uses: actions/checkout@v4
         with:
@@ -85,57 +95,167 @@ jobs:
           BASE_REF: ${{ steps.claim.outputs.base-ref }}
         run: GIT_BIN="$(command -v git)" node scripts/factory/review-step.ts inputs
 
+      - name: Upload input files
+        if: steps.claim.outputs.claimed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-inputs
+          path: |
+            ${{ runner.temp }}/factory-input
+            ${{ runner.temp }}/factory-review.schema.json
+          retention-days: 14
+          if-no-files-found: error
+
+  # No App token here (spec §6 item 6): only the model token, inside the agent step.
+  agent:
+    needs: claim
+    if: needs.claim.outputs.claimed == 'true'
+    runs-on: ubuntu-latest
+    # Spec §3: agent jobs 60 min until a real run is timed.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      # The commit the claim job read the inputs from; full history for origin/<base> (the secrets check diffs it).
+      - name: Checkout start commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.claim.outputs.start-sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # factory-input/ and factory-review.schema.json, outside the work tree.
+      - name: Download input files
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-inputs
+          path: ${{ runner.temp }}
+
       - name: Agent step
         id: agent
-        if: steps.claim.outputs.claimed == 'true'
         uses: ./.github/actions/agent-step
         with:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt-file: scripts/factory/prompts/review.md
-          schema-file: ${{ steps.inputs.outputs.schema-file }}
-          input-dir: ${{ steps.inputs.outputs.input-dir }}
+          schema-file: ${{ runner.temp }}/factory-review.schema.json
+          input-dir: ${{ runner.temp }}/factory-input
           transcript-name: review-${{ github.event.pull_request.number }}-${{ github.run_id }}
           commit-required: 'false'
 
-      # Spec §6 item 8: only the agent's own commits (start-sha..HEAD) are checked; the PR's may touch anything.
-      # A plain push, never forced: if the branch moved during the review, it fails and the run ends blocked.
-      - name: Push fix commits
-        if: steps.claim.outputs.claimed == 'true'
+      # All the publish job takes from this machine: the fix commits as a bundle (none: no file) and the answer.
+      - name: Bundle fix commits and answer
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          START_SHA: ${{ steps.inputs.outputs.start-sha }}
-          HEAD_REF: ${{ steps.claim.outputs.head-ref }}
-        # The agent shared this machine: git by absolute path (not through PATH), no hooks (a planted pre-push
-        # would see the token), and the push URL built here, not read from the agent-writable `origin`.
+          START_SHA: ${{ needs.claim.outputs.start-sha }}
+          ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
         run: |
-          git=/usr/bin/git
-          if [ "$($git rev-parse HEAD)" = "$START_SHA" ]; then
+          out="$RUNNER_TEMP/factory-out"
+          mkdir -p "$out"
+          cp "$ANSWER_FILE" "$out/output.json"
+          if [ "$(git rev-parse HEAD)" != "$START_SHA" ]; then
+            git bundle create "$out/work.bundle" "$START_SHA..HEAD"
+          fi
+
+      - name: Upload agent output
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/factory-out
+          retention-days: 14
+          if-no-files-found: error
+
+  # A fresh runner the agent never touched: scripts, node and git come from here, not from the agent's tree.
+  publish:
+    needs: [claim, agent]
+    if: always() && needs.claim.outputs.claimed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      # always() on the steps the release needs: it runs after a failed or cancelled agent job too.
+      - name: Checkout start commit
+        if: always()
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.claim.outputs.start-sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        if: always()
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      - name: Mint App token
+        id: app-token
+        if: always()
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Download agent output
+        if: needs.agent.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/factory-out
+
+      # Fetched into refs/factory/agent, never checked out; head = the commit to push and review.
+      - name: Verify bundle
+        id: bundle
+        if: needs.agent.result == 'success'
+        env:
+          START_SHA: ${{ needs.claim.outputs.start-sha }}
+        run: |
+          if [ ! -f "$RUNNER_TEMP/factory-out/work.bundle" ]; then
+            echo "head=$START_SHA" >> "$GITHUB_OUTPUT"
             echo "No fix commits." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          GIT_BIN="$git" node scripts/factory/guard.ts paths "$START_SHA"
+          GIT_BIN=/usr/bin/git node scripts/factory/guard.ts bundle "$RUNNER_TEMP/factory-out/work.bundle" "$START_SHA"
+
+      # Spec §6 item 8: only the agent's own commits (start-sha..head) are checked; the PR's may touch anything.
+      # A plain push, never forced: if the branch moved during the review, it fails and the run ends blocked.
+      - name: Push fix commits
+        if: needs.agent.result == 'success' && steps.bundle.outputs.head != needs.claim.outputs.start-sha
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          START_SHA: ${{ needs.claim.outputs.start-sha }}
+          HEAD_SHA: ${{ steps.bundle.outputs.head }}
+          HEAD_REF: ${{ needs.claim.outputs.head-ref }}
+        # No credential stored in .git: the push URL and header are built here, hooks off.
+        run: |
+          git=/usr/bin/git
+          GIT_BIN="$git" node scripts/factory/guard.ts paths "$START_SHA" "$HEAD_SHA"
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           echo "::add-mask::$auth"
           $git -c core.hooksPath=/dev/null -c "http.$GITHUB_SERVER_URL/.extraheader=AUTHORIZATION: basic $auth" \
-            push "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$HEAD_REF"
-          $git log --oneline "$START_SHA..HEAD" >> "$GITHUB_STEP_SUMMARY"
+            push "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$HEAD_SHA:refs/heads/$HEAD_REF"
+          $git log --oneline "$START_SHA..$HEAD_SHA" >> "$GITHUB_STEP_SUMMARY"
 
       # Ready only after a valid verdict is posted (spec §5). BASE_SHA was read before the agent ran.
       - name: Post verdict and mark ready
-        if: steps.claim.outputs.claimed == 'true'
+        if: needs.agent.result == 'success'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          BASE_SHA: ${{ steps.inputs.outputs.base-sha }}
-          START_SHA: ${{ steps.inputs.outputs.start-sha }}
-          ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
+          BASE_SHA: ${{ needs.claim.outputs.base-sha }}
+          START_SHA: ${{ needs.claim.outputs.start-sha }}
+          HEAD_SHA: ${{ steps.bundle.outputs.head }}
+          ANSWER_FILE: ${{ runner.temp }}/factory-out/output.json
         run: GIT_BIN=/usr/bin/git node scripts/factory/review-step.ts post
 
-      # always(): releases after a failed or cancelled step too.
+      # always(): releases after a failed or cancelled job too; AGENT_RESULT so a failed agent job reads as failed.
       - name: Release
-        if: always() && steps.claim.outputs.claimed == 'true'
+        if: always()
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
           FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          AGENT_RESULT: ${{ needs.agent.result }}
           JOB_STATUS: ${{ job.status }}
         run: node scripts/factory/review-step.ts release
