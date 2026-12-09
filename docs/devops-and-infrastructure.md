@@ -181,6 +181,8 @@ The `AppHost` project orchestrates local development:
 | `/health` | Full readiness check (includes PostgreSQL connectivity) |
 | `/alive` | Liveness probe (app is running) |
 
+Both endpoints are mapped only when `app.Environment.IsDevelopment()` (`src/NetCoreAngularApp.Template.ServiceDefaults/Extensions.cs`), so a deployed Azure environment does not expose them.
+
 ## Code Quality Gates
 
 | Tool | Integration | Purpose |
