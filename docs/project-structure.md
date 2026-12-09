@@ -44,14 +44,18 @@ NetCoreAngularApp.Template/
 │       ├── agent.ts                   # Agent step decisions: reading the CLI's structured answer, agent env, commit/clean check
 │       ├── agent.test.ts              # Their tests (node --test)
 │       ├── agent-step.ts              # Steps of the agent step action: issue inputs, Claude Code passes, verify
-│       ├── prompts/, schemas/         # Agent prompts (agent-step test, review) and answer schemas (implement; drill)
+│       ├── prompts/, schemas/         # Agent prompts (agent-step test, review, implement) and answer schemas (implement; drill)
 │       ├── decisions.ts               # Pure decisions: trusted sender, trusted comments, claim/skip/refuse/loop cap, release, protected paths
 │       ├── decisions.test.ts          # Their tests (node --test)
 │       ├── github.ts                  # Thin client (REST, GraphQL edit history): reads the issue, carries out the actions
-│       ├── guard.ts                   # Trust guard steps: sender gate (claude.yml, review), protected paths before a push
+│       ├── guard.ts                   # Trust guard steps: sender gate (claude.yml, review, implement; the App's review hand-off), protected paths before a push
+│       ├── implement.ts               # Implement decisions: the draft PR, the answer check, release (blocked, failed before or after the PR)
+│       ├── implement.test.ts          # Their tests (node --test)
+│       ├── implement-step.ts          # Steps of factory-implement.yml: claim, inputs and branch, answer, draft PR and hand-off, release
 │       ├── review.ts                  # Review decisions: standards rules, answer schema and check, linked spec, the COMMENT review
 │       ├── review.test.ts             # Their tests (node --test)
 │       ├── review-step.ts             # Steps of factory-review.yml: claim, inputs, post verdict and ready, release
+│       ├── step.ts                    # Runner helpers the step CLIs share: env, outputs, summary, git (GIT_BIN), client, comments.md
 │       └── workflows.test.ts          # Guards read off the workflow files: no ${{ }} in run:, gate first, queued concurrency
 │
 ├── .githooks/
@@ -65,6 +69,7 @@ NetCoreAngularApp.Template/
 │   │   ├── azure-dev.yml             # CD: Azure deployment via azd
 │   │   ├── codeql.yml                # Security: CodeQL scanning
 │   │   ├── factory-agent-step.yml    # Factory: agent step on a test issue, by hand (scaffolding)
+│   │   ├── factory-implement.yml     # Factory: agent:implement label on an issue, draft PR by the App, hand-off to review
 │   │   ├── factory-review.yml        # Factory: agent:review label on an in-repo PR, cold review, fix commits, verdict
 │   │   └── jekyll-gh-pages.yml       # Docs: GitHub Pages
 │   ├── pull_request_template.md

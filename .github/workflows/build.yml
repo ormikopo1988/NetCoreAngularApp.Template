@@ -116,7 +116,7 @@ jobs:
           /d:sonar.qualitygate.wait=true \
           /d:sonar.cs.vscoveragexml.reportsPaths=coverage.xml \
           /d:sonar.javascript.lcov.reportPaths=lcov.info \
-          /d:sonar.coverage.exclusions=scripts/factory/github.ts,scripts/factory/agent-step.ts,scripts/factory/review-step.ts,scripts/factory/guard.ts,scripts/factory/*.test.ts \
+          /d:sonar.coverage.exclusions=scripts/factory/github.ts,scripts/factory/agent-step.ts,scripts/factory/review-step.ts,scripts/factory/implement-step.ts,scripts/factory/step.ts,scripts/factory/guard.ts,scripts/factory/*.test.ts \
           /d:sonar.exclusions=infra/core/**,src/NetCoreAngularApp.Template.Client/**,src/NetCoreAngularApp.Template.Persistence/**
 
       # The umbrella (AGENTS.md, Checks): every check id, in order, ending with the clean-tree check.
@@ -135,7 +135,8 @@ jobs:
             -f xml -o "coverage.xml"
 
       # Coverage of the factory decision seam (scripts/factory/decisions.ts). The thin client and the
-      # agent-step and review-step CLIs are excluded from coverage above: proved by live runs, not unit tests (#27, #29).
+      # agent-step, review-step and implement-step CLIs are excluded from coverage above: proved by live runs, not unit
+      # tests (#27, #29, #30).
       - name: Collect factory coverage for SonarQube Cloud
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

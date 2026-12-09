@@ -125,14 +125,28 @@ describe("factory workflows", () => {
     assert.match(yaml, /^ {6}group: factory-review-\$\{\{ github\.event\.pull_request\.number \}\}$/m);
   });
 
-  test("factory-review.yml checks the agent's fix commits for protected paths right before it pushes (spec §6 item 8)", () => {
-    const scripts = runScripts(read(".github/workflows/factory-review.yml")).map((run) => run.script);
-    const pushCommand = /\spush\s/;
-    const push = scripts.find((script) => pushCommand.test(script));
+  test("factory-implement.yml implements a labelled issue, one run at a time repository-wide (spec §5 Implement)", () => {
+    const yaml = read(".github/workflows/factory-implement.yml");
 
-    assert.ok(push !== undefined, "no step pushes the fix commits");
-    const guardAt = push.indexOf("guard.ts paths");
-    assert.ok(guardAt >= 0 && guardAt < push.search(pushCommand), "guard.ts paths runs before the push, in the same step");
+    assert.match(yaml, /^ {2}issues:\n {4}types: \[labeled\]$/m);
+    assert.match(yaml, /^ {4}if: github\.event\.label\.name == 'agent:implement'$/m);
+    assert.match(yaml, /^ {6}group: factory-implement$/m);
+  });
+
+  for (const file of [".github/workflows/factory-review.yml", ".github/workflows/factory-implement.yml"]) {
+    test(`${file}: checks the agent's commits for protected paths right before it pushes (spec §6 item 8)`, () => {
+      const scripts = runScripts(read(file)).map((run) => run.script);
+      const pushCommand = /\spush\s/;
+      const push = scripts.find((script) => pushCommand.test(script));
+
+      assert.ok(push !== undefined, "no step pushes the agent's commits");
+      const guardAt = push.indexOf("guard.ts paths");
+      assert.ok(guardAt >= 0 && guardAt < push.search(pushCommand), "guard.ts paths runs before the push, in the same step");
+    });
+  }
+
+  test("factory-review.yml lets the App's bot hand its own PR to review: the gate reads FACTORY_APP_BOT_ID (spec §5 Review)", () => {
+    assert.match(read(".github/workflows/factory-review.yml"), /^ {10}FACTORY_APP_BOT_ID: \$\{\{ vars\.FACTORY_APP_BOT_ID \}\}$/m);
   });
 
   for (const file of factoryFiles) {

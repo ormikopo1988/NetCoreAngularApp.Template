@@ -13,43 +13,12 @@
 // shares the machine and could still tamper with the process: spec §6 known limits.)
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { agentEnv, ANSWER_PROMPT, ANSWER_ATTEMPTS, readAnswer, verifyWork } from "./agent.ts";
 import { agentComments, gate } from "./decisions.ts";
-import { readComments, readIssueText, type GitHubClient } from "./github.ts";
-
-function env(name: string): string {
-  const value = process.env[name];
-  if (value === undefined || value === "") {
-    throw new Error(`${name} is not set`);
-  }
-  return value;
-}
-
-function output(name: string, value: string): void {
-  appendFileSync(env("GITHUB_OUTPUT"), `${name}=${value}\n`);
-}
-
-function summary(line: string): void {
-  console.log(line);
-  appendFileSync(env("GITHUB_STEP_SUMMARY"), `${line}\n`);
-}
-
-function fail(line: string): never {
-  summary(line);
-  console.log(`::error::${line}`);
-  process.exit(1);
-}
-
-function git(...args: string[]): string {
-  // Absolute paths from the action (GIT_BIN, CLAUDE_BIN): no lookup through PATH, which the agent shares.
-  const result = spawnSync(env("GIT_BIN"), args, { encoding: "utf8" });
-  if (result.status !== 0) {
-    throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
-  }
-  return result.stdout;
-}
+import { readComments, readIssueText } from "./github.ts";
+import { client, commentsFile, env, fail, git, output, summary } from "./step.ts";
 
 interface CliPass {
   /** Last `result` message of the pass (stream-json) or the whole output (json); undefined if none came. */
@@ -100,12 +69,7 @@ async function inputs(): Promise<void> {
   if (!Number.isInteger(issueNumber) || issueNumber < 1) {
     fail(`inputs: ISSUE '${env("ISSUE")}' is not an issue number`);
   }
-  const gh: GitHubClient = {
-    apiUrl: env("GITHUB_API_URL"),
-    graphqlUrl: env("GITHUB_GRAPHQL_URL"),
-    repo: env("GITHUB_REPOSITORY"),
-    token: env("GH_TOKEN"),
-  };
+  const gh = client();
   const issue = await readIssueText(gh, issueNumber);
   if (issue.isPullRequest) {
     fail(`inputs: #${issueNumber} is a pull request, not an issue`);
@@ -122,7 +86,7 @@ async function inputs(): Promise<void> {
   const comments = agentComments(await readComments(gh, issueNumber));
   writeFileSync(
     join(inputDir, "comments.md"),
-    comments.length === 0 ? "No comments.\n" : comments.map((c) => `## Comment by @${c.author}\n\n${c.body}\n`).join("\n"),
+    commentsFile(comments),
   );
   summary(
     `inputs: issue #${issueNumber} by trusted author ${issue.authorId} and ${comments.length} trusted comment(s) written to ${inputDir}`,

@@ -44,11 +44,13 @@ jobs:
         with:
           node-version: '24.x'
 
-      # Spec §6 item 1: before any token exists, so a refused run writes nothing.
+      # Spec §6 item 1: before any token exists, so a refused run writes nothing. The App's bot passes only when it
+      # labels its own PR (implement's hand-off, spec §5).
       - name: Gate (trusted sender)
         id: gate
         env:
           FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          FACTORY_APP_BOT_ID: ${{ vars.FACTORY_APP_BOT_ID }}
         run: node scripts/factory/guard.ts sender
 
       # Labels and comments (issues), the review and ready mutation (pull requests), the fix push (contents).

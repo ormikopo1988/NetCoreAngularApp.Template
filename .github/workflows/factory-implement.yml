@@ -1,0 +1,149 @@
+name: Factory implement
+
+# Spec §5 "Implement", §7 step 16 (docs/factory/spec.md): label agent:implement on an issue. The run checks the
+# sender, claims the issue (agent:in-progress), gives the agent the issue and its trusted comments on a new branch
+# agent/issue-<n>-<run id>, pushes its commits after the protected-path guard, opens a draft PR by the App with
+# `Closes #n` and the run link, and hands the PR to review (label agent:review); it releases the claim even on
+# failure. Loop cap: 2 runs per issue, then needs-a-human. Decisions: scripts/factory/decisions.ts and
+# implement.ts (check `factory`).
+#
+# `issues` events run this file and the scripts from the default branch.
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  implement:
+    if: github.event.label.name == 'agent:implement'
+    # One implement run at a time repository-wide, never cancelled (spec §5 "No double work"); on the job so the
+    # App's own label events (skipped by the if above) never join the group.
+    concurrency:
+      group: factory-implement
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    # Spec §3: agent jobs 60 min until a real run is timed.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      # Full history: the checks the agent runs (secrets) diff against origin/main.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      # Spec §6 item 1: before any token exists, so a refused run writes nothing.
+      - name: Gate (trusted sender)
+        id: gate
+        env:
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+        run: node scripts/factory/guard.ts sender
+
+      # Labels and comments (issues), the draft PR (pull requests), the branch push (contents).
+      - name: Mint App token
+        id: app-token
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      # Also refuses when an outsider edited the issue text after the label (spec §6 item 4), and at the loop cap
+      # hands the issue to a human.
+      - name: Claim
+        id: claim
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+        run: node scripts/factory/implement-step.ts claim
+
+      - name: Input files and branch
+        id: inputs
+        if: steps.claim.outputs.claimed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: GIT_BIN="$(command -v git)" node scripts/factory/implement-step.ts inputs
+
+      - name: Agent step
+        id: agent
+        if: steps.claim.outputs.claimed == 'true'
+        uses: ./.github/actions/agent-step
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt-file: scripts/factory/prompts/implement.md
+          schema-file: scripts/factory/schemas/implement.schema.json
+          input-dir: ${{ steps.inputs.outputs.input-dir }}
+          transcript-name: implement-${{ github.event.issue.number }}-${{ github.run_id }}
+
+      - name: Check answer
+        id: answer
+        if: steps.claim.outputs.claimed == 'true'
+        env:
+          ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
+        run: node scripts/factory/implement-step.ts answer
+
+      # Proof drill (#30): with repository variable FACTORY_DRILL=protected-push (admin only), plant a commit on a
+      # protected path after the agent step, whose own check would refuse it first; the push step must refuse it.
+      # Scaffolding: this step and the variable go once the proof is recorded (decided, #30).
+      - name: Drill (protected-path commit)
+        if: steps.claim.outputs.claimed == 'true' && steps.answer.outputs.status == 'done' && vars.FACTORY_DRILL == 'protected-push'
+        run: |
+          echo "planted by the protected-push drill" > .github/factory-drill.txt
+          git add .github/factory-drill.txt
+          git -c core.hooksPath=/dev/null commit -m "chore: protected-push drill (must be refused)"
+
+      # Spec §6 item 8: the run's commits (start-sha..HEAD) change no protected path. A new branch per run, never
+      # forced.
+      - name: Push branch
+        if: steps.claim.outputs.claimed == 'true' && steps.answer.outputs.status == 'done'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          START_SHA: ${{ steps.inputs.outputs.start-sha }}
+          BRANCH: ${{ steps.inputs.outputs.branch }}
+        # The agent shared this machine: git by absolute path (not through PATH), no hooks (a planted pre-push
+        # would see the token), and the push URL built here, not read from the agent-writable `origin`.
+        run: |
+          git=/usr/bin/git
+          GIT_BIN="$git" node scripts/factory/guard.ts paths "$START_SHA"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          $git -c core.hooksPath=/dev/null -c "http.$GITHUB_SERVER_URL/.extraheader=AUTHORIZATION: basic $auth" \
+            push "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$BRANCH"
+          $git log --oneline "$START_SHA..HEAD" >> "$GITHUB_STEP_SUMMARY"
+
+      # Draft PR by the App, then the hand-off label (never `|| true`: a failed hand-off fails the run).
+      - name: Open draft PR and hand to review
+        id: pr
+        if: steps.claim.outputs.claimed == 'true' && steps.answer.outputs.status == 'done'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
+          BRANCH: ${{ steps.inputs.outputs.branch }}
+          ISSUE_TITLE: ${{ steps.inputs.outputs.title }}
+        run: node scripts/factory/implement-step.ts pr
+
+      # always(): releases after a failed or cancelled step too.
+      - name: Release
+        if: always() && steps.claim.outputs.claimed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          JOB_STATUS: ${{ job.status }}
+          ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
+          PR_NUMBER: ${{ steps.pr.outputs.pr-number }}
+        run: node scripts/factory/implement-step.ts release

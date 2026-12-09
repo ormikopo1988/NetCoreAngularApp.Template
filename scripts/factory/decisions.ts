@@ -24,14 +24,39 @@ export function gate(senderId: number, trustedIds: string): GateDecision {
     : { go: false, reason: `sender ${senderId} is not in FACTORY_TRUSTED_IDS` };
 }
 
+/** The event facts the sender gate reads (guard.ts sender). */
+export interface SenderFacts {
+  senderId: number;
+  /** The label applied, on a `labeled` event. */
+  label?: string | undefined;
+  /** The PR's author, on a pull_request event; undefined on issues and other events. */
+  pullRequestAuthorId?: number | undefined;
+}
+
+/**
+ * Spec §6 item 1 plus the implement hand-off (spec §5 Review trigger, decided #30): a sender in FACTORY_TRUSTED_IDS,
+ * or the App's own bot (FACTORY_APP_BOT_ID) labelling `agent:review` on a pull request the bot opened. The bot is
+ * trusted for nothing else; FACTORY_TRUSTED_IDS stays people only.
+ */
+export function senderGate(facts: SenderFacts, trustedIds: string, appBotId: string): GateDecision {
+  const people = gate(facts.senderId, trustedIds);
+  const bot = Number(appBotId.trim());
+  const handoff =
+    appBotId.trim() !== "" &&
+    facts.senderId === bot &&
+    facts.label === trigger("review") &&
+    facts.pullRequestAuthorId === bot;
+  return people.go || !handoff ? people : { go: true };
+}
+
 /** The tasks the factory runs; each is started by the label `agent:<task>`. */
-export type Task = "tracer" | "review";
+export type Task = "tracer" | "review" | "implement";
 
 /** Runs per issue or PR before the factory stops and asks a human (spec §5 loop caps). */
-export const LOOP_CAPS: Record<Task, number> = { tracer: 3, review: 3 };
+export const LOOP_CAPS: Record<Task, number> = { tracer: 3, review: 3, implement: 2 };
 
 /** What each task's trigger label sits on, as status comments name it. */
-const SUBJECTS: Record<Task, string> = { tracer: "issue", review: "pull request" };
+const SUBJECTS: Record<Task, string> = { tracer: "issue", review: "pull request", implement: "issue" };
 
 export const IN_PROGRESS = "agent:in-progress";
 export const BLOCKED = "agent:blocked";

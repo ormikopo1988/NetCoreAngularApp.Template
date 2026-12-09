@@ -7,6 +7,7 @@ import {
   planClaim,
   planRelease,
   protectedPaths,
+  senderGate,
   type IssueSnapshot,
   type Run,
 } from "./decisions.ts";
@@ -28,6 +29,38 @@ describe("gate", () => {
 
   test("refuses everyone when the trusted list is empty", () => {
     assert.deepEqual(gate(OWNER, " "), { go: false, reason: "FACTORY_TRUSTED_IDS is empty: nobody may start a run" });
+  });
+});
+
+describe("senderGate (spec §5 Review trigger: implement's hand-off)", () => {
+  const BOT = 366513017;
+  const handoff = { senderId: BOT, label: "agent:review", pullRequestAuthorId: BOT };
+
+  test("lets a trusted sender start any run, as gate does", () => {
+    assert.deepEqual(senderGate({ senderId: OWNER, label: "agent:implement" }, "4105189", String(BOT)), { go: true });
+  });
+
+  test("lets the App's bot label agent:review on a pull request the bot opened", () => {
+    assert.deepEqual(senderGate(handoff, "4105189", String(BOT)), { go: true });
+  });
+
+  test("refuses the bot on any other label, on someone else's PR, on an issue, or when FACTORY_APP_BOT_ID is unset", () => {
+    const refused = [
+      senderGate({ ...handoff, label: "agent:implement" }, "4105189", String(BOT)),
+      senderGate({ ...handoff, pullRequestAuthorId: OWNER }, "4105189", String(BOT)),
+      senderGate({ senderId: BOT, label: "agent:review" }, "4105189", String(BOT)),
+      senderGate(handoff, "4105189", ""),
+    ];
+
+    assert.deepEqual(
+      refused.map((d) => d.go),
+      [false, false, false, false],
+    );
+    assert.equal(refused[0]?.reason, `sender ${BOT} is not in FACTORY_TRUSTED_IDS`);
+  });
+
+  test("refuses another account that labels agent:review on its own PR", () => {
+    assert.equal(senderGate({ senderId: 999, label: "agent:review", pullRequestAuthorId: 999 }, "4105189", String(BOT)).go, false);
   });
 });
 
@@ -185,6 +218,43 @@ describe("planClaim, review task (spec §5 Review)", () => {
     assert.match(
       (decision.actions[2] as { body: string }).body,
       /^Factory review stopped: this pull request already had 3 review runs \(the cap\)\./m,
+    );
+  });
+});
+
+describe("planClaim, implement task (spec §5 Implement)", () => {
+  const IMPLEMENT: Run = { ...RUN, task: "implement" };
+  const labelled = (comments: IssueSnapshot["comments"] = []): IssueSnapshot =>
+    issue({ labels: ["ready", "agent:implement"], comments });
+
+  test("claims an issue labelled agent:implement as run 1 of 2", () => {
+    const decision = planClaim(labelled(), IMPLEMENT);
+
+    assert.equal(decision.outcome, "claim");
+    assert.deepEqual(decision.actions, [
+      { kind: "addLabel", label: "agent:in-progress" },
+      { kind: "removeLabel", label: "agent:implement" },
+      {
+        kind: "comment",
+        body: "<!-- factory:implement -->\nFactory implement run 1 of 2 claimed this issue: https://github.com/o/r/actions/runs/42",
+      },
+    ]);
+  });
+
+  test("the 3rd label ends on needs-a-human, counting only the App's implement markers", () => {
+    const earlier = [1, 2].map((n) => ({ author: RUN.botLogin, body: `<!-- factory:implement -->\nrun ${n}` }));
+    const blocked = { author: RUN.botLogin, body: "<!-- factory:implement:blocked -->\nblocked" };
+
+    const decision = planClaim(labelled([...earlier, blocked]), IMPLEMENT);
+
+    assert.equal(decision.outcome, "cap");
+    assert.deepEqual(decision.actions.slice(0, 2), [
+      { kind: "removeLabel", label: "agent:implement" },
+      { kind: "addLabel", label: "needs-a-human" },
+    ]);
+    assert.match(
+      (decision.actions[2] as { body: string }).body,
+      /^Factory implement stopped: this issue already had 2 implement runs \(the cap\)\./m,
     );
   });
 });
