@@ -12,8 +12,9 @@ export function standardsRules(standards: string): string[] {
   return standards
     .split(/\r?\n/)
     .flatMap((line) => {
-      const match = /^## (.+?)\s*$/.exec(line);
-      return match?.[1] === undefined ? [] : [match[1]];
+      // Greedy, then trimmed: a lazy group before \s*$ backtracks (Sonar S8786).
+      const heading = /^## (.+)$/.exec(line)?.[1]?.trimEnd();
+      return heading === undefined || heading === "" ? [] : [heading];
     })
     .filter((heading) => heading !== NOT_A_RULE);
 }

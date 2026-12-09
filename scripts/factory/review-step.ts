@@ -117,9 +117,8 @@ async function inputs(): Promise<void> {
   writeFileSync(schemaFile, `${JSON.stringify(reviewSchema(rules), null, 2)}\n`);
   output("start-sha", git("rev-parse", "HEAD").trim());
   output("base-sha", baseSha);
-  summary(
-    `inputs: PR #${prNumber}, ${rules.length} standards rules, spec: ${spec.startsWith("No spec") ? spec.trim() : `#${issueNumber}`}, ${comments.length} trusted comment(s)`,
-  );
+  const specLabel = spec.startsWith("No spec") ? spec.trim() : `#${issueNumber}`;
+  summary(`inputs: PR #${prNumber}, ${rules.length} standards rules, spec: ${specLabel}, ${comments.length} trusted comment(s)`);
 }
 
 /**
