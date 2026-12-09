@@ -20,7 +20,8 @@ cd "$ROOT" || exit 1
 PREFIX=NetCoreAngularApp.Template
 APP="src/$PREFIX.Application"
 ENTITIES="src/$PREFIX.Domain/Entities"
-APP_TESTS=("tests/$PREFIX.Application.Tests.Unit" "tests/$PREFIX.Application.Tests.Integration")
+APP_UNIT_TESTS="tests/$PREFIX.Application.Tests.Unit"
+APP_INT_TESTS="tests/$PREFIX.Application.Tests.Integration"
 DOMAIN_TESTS="tests/$PREFIX.Domain.Tests.Unit"
 
 files=()
@@ -73,7 +74,7 @@ first_test() {
 
     public class $class
     {
-        [Fact]
+        [Fact] // rename to Method_ShouldExpected_WhenCondition for the behaviour under test
         public void Method_ShouldExpected_WhenCondition()
         {
             // Arrange
@@ -98,11 +99,11 @@ for file in "${files[@]}"; do
   features["$feature"]=1
 done
 for feature in $(printf '%s\n' "${!features[@]}" | sort); do
-  has_test "${APP_TESTS[0]}/$feature/" "${APP_TESTS[1]}/$feature/" && continue
+  has_test "$APP_UNIT_TESTS/$feature/" "$APP_INT_TESTS/$feature/" && continue
   failed=1
-  echo "$APP/$feature/ has no tests: add a *Tests.cs file under ${APP_TESTS[0]}/$feature/ (or ${APP_TESTS[1]}/$feature/)."
+  echo "$APP/$feature/ has no tests: add a *Tests.cs file under $APP_UNIT_TESTS/$feature/ (or $APP_INT_TESTS/$feature/)."
   source="$(example_source "$APP/$feature")"
-  [ -n "$source" ] && first_test "$source" "$APP" "${APP_TESTS[0]}"
+  [ -n "$source" ] && first_test "$source" "$APP" "$APP_UNIT_TESTS"
   echo
 done
 
