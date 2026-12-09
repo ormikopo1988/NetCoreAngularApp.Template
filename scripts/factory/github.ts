@@ -1,12 +1,14 @@
 // Thin GitHub client (REST, plus one GraphQL read for the edit history): reads what the decisions need and
 // carries out their actions.
 // No decisions here (they live in decisions.ts, behind tests); proved by the live tracer (#26, #28), review (#29) and
-// implement (#30) runs.
+// implement (#30) runs; the sweep reads (#32) by its own runs.
 
 import { createSign } from "node:crypto";
+import { basename } from "node:path";
 import type { Action, Comment, Edit, IssueSnapshot } from "./decisions.ts";
 import type { PullRequestRequest } from "./implement.ts";
 import type { ReviewRequest } from "./review.ts";
+import type { WorkflowRun } from "./sweep.ts";
 
 export interface GitHubClient {
   apiUrl: string;
@@ -277,5 +279,97 @@ export async function markReadyForReview(gh: GitHubClient, nodeId: string): Prom
 /** Opens the pull request (draft, typed in implement.ts) and returns its number. */
 export async function createPullRequest(gh: GitHubClient, pr: PullRequestRequest): Promise<number> {
   const response = await ensureOk(await request(gh, "POST", "/pulls", pr), `open a PR from ${pr.head}`);
+  return ((await response.json()) as { number: number }).number;
+}
+
+/** Numbers of the open issues and PRs carrying `label` (the issues API serves both), every page. */
+export async function listLabelled(gh: GitHubClient, label: string, page = 1): Promise<number[]> {
+  const batch = await getJson<{ number: number }[]>(
+    gh,
+    `/issues?labels=${encodeURIComponent(label)}&state=open&per_page=100&page=${page}`,
+    `list issues labelled ${label}`,
+  );
+  const numbers = batch.map((issue) => issue.number);
+  return batch.length < 100 ? numbers : [...numbers, ...(await listLabelled(gh, label, page + 1))];
+}
+
+/**
+ * Issues (not PRs) labelled `label` with author and body: the open ones (`state: "open"`), or all updated since an
+ * ISO 8601 time. One page of 100: alarm issues are few.
+ */
+export async function listIssues(
+  gh: GitHubClient,
+  label: string,
+  filter: { state: "open" } | { state: "all"; since: string },
+): Promise<{ number: number; author: string; open: boolean; body: string }[]> {
+  const since = filter.state === "all" ? `&since=${encodeURIComponent(filter.since)}` : "";
+  const issues = await getJson<
+    { number: number; user: { login: string } | null; state: string; body: string | null; pull_request?: unknown }[]
+  >(gh, `/issues?labels=${encodeURIComponent(label)}&state=${filter.state}${since}&per_page=100`, `list ${label} issues`);
+  return issues
+    .filter((issue) => issue.pull_request === undefined)
+    .map((issue) => ({ number: issue.number, author: issue.user?.login ?? "", open: issue.state === "open", body: issue.body ?? "" }));
+}
+
+/** A workflow run's `status`, or undefined when there is no such run (deleted, or never existed). */
+export async function readRunStatus(gh: GitHubClient, runId: number): Promise<string | undefined> {
+  const response = await request(gh, "GET", `/actions/runs/${runId}`);
+  if (response.status === 404) {
+    return undefined;
+  }
+  return ((await (await ensureOk(response, `read run ${runId}`)).json()) as { status: string | null }).status ?? "unknown";
+}
+
+export interface Workflow {
+  name: string;
+  path: string;
+  state: string;
+}
+
+/** The repository's workflows (one page of 100: this repository has a dozen). */
+export async function listWorkflows(gh: GitHubClient): Promise<Workflow[]> {
+  const result = await getJson<{ workflows: Workflow[] }>(gh, "/actions/workflows?per_page=100", "list workflows");
+  return result.workflows.map(({ name, path, state }) => ({ name, path, state }));
+}
+
+interface RunJson {
+  id: number;
+  name: string | null;
+  path: string;
+  conclusion: string | null;
+  html_url: string;
+  created_at: string;
+}
+
+/** Runs of one workflow (by file name) matching `query` (the API's filters), every page. */
+async function listRuns(gh: GitHubClient, file: string, query: string, page = 1): Promise<RunJson[]> {
+  const result = await getJson<{ workflow_runs: RunJson[] }>(
+    gh,
+    `/actions/workflows/${encodeURIComponent(file)}/runs?${query}&per_page=100&page=${page}`,
+    `list runs of ${file}`,
+  );
+  const runs = result.workflow_runs;
+  return runs.length < 100 ? runs : [...runs, ...(await listRuns(gh, file, query, page + 1))];
+}
+
+/** Runs of the workflow at `path` created since `since` (ISO 8601). */
+export async function listRunsSince(gh: GitHubClient, path: string, since: string): Promise<WorkflowRun[]> {
+  const runs = await listRuns(gh, basename(path), `created=${encodeURIComponent(`>=${since}`)}`);
+  return runs.map((run) => ({ id: run.id, workflow: run.name ?? path, path: run.path, conclusion: run.conclusion, htmlUrl: run.html_url }));
+}
+
+/** created_at of the latest schedule-event run of the workflow at `path`; undefined when it never ran on schedule. */
+export async function lastScheduledRunAt(gh: GitHubClient, path: string): Promise<string | undefined> {
+  const result = await getJson<{ workflow_runs: RunJson[] }>(
+    gh,
+    `/actions/workflows/${encodeURIComponent(basename(path))}/runs?event=schedule&per_page=1`,
+    `list scheduled runs of ${path}`,
+  );
+  return result.workflow_runs[0]?.created_at;
+}
+
+/** Opens an issue with one label and returns its number. */
+export async function createIssue(gh: GitHubClient, title: string, body: string, label: string): Promise<number> {
+  const response = await ensureOk(await request(gh, "POST", "/issues", { title, body, labels: [label] }), `open issue ${title}`);
   return ((await response.json()) as { number: number }).number;
 }

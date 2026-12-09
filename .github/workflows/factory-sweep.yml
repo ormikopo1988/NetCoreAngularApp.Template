@@ -1,0 +1,74 @@
+name: Factory sweep
+
+# Spec §6 item 11, §7 step 18 (docs/factory/spec.md): watches the orchestration once a day.
+# - Clears agent:in-progress claims older than 90 min whose run is not running (agent:blocked and a comment, as a
+#   failed release would).
+# - Opens, or comments on, the one factory:alarm issue (by the App) for factory runs that failed in the last 48 h,
+#   each reported once, and for factory cron workflows (the queue, once it exists) silent for 24 h or disabled.
+# GitHub's email when it disables a schedule is the backstop for this workflow's own silence.
+# Decisions: scripts/factory/sweep.ts (check `factory`). Started by hand too: gh workflow run factory-sweep.yml
+#
+# `schedule` events run this file and the scripts from the default branch.
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: factory-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      # Spec §6 items 1 and 10: a schedule run goes (no sender; runs as the repository), a dispatch needs a
+      # trusted sender. Before any token exists, so a refused run writes nothing.
+      - name: Gate (schedule, or a trusted sender)
+        id: gate
+        env:
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+        run: node scripts/factory/guard.ts sender
+
+      # Runs (actions), labels and comments on issues and PRs, the alarm issue.
+      - name: Mint App token
+        id: app-token
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Clear stuck claims
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+        run: node scripts/factory/sweep-step.ts claims
+
+      # !cancelled(): a failed claim sweep still raises the alarm (and the next sweep reports this run's failure).
+      - name: Alarm
+        if: ${{ !cancelled() && steps.gate.outputs.go == 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+        run: node scripts/factory/sweep-step.ts alarm

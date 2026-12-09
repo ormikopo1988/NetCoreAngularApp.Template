@@ -1,7 +1,8 @@
 // Trust guards run as plain workflow steps (spec §6, §7 step 14); the decisions live in decisions.ts.
 //
 //   node scripts/factory/guard.ts sender        sender of the event in FACTORY_TRUSTED_IDS, or the App's bot
-//                                               (FACTORY_APP_BOT_ID) handing its own PR to review; output
+//                                               (FACTORY_APP_BOT_ID) handing its own PR to review, or a schedule
+//                                               event (no sender: runs as the repository, spec §6 item 10); output
 //                                               go=true|false. Runs before any token exists, so a refused run writes nothing.
 //   node scripts/factory/guard.ts bundle <file> <base>
 //                                               the agent job's bundle (#88): git accepts it, it has one head, and
@@ -12,11 +13,11 @@
 //                                               fail. Run right before every push (spec §6 item 8). Needs GIT_BIN, an
 //                                               absolute path (no lookup through PATH).
 //
-// Reads the event from GITHUB_EVENT_PATH: any event type, since every one carries `sender`.
+// Reads the event from GITHUB_EVENT_PATH and its name from GITHUB_EVENT_NAME; every event but schedule carries `sender`.
 
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
-import { bundleHead, protectedPaths, senderGate } from "./decisions.ts";
+import { bundleHead, eventGate, protectedPaths } from "./decisions.ts";
 
 function env(name: string): string {
   const value = process.env[name];
@@ -45,18 +46,20 @@ const command = process.argv[2];
 switch (command) {
   case "sender": {
     const event = JSON.parse(readFileSync(env("GITHUB_EVENT_PATH"), "utf8")) as {
-      sender: { id: number };
+      sender?: { id: number };
       label?: { name: string };
       pull_request?: { user: { id: number } };
     };
+    const eventName = env("GITHUB_EVENT_NAME");
+    const facts =
+      event.sender === undefined
+        ? undefined
+        : { senderId: event.sender.id, label: event.label?.name, pullRequestAuthorId: event.pull_request?.user.id };
     // Unset variables read as empty: nobody trusted, and no hand-off from the App's bot.
-    const decision = senderGate(
-      { senderId: event.sender.id, label: event.label?.name, pullRequestAuthorId: event.pull_request?.user.id },
-      process.env["FACTORY_TRUSTED_IDS"] ?? "",
-      process.env["FACTORY_APP_BOT_ID"] ?? "",
-    );
+    const decision = eventGate(eventName, facts, process.env["FACTORY_TRUSTED_IDS"] ?? "", process.env["FACTORY_APP_BOT_ID"] ?? "");
     appendFileSync(env("GITHUB_OUTPUT"), `go=${String(decision.go)}\n`);
-    summary(decision.go ? `gate: sender ${event.sender.id} trusted` : `gate: refused, ${decision.reason}; nothing written`);
+    const who = facts === undefined ? `the ${eventName} event` : `sender ${facts.senderId}`;
+    summary(decision.go ? `gate: ${who} goes` : `gate: refused, ${decision.reason}; nothing written`);
     break;
   }
   case "bundle": {

@@ -47,14 +47,17 @@ NetCoreAngularApp.Template/
 │       ├── prompts/, schemas/         # Agent prompts (agent-step test, review, implement) and answer schemas (implement; drill)
 │       ├── decisions.ts               # Pure decisions: trusted sender, trusted comments, claim/skip/refuse/loop cap, release, protected paths
 │       ├── decisions.test.ts          # Their tests (node --test)
-│       ├── github.ts                  # Thin client (REST, GraphQL edit history): reads the issue, carries out the actions
-│       ├── guard.ts                   # Trust guard steps: sender gate (claude.yml, review, implement; the App's review hand-off), the agent job's bundle, protected paths before a push
+│       ├── github.ts                  # Thin client (REST, GraphQL edit history): reads issues and runs, carries out the actions
+│       ├── guard.ts                   # Trust guard steps: sender gate (claude.yml, review, implement, sweep; the App's review hand-off; schedule events go), the agent job's bundle, protected paths before a push
 │       ├── implement.ts               # Implement decisions: the draft PR, the answer check, release (blocked, failed before or after the PR)
 │       ├── implement.test.ts          # Their tests (node --test)
 │       ├── implement-step.ts          # Steps of factory-implement.yml: claim, inputs, answer, draft PR and hand-off, release
 │       ├── review.ts                  # Review decisions: standards rules, answer schema and check, linked spec, the COMMENT review
 │       ├── review.test.ts             # Their tests (node --test)
 │       ├── review-step.ts             # Steps of factory-review.yml: claim, inputs, post verdict and ready, release
+│       ├── sweep.ts                   # Sweep decisions: stuck claims, the one factory:alarm issue, watched crons
+│       ├── sweep.test.ts              # Their tests, and the schedule-aware event gate (node --test)
+│       ├── sweep-step.ts              # Steps of factory-sweep.yml: clear stuck claims, alarm
 │       ├── step.ts                    # Runner helpers the step CLIs share: env, outputs, summary, git (GIT_BIN), client, comments.md
 │       └── workflows.test.ts          # Guards read off the workflow files: no ${{ }} in run:, gate first, queued concurrency
 │
@@ -71,6 +74,7 @@ NetCoreAngularApp.Template/
 │   │   ├── factory-agent-step.yml    # Factory: agent step on a test issue, by hand (scaffolding)
 │   │   ├── factory-implement.yml     # Factory: agent:implement label on an issue, draft PR by the App, hand-off to review
 │   │   ├── factory-review.yml        # Factory: agent:review label on an in-repo PR, cold review, fix commits, verdict
+│   │   ├── factory-sweep.yml         # Factory: daily sweep of stuck claims, failed runs and silent crons (factory:alarm)
 │   │   └── jekyll-gh-pages.yml       # Docs: GitHub Pages
 │   ├── pull_request_template.md
 │   └── ISSUE_TEMPLATE/               # Bug report, feature request templates
