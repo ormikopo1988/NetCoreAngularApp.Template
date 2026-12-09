@@ -188,6 +188,33 @@ describe("planClaim", () => {
       { kind: "removeLabel", label: "agent:blocked" },
     ]);
   });
+
+  test("the loop cap also clears agent:blocked: a human owns the issue, re-applying the trigger cannot retry", () => {
+    const earlier = [1, 2, 3].map((n) => ({ author: RUN.botLogin, body: `<!-- factory:tracer -->\nrun ${n}` }));
+
+    const decision = planClaim(issue({ labels: ["agent:tracer", "agent:blocked"], comments: earlier }), RUN);
+
+    assert.equal(decision.outcome, "cap");
+    assert.deepEqual(decision.actions.slice(0, 3), [
+      { kind: "removeLabel", label: "agent:tracer" },
+      { kind: "removeLabel", label: "agent:blocked" },
+      { kind: "addLabel", label: "needs-a-human" },
+    ]);
+  });
+
+  test("an outsider-edit refusal also clears agent:blocked", () => {
+    const decision = planClaim(
+      issue({ labels: ["agent:tracer", "agent:blocked"], edits: [{ editorId: 999, at: "2026-12-08T10:05:00Z" }] }),
+      RUN,
+    );
+
+    assert.equal(decision.outcome, "refuse");
+    assert.deepEqual(decision.actions.slice(0, 3), [
+      { kind: "removeLabel", label: "agent:tracer" },
+      { kind: "removeLabel", label: "agent:blocked" },
+      { kind: "addLabel", label: "needs-a-human" },
+    ]);
+  });
 });
 
 describe("planClaim, review task (spec §5 Review)", () => {
