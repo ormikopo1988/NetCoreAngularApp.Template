@@ -46,7 +46,8 @@ const runs: MutationSummary["runs"] = [];
 for (const run of plan.runs) {
   const runDir = join(outDir, projectName(run.project));
   console.log(`::group::Stryker.NET: ${run.project} (${run.mutate === "all" ? "all files: its tests changed" : run.mutate.join(", ")})`);
-  const result = spawnSync("dotnet", strykerArgs(run, runDir), { cwd: join(root, run.testProject), stdio: "inherit" });
+  // Absolute path in CI (DOTNET_BIN), as for git: no lookup through PATH.
+  const result = spawnSync(process.env["DOTNET_BIN"] ?? "dotnet", strykerArgs(run, runDir), { cwd: join(root, run.testProject), stdio: "inherit" });
   console.log("::endgroup::");
   const reportFile = join(runDir, "reports", "mutation-report.json");
   if (result.status !== 0 || !existsSync(reportFile)) {

@@ -200,7 +200,7 @@ jobs:
           BASE_SHA: ${{ needs.claim.outputs.base-sha }}
         run: |
           dotnet tool restore
-          GIT_BIN="$(command -v git)" node scripts/factory/mutation-step.ts "$BASE_SHA" "$RUNNER_TEMP/mutation"
+          GIT_BIN="$(command -v git)" DOTNET_BIN="$(command -v dotnet)" node scripts/factory/mutation-step.ts "$BASE_SHA" "$RUNNER_TEMP/mutation"
 
       - name: Upload mutation report
         uses: actions/upload-artifact@v4

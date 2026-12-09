@@ -137,6 +137,7 @@ interface ReportMutant {
   location?: Span;
 }
 
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const slashes = (path: string): string => path.replaceAll("\\", "/");
 const lines = (span: Span | undefined): [number, number] | undefined => {
   const first = Number(span?.start?.line);
@@ -189,7 +190,7 @@ export function readReport(report: unknown, run: MutationRun, root: string, touc
       if (m.status !== "Survived" || span === undefined || !(overlaps(touched, path, span) || (testsChanged && counts(m)))) {
         return [];
       }
-      return [{ path, line: span[0], endLine: span[1], mutator: String(m.mutatorName ?? ""), replacement: String(m.replacement ?? "") }];
+      return [{ path, line: span[0], endLine: span[1], mutator: text(m.mutatorName), replacement: text(m.replacement) }];
     }),
   );
   const notMutated = run.files.flatMap((path): NotMutated[] => {
