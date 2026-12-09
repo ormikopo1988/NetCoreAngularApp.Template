@@ -96,7 +96,7 @@ NetCoreAngularApp.Template/
 │
 ├── NetCoreAngularApp.Template.sln     # Visual Studio solution
 ├── global.json                        # .NET SDK version (10.0.100)
-├── .config/dotnet-tools.json          # Local .NET tools: dotnet-ef pinned at the EF Core runtime version
+├── .config/dotnet-tools.json          # Local .NET tools: dotnet-ef (EF Core runtime version), dotnet-stryker
 ├── Directory.Build.props              # Global build properties (net10.0, analyzers)
 ├── Directory.Build.targets            # Global build targets (format on Release build, Git hook install on restore)
 ├── Directory.Packages.props           # Centralized NuGet package versions
@@ -135,7 +135,7 @@ AppHost (Aspire Orchestrator)
 | File | Purpose |
 |------|---------|
 | `global.json` | Pins .NET SDK to 10.0.100 |
-| `.config/dotnet-tools.json` | Tool manifest: pins `dotnet-ef` to the EF Core runtime version; `dotnet tool restore` installs it |
+| `.config/dotnet-tools.json` | Tool manifest: pins `dotnet-ef` to the EF Core runtime version and `dotnet-stryker` (mutation on the diff); `dotnet tool restore` installs them |
 | `Directory.Build.props` | Sets TargetFramework (net10.0), enables nullable, treats warnings as errors |
 | `Directory.Packages.props` | Central package version management (45+ packages) |
 | `.editorconfig` | Code style and formatting rules |
