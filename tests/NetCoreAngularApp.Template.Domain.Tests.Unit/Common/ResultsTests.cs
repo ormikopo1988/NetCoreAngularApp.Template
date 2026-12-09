@@ -306,6 +306,7 @@ public class ResultsTests
         // Assert
         result.IsError.Should().BeTrue();
         result.Error.Should().BeSameAs(source.Error);
+        result.EventId.Should().Be(overrideEventId);
     }
 
     [Fact]
