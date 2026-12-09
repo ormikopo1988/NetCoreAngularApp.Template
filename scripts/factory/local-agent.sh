@@ -125,7 +125,7 @@ RUN npm install --prefix /opt/claude-code --ignore-scripts --no-audit --no-fund 
       "@anthropic-ai/claude-code-linux-x64@${CLAUDE_CODE}" \
  && ln -s /opt/claude-code/node_modules/@anthropic-ai/claude-code-linux-x64/claude /usr/local/bin/claude \
  && claude --version
-ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 NPM_CONFIG_UPDATE_NOTIFIER=false
 RUN mkdir /factory /work && chown node:node /factory /work
 USER node
 WORKDIR /work

@@ -59,6 +59,10 @@ cd src/NetCoreAngularApp.Template.Client && npm run format
 # Angular tests in watch mode (opens Chrome)
 cd src/NetCoreAngularApp.Template.Client && npm test
 
+# Factory: run a task's agent step locally in Docker (copy of HEAD, no remote, model token only)
+gh run download <run id> -n agent-inputs -D /tmp/inputs
+CLAUDE_CODE_OAUTH_TOKEN=... scripts/factory/local-agent.sh implement /tmp/inputs [--prompt my-prompt.md]
+
 # EF Core migrations (from repo root)
 dotnet tool restore   # dotnet-ef pinned in .config/dotnet-tools.json
 dotnet ef migrations add <Name> --project src/NetCoreAngularApp.Template.Migrations --startup-project src/NetCoreAngularApp.Template.Api
