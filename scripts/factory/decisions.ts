@@ -49,6 +49,24 @@ export function senderGate(facts: SenderFacts, trustedIds: string, appBotId: str
   return people.go || !handoff ? people : { go: true };
 }
 
+/**
+ * Spec §6 item 10: a schedule event has no sender; it runs as the repository, and only from the default branch's
+ * workflow file, so it goes. Every other event is judged by its sender (senderGate); one without a sender is refused.
+ */
+export function eventGate(
+  eventName: string,
+  facts: SenderFacts | undefined,
+  trustedIds: string,
+  appBotId: string,
+): GateDecision {
+  if (eventName === "schedule") {
+    return { go: true };
+  }
+  return facts === undefined
+    ? { go: false, reason: `the ${eventName} event has no sender` }
+    : senderGate(facts, trustedIds, appBotId);
+}
+
 /** The tasks the factory runs; each is started by the label `agent:<task>`. */
 export type Task = "tracer" | "review" | "implement";
 
