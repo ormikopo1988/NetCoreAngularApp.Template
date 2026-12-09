@@ -142,6 +142,15 @@ jobs:
           transcript-name: review-${{ github.event.pull_request.number }}-${{ github.run_id }}
           commit-required: 'false'
 
+      # DRILL (#88 proof on test PR #103, never merged): a commit planted after the agent step, as if the agent made it.
+      - name: Drill (planted commit)
+        env:
+          DRILL_PATH: .github/factory-drill.txt
+        run: |
+          echo "factory drill #88" > "$DRILL_PATH"
+          git add "$DRILL_PATH"
+          git -c core.hooksPath=/dev/null commit -m "drill: planted commit on $DRILL_PATH"
+
       # All the publish job takes from this machine: the fix commits as a bundle (none: no file) and the answer.
       - name: Bundle fix commits and answer
         env:
