@@ -98,7 +98,7 @@ jobs:
 
       # Proof drill (#30): with repository variable FACTORY_DRILL=protected-push (admin only), plant a commit on a
       # protected path after the agent step, whose own check would refuse it first; the push step must refuse it.
-      # Delete the variable after the proof.
+      # Scaffolding: this step and the variable go once the proof is recorded (decided, #30).
       - name: Drill (protected-path commit)
         if: steps.claim.outputs.claimed == 'true' && steps.answer.outputs.status == 'done' && vars.FACTORY_DRILL == 'protected-push'
         run: |
