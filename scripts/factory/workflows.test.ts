@@ -172,8 +172,12 @@ describe("factory workflows", () => {
       assert.equal(after.length, 1, "one job follows the agent job");
       const job = after[0]?.text ?? "";
       assert.match(job, /uses: actions\/create-github-app-token@/, "it holds the App token");
-      const checkoutAt = job.search(/uses: actions\/checkout@[^\n]*\n {8}with:\n {10}ref: \$\{\{ needs\.claim\.outputs\.start-sha \}\}/);
-      assert.ok(checkoutAt >= 0, "it checks out the commit the agent started from (needs.claim.outputs.start-sha)");
+      // The fallback is a SHA from the event, for a claim job that failed before it read start-sha: the release
+      // still needs scripts to run, and the event's default ref (a PR's merge ref) may not exist.
+      const checkoutAt = job.search(
+        /uses: actions\/checkout@[^\n]*\n {8}with:\n {10}ref: \$\{\{ needs\.claim\.outputs\.start-sha \|\| github\.(?:sha|event\.pull_request\.head\.sha) \}\}\n/,
+      );
+      assert.ok(checkoutAt >= 0, "it checks out the commit the agent started from (needs.claim.outputs.start-sha), else the event's SHA");
       assert.ok(checkoutAt < job.indexOf("node scripts/factory/"), "the checkout comes before any factory script");
       for (const path of job.match(/^ {10}path: .*$/gm) ?? []) {
         assert.match(path, /path: \$\{\{ runner\.temp \}\}\//, "artifacts land outside the work tree");

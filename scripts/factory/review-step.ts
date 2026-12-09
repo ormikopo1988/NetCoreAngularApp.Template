@@ -4,8 +4,8 @@
 //   node scripts/factory/review-step.ts claim    claim, skip, refuse (outsider edit) or loop cap; outputs claimed,
 //                                                head-ref, base-ref. Needs GH_TOKEN, BOT_LOGIN, FACTORY_TRUSTED_IDS
 //   node scripts/factory/review-step.ts inputs   input files for the agent (diff, base standards, linked issue,
-//                                                trusted comments) and the answer schema; outputs input-dir,
-//                                                schema-file, start-sha, base-sha. Needs GH_TOKEN, FACTORY_TRUSTED_IDS, BASE_REF, GIT_BIN
+//                                                trusted comments) in RUNNER_TEMP/factory-input, the answer schema in
+//                                                RUNNER_TEMP/factory-review.schema.json; outputs start-sha, base-sha. Needs GH_TOKEN, FACTORY_TRUSTED_IDS, BASE_REF, GIT_BIN
 //   node scripts/factory/review-step.ts post     re-checks output.json, posts the verdict as a COMMENT review with
 //                                                inline comments, then marks the PR ready. Needs GH_TOKEN, BASE_SHA,
 //                                                START_SHA, HEAD_SHA (the agent's last commit, or START_SHA),
@@ -29,7 +29,7 @@ import {
   readTextHistory,
 } from "./github.ts";
 import { linkedIssue, parseReviewAnswer, planReview, reviewSchema, specFile, standardsRules } from "./review.ts";
-import { client, commentsFile, env, fail, git, jobStatus, output, runUrl, summary } from "./step.ts";
+import { client, commentsFile, env, fail, git, output, releaseStatus, runUrl, summary } from "./step.ts";
 
 const event = JSON.parse(readFileSync(env("GITHUB_EVENT_PATH"), "utf8")) as { pull_request: { number: number } };
 const prNumber = event.pull_request.number;
@@ -113,8 +113,6 @@ async function inputs(): Promise<void> {
   // Outside the input folder: the agent step reads it before the agent starts.
   const schemaFile = join(env("RUNNER_TEMP"), "factory-review.schema.json");
   writeFileSync(schemaFile, `${JSON.stringify(reviewSchema(rules), null, 2)}\n`);
-  output("input-dir", inputDir);
-  output("schema-file", schemaFile);
   output("start-sha", git("rev-parse", "HEAD").trim());
   output("base-sha", baseSha);
   summary(
@@ -170,7 +168,7 @@ switch (command) {
     await post();
     break;
   case "release": {
-    const status = jobStatus();
+    const status = releaseStatus();
     summary(`release: job ${status}`);
     await applyActions(client(), prNumber, planRelease(status, currentRun()));
     break;

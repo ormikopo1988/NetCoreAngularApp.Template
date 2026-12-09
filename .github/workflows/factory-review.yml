@@ -172,12 +172,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      # always() on the steps the release needs: it runs after a failed or cancelled agent job too.
+      # always() on the steps the release needs: it runs after a failed or cancelled agent job too. The head SHA
+      # from the event when claim failed before reading start-sha (the PR's merge ref may not exist).
       - name: Checkout start commit
         if: always()
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.claim.outputs.start-sha }}
+          ref: ${{ needs.claim.outputs.start-sha || github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
 

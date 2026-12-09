@@ -336,7 +336,7 @@ describe("bundleHead (#88: the agent job's commits reach the token job as a bund
   const sha = "0123456789abcdef0123456789abcdef01234567";
 
   test("is the bundle's one head", () => {
-    assert.deepEqual(bundleHead(`${sha} HEAD\n`), { ok: true, sha, ref: "HEAD" });
+    assert.deepEqual(bundleHead(`${sha} HEAD\n`), { ok: true, sha });
   });
 
   test("refuses a bundle with no head", () => {
@@ -349,6 +349,11 @@ describe("bundleHead (#88: the agent job's commits reach the token job as a bund
 
   test("refuses a head that is not a full commit id", () => {
     assert.deepEqual(bundleHead("main HEAD\n"), { ok: false, reason: "the bundle head 'main' is not a full commit id" });
+  });
+
+  test("refuses any ref but HEAD: the name comes from the agent's machine and goes into a fetch refspec", () => {
+    assert.deepEqual(bundleHead(`${sha} +refs/heads/main\n`), { ok: false, reason: "the bundle head is '+refs/heads/main', want HEAD" });
+    assert.deepEqual(bundleHead(`${sha} --upload-pack=x\n`), { ok: false, reason: "the bundle head is '--upload-pack=x', want HEAD" });
   });
 });
 

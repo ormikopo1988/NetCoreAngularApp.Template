@@ -289,10 +289,11 @@ export function protectedPaths(changed: readonly string[]): string[] {
 }
 
 /**
- * #88: the tip to push, from `git bundle list-heads` of the agent job's bundle. Exactly one head: the token job
- * pushes one branch, so a second ref in the bundle is refused, not chosen between.
+ * #88: the tip to push, from `git bundle list-heads` of the agent job's bundle. Exactly one head, named HEAD (the
+ * agent job bundles `<start>..HEAD`): the token job pushes one branch, and fetches by a fixed name, never one
+ * written on the agent's machine.
  */
-export function bundleHead(listHeads: string): { ok: true; sha: string; ref: string } | { ok: false; reason: string } {
+export function bundleHead(listHeads: string): { ok: true; sha: string } | { ok: false; reason: string } {
   const heads = listHeads.split("\n").filter((line) => line.trim() !== "");
   if (heads.length !== 1) {
     return { ok: false, reason: `the bundle has ${heads.length} heads, want 1` };
@@ -301,7 +302,10 @@ export function bundleHead(listHeads: string): { ok: true; sha: string; ref: str
   if (!/^[0-9a-f]{40}$/.test(sha)) {
     return { ok: false, reason: `the bundle head '${sha}' is not a full commit id` };
   }
-  return { ok: true, sha, ref };
+  if (ref !== "HEAD") {
+    return { ok: false, reason: `the bundle head is '${ref}', want HEAD` };
+  }
+  return { ok: true, sha };
 }
 
 function globToRegExp(glob: string): RegExp {

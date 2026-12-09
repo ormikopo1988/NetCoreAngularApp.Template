@@ -3,7 +3,7 @@
 //
 //   node scripts/factory/implement-step.ts claim    claim, skip, refuse (outsider edit) or loop cap; output claimed.
 //                                                   Needs GH_TOKEN, BOT_LOGIN, FACTORY_TRUSTED_IDS
-//   node scripts/factory/implement-step.ts inputs   the issue and its trusted comments as input files; outputs input-dir,
+//   node scripts/factory/implement-step.ts inputs   the issue and its trusted comments as input files (RUNNER_TEMP/factory-input); outputs
 //                                                   start-sha, branch (the agent job creates it), title. Needs GH_TOKEN, GIT_BIN
 //   node scripts/factory/implement-step.ts answer   re-checks output.json; output status (done|blocked). Needs ANSWER_FILE
 //   node scripts/factory/implement-step.ts pr       opens the draft PR (Closes #n), output pr-number, then hands it to
@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { agentComments, planClaim, trigger, type Run } from "./decisions.ts";
 import { applyActions, createPullRequest, readComments, readIssue, readIssueText } from "./github.ts";
 import { parseImplementAnswer, planImplementRelease, pullRequest, type ImplementAnswer } from "./implement.ts";
-import { client, commentsFile, env, fail, git, jobStatus, output, runUrl, summary } from "./step.ts";
+import { client, commentsFile, env, fail, git, output, releaseStatus, runUrl, summary } from "./step.ts";
 
 const event = JSON.parse(readFileSync(env("GITHUB_EVENT_PATH"), "utf8")) as {
   issue: { number: number };
@@ -71,7 +71,6 @@ async function inputs(): Promise<void> {
   // Spec §5 outputs: a branch per run, so a retry never reuses an earlier run's commits. The agent job creates it
   // on its own checkout of start-sha; the push names it (#88).
   const branch = `agent/issue-${issueNumber}-${env("GITHUB_RUN_ID")}`;
-  output("input-dir", inputDir);
   output("start-sha", git("rev-parse", "HEAD").trim());
   output("branch", branch);
   // The title as read now, right after claim's edit check: the PR step uses it, not a later read (spec §6 item 4).
@@ -107,7 +106,7 @@ function parseJson(text: string): unknown {
 }
 
 async function release(): Promise<void> {
-  const status = jobStatus();
+  const status = releaseStatus();
   const answerFile = process.env["ANSWER_FILE"] ?? "";
   // Never throws: a missing or malformed answer must not stop the claim coming off.
   const parsed = answerFile !== "" && existsSync(answerFile) ? parseImplementAnswer(parseJson(readFileSync(answerFile, "utf8"))) : undefined;

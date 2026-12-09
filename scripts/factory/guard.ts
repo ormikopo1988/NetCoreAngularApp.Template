@@ -76,7 +76,7 @@ switch (command) {
       refuse(command, head.reason);
     }
     // Into a ref of its own, never the work tree: the scripts that run next are this checkout's.
-    const fetch = git("fetch", "--no-tags", "--no-write-fetch-head", file, `${head.ref}:refs/factory/agent`);
+    const fetch = git("fetch", "--no-tags", "--no-write-fetch-head", file, "HEAD:refs/factory/agent");
     if (fetch.status !== 0) {
       refuse(command, `cannot fetch the bundle: ${fetch.stderr.trim()}`);
     }
@@ -99,9 +99,7 @@ switch (command) {
     }
     const touched = protectedPaths(diff.stdout.split("\n").filter((path) => path !== ""));
     if (touched.length > 0) {
-      summary(`guard paths: push refused, protected paths changed (spec §6 item 8): ${touched.join(", ")}`);
-      console.log("::error::push refused: the commits change protected paths");
-      process.exit(1);
+      refuse(command, `protected paths changed (spec §6 item 8): ${touched.join(", ")}`);
     }
     summary(`guard paths: no protected path changed in ${base}..${head}`);
     break;

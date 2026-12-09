@@ -39,7 +39,7 @@ export function git(...args: string[]): string {
 }
 
 /** The run's status for the release: AGENT_RESULT (`needs.agent.result`) and JOB_STATUS (`job.status`), parsed at the edge. */
-export function jobStatus(): JobStatus {
+export function releaseStatus(): JobStatus {
   return runStatus(process.env["AGENT_RESULT"] ?? "", process.env["JOB_STATUS"] ?? "");
 }
 
