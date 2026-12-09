@@ -135,7 +135,7 @@
 ## Package Management
 
 - **NuGet**: Centralized version management via `Directory.Packages.props`
-- **npm**: Angular dependencies via `package.json` / `package-lock.json`
+- **npm**: Angular dependencies via `package.json` / `package-lock.json`; install scripts only through the `lavamoat.allowScripts` list in `package.json` (`@lavamoat/allow-scripts` 5.1.1, pinned)
 
 ## Authentication
 

@@ -21,11 +21,14 @@
   <!-- Same trigger as the SDK's RunNpmInstall (package.json newer than the lock, or no
        node_modules), but the no-save flag never writes package.json or package-lock.json.
        Hooks SDK internals (PreNpmInstallCheck, NpmInstallCheck, PackageJsonDirectory,
-       RunNpmInstall) as of Microsoft.VisualStudio.JavaScript.Sdk 1.0.1738743; recheck on SDK bumps. -->
+       RunNpmInstall) as of Microsoft.VisualStudio.JavaScript.Sdk 1.0.1738743; recheck on SDK bumps.
+       Install scripts never run from npm itself: allow-scripts runs only those allowed in
+       package.json "lavamoat.allowScripts", and fails on a package missing from that list. -->
   <Target Name="NpmInstallNoSave" BeforeTargets="RunNpmInstall" DependsOnTargets="PreNpmInstallCheck"
           Inputs="$(PackageJsonDirectory)\package.json" Outputs="$(NpmInstallCheck)">
     <Message Importance="high" Text="Restoring dependencies using npm install (no-save)..." />
-    <Exec WorkingDirectory="$(PackageJsonDirectory)" Command="npm install --no-save --no-audit --no-fund" />
+    <Exec WorkingDirectory="$(PackageJsonDirectory)" Command="npm install --no-save --ignore-scripts --no-audit --no-fund" />
+    <Exec WorkingDirectory="$(PackageJsonDirectory)" Command="npx --no-install allow-scripts run" />
     <Touch Files="$(NpmInstallCheck)" AlwaysCreate="true" />
   </Target>
 </Project>
