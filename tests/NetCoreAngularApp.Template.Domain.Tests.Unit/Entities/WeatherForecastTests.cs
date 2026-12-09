@@ -48,4 +48,20 @@ public class WeatherForecastTests
         // Assert
         isFreezing.Should().BeTrue();
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(30)]
+    public void IsFreezing_ShouldBeFalse_WhenTemperatureCIsZeroOrAbove(int temperatureC)
+    {
+        // Arrange
+        _sut.TemperatureC = temperatureC;
+
+        // Act
+        var isFreezing = _sut.IsFreezing;
+
+        // Assert
+        isFreezing.Should().BeFalse();
+    }
 }
