@@ -14,72 +14,18 @@
 // The sender check runs before these: scripts/factory/guard.ts sender. Issue number, base and branch come from the
 // event and the run id (spec §6 item 7), never from agent files.
 
-import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { agentComments, JOB_STATUSES, planClaim, trigger, type JobStatus, type Run } from "./decisions.ts";
-import { applyActions, createPullRequest, readComments, readIssue, readIssueText, type GitHubClient } from "./github.ts";
+import { agentComments, planClaim, trigger, type Run } from "./decisions.ts";
+import { applyActions, createPullRequest, readComments, readIssue, readIssueText } from "./github.ts";
 import { parseImplementAnswer, planImplementRelease, pullRequest, type ImplementAnswer } from "./implement.ts";
-
-function env(name: string): string {
-  const value = process.env[name];
-  if (value === undefined || value === "") {
-    throw new Error(`${name} is not set`);
-  }
-  return value;
-}
-
-function output(name: string, value: string): void {
-  appendFileSync(env("GITHUB_OUTPUT"), `${name}=${value}\n`);
-}
-
-function summary(line: string): void {
-  console.log(line);
-  appendFileSync(env("GITHUB_STEP_SUMMARY"), `${line}\n`);
-}
-
-function fail(line: string): never {
-  summary(line);
-  console.log(`::error::${line}`);
-  process.exit(1);
-}
-
-function git(...args: string[]): string {
-  // Absolute path (GIT_BIN): no lookup through PATH, which the agent shares.
-  const result = spawnSync(env("GIT_BIN"), args, { encoding: "utf8" });
-  if (result.status !== 0) {
-    throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
-  }
-  return result.stdout;
-}
-
-function jobStatus(): JobStatus {
-  const value = env("JOB_STATUS");
-  const status = JOB_STATUSES.find((s) => s === value);
-  if (status === undefined) {
-    throw new Error(`JOB_STATUS '${value}' is not one of ${JOB_STATUSES.join(", ")}`);
-  }
-  return status;
-}
+import { client, commentsFile, env, fail, git, jobStatus, output, runUrl, summary } from "./step.ts";
 
 const event = JSON.parse(readFileSync(env("GITHUB_EVENT_PATH"), "utf8")) as {
   issue: { number: number };
   repository: { default_branch: string };
 };
 const issueNumber = event.issue.number;
-
-function client(): GitHubClient {
-  return {
-    apiUrl: env("GITHUB_API_URL"),
-    graphqlUrl: env("GITHUB_GRAPHQL_URL"),
-    repo: env("GITHUB_REPOSITORY"),
-    token: env("GH_TOKEN"),
-  };
-}
-
-function runUrl(): string {
-  return `${env("GITHUB_SERVER_URL")}/${env("GITHUB_REPOSITORY")}/actions/runs/${env("GITHUB_RUN_ID")}`;
-}
 
 function currentRun(): Run {
   return {
@@ -120,7 +66,7 @@ async function inputs(): Promise<void> {
   const comments = agentComments(await readComments(gh, issueNumber));
   writeFileSync(
     join(inputDir, "comments.md"),
-    comments.length === 0 ? "No comments.\n" : comments.map((c) => `## Comment by @${c.author}\n\n${c.body}\n`).join("\n"),
+    commentsFile(comments),
   );
   // Spec §5 outputs: a branch per run, so a retry never reuses an earlier run's commits.
   const branch = `agent/issue-${issueNumber}-${env("GITHUB_RUN_ID")}`;
@@ -170,7 +116,8 @@ async function release(): Promise<void> {
     ...(parsed?.ok === true ? { answer: parsed.answer } : {}),
     ...(Number.isInteger(prNumber) && prNumber > 0 ? { prNumber } : {}),
   });
-  summary(`release: job ${status}${parsed?.ok === true ? `, answer ${parsed.answer.status}` : ""}`);
+  const answer = parsed?.ok === true ? parsed.answer.status : "none";
+  summary(`release: job ${status}, answer ${answer}`);
   await applyActions(client(), issueNumber, actions);
 }
 

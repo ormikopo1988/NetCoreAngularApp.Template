@@ -33,9 +33,12 @@ export function pullRequest(
   };
 }
 
-/** A GitHub closing keyword and its separator, then an issue reference: `#n`, `owner/repo#n` or an issues URL. */
-const CLOSING_REFERENCE =
-  /\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?)(:?\s+)(?:([\w.-]+\/[\w.-]+)?#(\d+)\b|https?:\/\/(\S+?\/(?:issues|pull)\/\d+)\b)/gi;
+/** A GitHub closing keyword (close, fix, resolve and their forms) and its separator. */
+const CLOSING_KEYWORD = String.raw`\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?)(:?\s+)`;
+/** ... then `#n` or `owner/repo#n`. */
+const CLOSING_NUMBER = new RegExp(String.raw`${CLOSING_KEYWORD}([\w.-]+\/[\w.-]+#|#)(\d+)\b`, "gi");
+/** ... then an issue or PR URL. */
+const CLOSING_URL = new RegExp(String.raw`${CLOSING_KEYWORD}https?:\/\/(\S+?\/(?:issues|pull)\/\d+)\b`, "gi");
 
 /**
  * Agent text in a PR body or comment: no HTML comment (it could hide text or forge a `<!-- factory:` marker),
@@ -44,12 +47,12 @@ const CLOSING_REFERENCE =
 export function defuse(text: string): string {
   return text
     .replaceAll("<!--", "&lt;!--")
-    .replace(CLOSING_REFERENCE, (_match, keyword: string, separator: string, repo: string | undefined, number: string | undefined, url: string | undefined) => {
-      if (url !== undefined) {
-        return `${keyword}${separator}${url} (link removed)`;
-      }
-      return `${keyword}${separator}${repo === undefined ? "" : `${repo} `}issue ${number ?? ""}`;
-    });
+    .replace(CLOSING_NUMBER, (_match, keyword: string, separator: string, reference: string, number: string) => {
+      // `o/r#` becomes `o/r `, `#` becomes nothing: `o/r issue 13`, `issue 12`.
+      const repo = reference.replace(/#$/, " ").trimStart();
+      return `${keyword}${separator}${repo}issue ${number}`;
+    })
+    .replace(CLOSING_URL, (_match, keyword: string, separator: string, url: string) => `${keyword}${separator}${url} (link removed)`);
 }
 
 /** The answer scripts/factory/schemas/implement.schema.json describes. */

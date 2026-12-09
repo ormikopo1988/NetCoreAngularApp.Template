@@ -55,6 +55,7 @@ NetCoreAngularApp.Template/
 │       ├── review.ts                  # Review decisions: standards rules, answer schema and check, linked spec, the COMMENT review
 │       ├── review.test.ts             # Their tests (node --test)
 │       ├── review-step.ts             # Steps of factory-review.yml: claim, inputs, post verdict and ready, release
+│       ├── step.ts                    # Runner helpers the step CLIs share: env, outputs, summary, git (GIT_BIN), client, comments.md
 │       └── workflows.test.ts          # Guards read off the workflow files: no ${{ }} in run:, gate first, queued concurrency
 │
 ├── .githooks/
