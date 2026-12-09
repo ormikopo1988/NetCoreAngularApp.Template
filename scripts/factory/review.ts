@@ -2,6 +2,7 @@
 // I/O. scripts/factory/review-step.ts reads GitHub and git and carries these out.
 
 import { gate, marker } from "./decisions.ts";
+import { mutationSection, type MutationResult } from "./mutation.ts";
 
 /** The list at the end of docs/standards.md: rules still to build, not rules to cite. */
 const NOT_A_RULE = "Checks to build";
@@ -146,6 +147,8 @@ export interface ReviewContext {
   runUrl: string;
   /** `git log --oneline` lines of the fix commits pushed by this run. */
   fixCommits: string[];
+  /** Mutation on the diff (spec §4, #35): its section and inline comments; absent, no section. */
+  mutation?: MutationResult;
 }
 
 /**
@@ -155,11 +158,15 @@ export interface ReviewContext {
  */
 export function planReview(answer: ReviewAnswer, diff: string, context: ReviewContext): ReviewRequest {
   const hunks = newLineRanges(diff);
-  const inHunk = (f: Finding): boolean =>
-    (hunks.get(f.path) ?? []).some(([first, last]) => f.line >= first && f.line <= last);
+  const inHunk = (path: string, line: number): boolean =>
+    (hunks.get(path) ?? []).some(([first, last]) => line >= first && line <= last);
   const list = (items: string[]): string => (items.length === 0 ? "None." : items.map((item) => `- ${item}`).join("\n"));
+  const mutation =
+    context.mutation === undefined
+      ? { lines: [], comments: [] }
+      : mutationSection(context.mutation, context.headSha, inHunk);
   const findings = answer.findings.map(
-    (f) => `\`${f.path}:${f.line}\` (${f.rule}${inHunk(f) ? ", inline" : ""}): ${f.text}`,
+    (f) => `\`${f.path}:${f.line}\` (${f.rule}${inHunk(f.path, f.line) ? ", inline" : ""}): ${f.text}`,
   );
   const verdict = [
     `## Factory review: ${answer.verdict}`,
@@ -169,6 +176,7 @@ export function planReview(answer: ReviewAnswer, diff: string, context: ReviewCo
     "",
     list(findings),
     "",
+    ...mutation.lines,
     "### Rules wanted and not found",
     "",
     list(answer.rules_missing),
@@ -185,9 +193,10 @@ export function planReview(answer: ReviewAnswer, diff: string, context: ReviewCo
     event: "COMMENT",
     // The marker is the code's own; every other "<!--" came from the agent or a commit subject.
     body: `${marker("review", "verdict")}\n${defuse(verdict)}`,
-    comments: answer.findings
-      .filter(inHunk)
-      .map((f) => ({ path: f.path, line: f.line, side: "RIGHT", body: defuse(`**${f.rule}**: ${f.text}`) })),
+    comments: [
+      ...answer.findings.filter((f) => inHunk(f.path, f.line)).map((f) => ({ path: f.path, line: f.line, body: `**${f.rule}**: ${f.text}` })),
+      ...mutation.comments,
+    ].map((c) => ({ ...c, side: "RIGHT", body: defuse(c.body) })),
   };
 }
 
@@ -197,7 +206,7 @@ function defuse(text: string): string {
 }
 
 /** Per new path, the [first, last] new-file line ranges of each hunk (`@@ -a,b +c,d @@`): the lines GitHub can comment on. */
-function newLineRanges(diff: string): Map<string, [number, number][]> {
+export function newLineRanges(diff: string): Map<string, [number, number][]> {
   const ranges = new Map<string, [number, number][]>();
   let path: string | undefined;
   for (const line of diff.split(/\r?\n/)) {
