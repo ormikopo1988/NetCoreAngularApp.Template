@@ -79,7 +79,7 @@ Durations: laptop (Windows 11, Git Bash, Docker) in a fresh clone, 2026-12-07; c
 
 | # | Id | Command | Cold / warm / CI |
 | --- | --- | --- | --- |
-| 1 | `npmci` | `cd src/NetCoreAngularApp.Template.Client && npm ci --ignore-scripts --no-audit --no-fund` (npm 11; under npm 10 use `npx -y npm@11 ci ...`) | 160 s / 160 s / 11 s |
+| 1 | `npmci` | `cd src/NetCoreAngularApp.Template.Client && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install allow-scripts run` (npm 11; under npm 10 use `npx -y npm@11 ci ...`); `allow-scripts run` runs only allowed install scripts and fails on an unlisted one | 160 s / 160 s / 11 s |
 | 2 | `restore` | `dotnet restore ./NetCoreAngularApp.Template.sln` | 5 s / 3 s / 86 s ¹ |
 | 3 | `build` | `dotnet build ./NetCoreAngularApp.Template.sln -c Release --no-restore` | 144 s / 11 s / ¹ |
 | 4 | `test-unit` | `dotnet test tests/NetCoreAngularApp.Template.{Domain,Application,Api}.Tests.Unit -c Release --no-restore --no-build` (one call per project) | 13 s / 10 s / ¹ |
@@ -133,7 +133,7 @@ Leave the rest of this list alone unless the issue you are working on names the 
 | Angular build crashes with `TS500` `ENOENT` under `obj/Debug` | MSBuild output landed inside the client folder | Keep `BaseIntermediateOutputPath` in the `.esproj` (see Angular below) |
 | Integration tests fail before any test runs, Testcontainers cannot reach Docker | Docker is not running | Start Docker; unit tests (step 4) do not need it |
 | `npm run test:ci` cannot start the browser | No Chrome or Chromium installed | Install Chrome, or set `CHROME_BIN` to a Chromium binary |
-| `allow-scripts`: `allowlist needs update` | A new or bumped npm package has an install script that `lavamoat.allowScripts` in `package.json` does not list | `cd src/NetCoreAngularApp.Template.Client && npx allow-scripts auto` (adds it as `false`); allow (`true`, with `#version`) only a script the app needs. Never drop `--ignore-scripts` from an install |
+| `npmci` or `allow-scripts`: `dependencies without configuration` / `allowlist needs update` | A new or bumped npm package has an install script that `lavamoat.allowScripts` in `package.json` does not list. Fails only in CI: a platform-specific package (optional dependency) that your OS does not install | `cd src/NetCoreAngularApp.Template.Client && npx allow-scripts auto` (adds it as `false`; for a CI-only package add `"<path>": false` by hand, the path from the CI log); allow (`true`, with `#version`) only a script the app needs. Never drop `--ignore-scripts` or the client `.npmrc` |
 | `unit-tests`: `has no tests` | A new Application feature folder or Domain entity has no `*Tests.cs` file in its test folder | Add the first test the failure prints ([`docs/standards.md#every-unit-has-tests`](docs/standards.md#every-unit-has-tests)) |
 | `ef-pending`: `Changes have been made to the model since the last migration` | Model changed with no migration | Add one (`dotnet ef migrations add`, Other Commands) |
 | `dotnet ef` warns its version is older than the runtime | A global `dotnet-ef` ran, not the pinned one | `dotnet tool restore` |

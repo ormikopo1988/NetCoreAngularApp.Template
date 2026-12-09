@@ -1,10 +1,13 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using NetCoreAngularApp.Template.Application.Common.Models;
 
 namespace NetCoreAngularApp.Template.Application.Tests.Unit.Common.Models;
 
 public class PaginatedListTests
 {
+    // Init-only properties: each case builds its own list in Arrange.
+    private PaginatedList<int> _sut = null!;
+
     [Theory]
     [InlineData(1, 10, 25, true)]
     [InlineData(2, 10, 25, true)]
@@ -15,7 +18,7 @@ public class PaginatedListTests
         int page, int pageSize, int total, bool expected)
     {
         // Arrange
-        var list = new PaginatedList<int>
+        _sut = new PaginatedList<int>
         {
             Items = [],
             Page = page,
@@ -24,7 +27,7 @@ public class PaginatedListTests
         };
 
         // Act
-        var hasNextPage = list.HasNextPage;
+        var hasNextPage = _sut.HasNextPage;
 
         // Assert
         hasNextPage.Should().Be(expected);

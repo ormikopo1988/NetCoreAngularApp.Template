@@ -152,7 +152,7 @@ check_clean() {
 
 # --- fix lines: one per check, printed after its failure ---
 
-NPM_CI="cd $CLIENT && npm ci --ignore-scripts --no-audit --no-fund  (needs npm 11; under npm 10: npx -y npm@11 ci --ignore-scripts --no-audit --no-fund)"
+NPM_CI="cd $CLIENT && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install allow-scripts run  (needs npm 11; under npm 10: npx -y npm@11 ci ...)"
 
 fix_line() {
   local id="$1" log="$2"

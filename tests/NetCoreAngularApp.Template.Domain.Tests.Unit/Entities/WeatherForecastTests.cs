@@ -1,10 +1,12 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using NetCoreAngularApp.Template.Domain.Entities;
 
 namespace NetCoreAngularApp.Template.Domain.Tests.Unit.Entities;
 
 public class WeatherForecastTests
 {
+    private readonly WeatherForecast _sut = new();
+
     [Theory]
     [InlineData(0, 32)]
     [InlineData(100, 211)]
@@ -12,10 +14,10 @@ public class WeatherForecastTests
         int temperatureC, int expectedTemperatureF)
     {
         // Arrange
-        var forecast = new WeatherForecast { TemperatureC = temperatureC };
+        _sut.TemperatureC = temperatureC;
 
         // Act
-        var temperatureF = forecast.TemperatureF;
+        var temperatureF = _sut.TemperatureF;
 
         // Assert
         temperatureF.Should().Be(expectedTemperatureF);
@@ -25,12 +27,12 @@ public class WeatherForecastTests
     public void TemperatureF_ShouldFollowTemperatureC_WhenTemperatureCChanges()
     {
         // Arrange
-        var forecast = new WeatherForecast { TemperatureC = 0 };
+        _sut.TemperatureC = 0;
 
         // Act
-        forecast.TemperatureC = 100;
+        _sut.TemperatureC = 100;
 
         // Assert
-        forecast.TemperatureF.Should().Be(211);
+        _sut.TemperatureF.Should().Be(211);
     }
 }

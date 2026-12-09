@@ -48,7 +48,7 @@ fi
 if [ "${#client_files[@]}" -gt 0 ]; then
   prettier="$CLIENT/node_modules/.bin/prettier"
   if [ ! -x "$prettier" ]; then
-    fail "prettier" "run: cd $CLIENT && npm ci --ignore-scripts --no-audit --no-fund  ($CLIENT/node_modules is missing; needs npm 11, under npm 10: npx -y npm@11 ci --ignore-scripts --no-audit --no-fund)"
+    fail "prettier" "run: cd $CLIENT && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install allow-scripts run  ($CLIENT/node_modules is missing; needs npm 11, under npm 10: npx -y npm@11 ci --ignore-scripts --no-audit --no-fund)"
   elif ! (cd "$CLIENT" && node_modules/.bin/prettier --check --ignore-unknown -- "${client_files[@]}"); then
     fail "prettier" "run: cd $CLIENT && npm run format"
   fi

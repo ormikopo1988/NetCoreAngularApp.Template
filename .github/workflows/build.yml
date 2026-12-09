@@ -96,9 +96,10 @@ jobs:
           cache-dependency-path: src/NetCoreAngularApp.Template.Client/package-lock.json
 
       # npm ci fails if package-lock.json is out of sync with package.json and never rewrites it.
-      # --ignore-scripts: no dependency lifecycle scripts in CI (Sonar S6505); the client needs none.
+      # --ignore-scripts: npm runs no lifecycle scripts (Sonar S6505); allow-scripts then runs only those
+      # allowed in package.json lavamoat.allowScripts and fails on an installed package missing from it.
       - name: Install frontend dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund && npx --no-install allow-scripts run
         working-directory: src/NetCoreAngularApp.Template.Client
 
       # Sonar wraps the umbrella's build: begin before it, coverage and end after it.
