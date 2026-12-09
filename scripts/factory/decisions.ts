@@ -150,8 +150,7 @@ export function planClaim(issue: IssueSnapshot, run: Run): ClaimDecision {
       outcome: "cap",
       reason: `loop cap ${cap} reached`,
       actions: [
-        { kind: "removeLabel", label: trigger(run.task) },
-        { kind: "addLabel", label: NEEDS_A_HUMAN },
+        ...handToHuman(issue, run),
         {
           kind: "comment",
           body: `${marker(run.task, "cap")}\nFactory ${run.task} stopped: this ${SUBJECTS[run.task]} already had ${cap} ${run.task} runs (the cap). A human takes it from here: ${run.runUrl}`,
@@ -159,15 +158,14 @@ export function planClaim(issue: IssueSnapshot, run: Run): ClaimDecision {
       ],
     };
   }
-  // Re-applying the trigger is how a human clears agent:blocked (spec §5 human re-entry).
-  const unblock: Action[] = issue.labels.includes(BLOCKED) ? [{ kind: "removeLabel", label: BLOCKED }] : [];
   return {
     outcome: "claim",
     reason: `run ${runNumber} of ${cap}`,
     actions: [
       { kind: "addLabel", label: IN_PROGRESS },
       { kind: "removeLabel", label: trigger(run.task) },
-      ...unblock,
+      // Re-applying the trigger is how a human clears agent:blocked (spec §5 human re-entry).
+      ...unblock(issue),
       {
         kind: "comment",
         body: `${marker(run.task)}\nFactory ${run.task} run ${runNumber} of ${cap} claimed this ${SUBJECTS[run.task]}: ${run.runUrl}`,
@@ -186,8 +184,7 @@ function outsiderEdit(issue: IssueSnapshot, run: Run): ClaimDecision | undefined
     outcome: "refuse",
     reason,
     actions: [
-      { kind: "removeLabel", label },
-      { kind: "addLabel", label: NEEDS_A_HUMAN },
+      ...handToHuman(issue, run),
       {
         kind: "comment",
         body: `${marker(run.task, "refused")}\nFactory ${run.task} refused: ${comment}. A trusted person reads the text and re-applies ${label} to run: ${run.runUrl}`,
@@ -209,6 +206,18 @@ function outsiderEdit(issue: IssueSnapshot, run: Run): ClaimDecision | undefined
     `issue text edited after the trigger by ${editor} at ${late.at}`,
     `the issue text was edited after ${label} was applied, by ${editor} at ${late.at}, who is not trusted`,
   );
+}
+
+function unblock(issue: IssueSnapshot): Action[] {
+  return issue.labels.includes(BLOCKED) ? [{ kind: "removeLabel", label: BLOCKED }] : [];
+}
+
+/**
+ * The cap and the outsider-edit refusal hand the subject to a human: the trigger and agent:blocked come off
+ * (re-applying the trigger cannot retry any more), needs-a-human goes on (#92).
+ */
+function handToHuman(issue: IssueSnapshot, run: Run): Action[] {
+  return [{ kind: "removeLabel", label: trigger(run.task) }, ...unblock(issue), { kind: "addLabel", label: NEEDS_A_HUMAN }];
 }
 
 /** Spec §5 loop cap: runs are counted from the App's own marked status comments; a forged marker does not count. */
