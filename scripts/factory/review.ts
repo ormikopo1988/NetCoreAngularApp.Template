@@ -2,7 +2,7 @@
 // I/O. scripts/factory/review-step.ts reads GitHub and git and carries these out.
 
 import { gate, marker } from "./decisions.ts";
-import { mutationSection, type MutationResult } from "./mutation.ts";
+import type { MutationResult, Survivor } from "./mutation.ts";
 
 /** The list at the end of docs/standards.md: rules still to build, not rules to cite. */
 const NOT_A_RULE = "Checks to build";
@@ -200,13 +200,72 @@ export function planReview(answer: ReviewAnswer, diff: string, context: ReviewCo
   };
 }
 
+/** Mutation list lines per kind in the body (the verdict stays under GitHub's 65536 characters), and inline comments. */
+const MAX_MUTATION_LISTED = 50;
+const MAX_MUTATION_INLINE = 30;
+const MAX_REPLACEMENT = 200;
+
+const short = (sha: string): string => sha.slice(0, 7);
+const clip = (text: string): string => (text.length > MAX_REPLACEMENT ? `${text.slice(0, MAX_REPLACEMENT)}…` : text);
+const capped = (items: string[]): string[] =>
+  items.length > MAX_MUTATION_LISTED
+    ? [...items.slice(0, MAX_MUTATION_LISTED), `- … and ${items.length - MAX_MUTATION_LISTED} more (the run's mutation-report artifact has all)`]
+    : items;
+
+/**
+ * The verdict's Mutation section and its inline comments (spec §4: survivors posted by review as comments, #35). A
+ * survivor is inline only on a line of a hunk of the commit the review is on, which is the mutated one unless fix
+ * commits came after it.
+ */
+function mutationSection(
+  result: MutationResult,
+  reviewedSha: string,
+  inHunk: (path: string, line: number) => boolean,
+): { lines: string[]; comments: { path: string; line: number; body: string }[] } {
+  if ("missing" in result) {
+    return { lines: ["### Mutation", "", `No result: ${result.missing}.`, ""], comments: [] };
+  }
+  const { summary } = result;
+  const sameCode = summary.head === reviewedSha;
+  const inline = (s: Survivor): boolean => sameCode && inHunk(s.path, s.line);
+  const runs = summary.runs.map((r) => `${r.project} ${r.outcome} (${r.detail})`).join("; ");
+  return {
+    lines: [
+      "### Mutation",
+      "",
+      `Stryker.NET on the diff since \`${short(summary.base)}\`, at \`${short(summary.head)}\`: ${summary.survivors.length} surviving mutant(s), ${summary.notMutated.length} file(s) not fully mutated. Runs: ${runs === "" ? "none (no C# change a unit-test project covers)" : runs}.`,
+      ...(sameCode ? [] : ["", `The fix commits came after this run: line numbers are those of \`${short(summary.head)}\`.`]),
+      ...(summary.survivors.length === 0
+        ? []
+        : [
+            "",
+            "Surviving mutants (the tests ran and none failed):",
+            "",
+            ...capped(summary.survivors.map((s) => `- \`${s.path}:${s.line}\`${inline(s) ? " (inline)" : ""}: ${s.mutator}, \`${clip(s.replacement)}\``)),
+          ]),
+      ...(summary.notMutated.length === 0
+        ? []
+        : ["", "Files not fully mutated:", "", ...capped(summary.notMutated.map((n) => `- \`${n.path}\`: ${n.reason}`))]),
+      "",
+    ],
+    comments: summary.survivors
+      .filter(inline)
+      .slice(0, MAX_MUTATION_INLINE)
+      .map((s) => ({
+        path: s.path,
+        line: s.line,
+        body: `**Mutation**: surviving mutant (${s.mutator}): \`${clip(s.replacement)}\`. The tests ran and none failed: an assertion is missing or too weak.`,
+      })),
+  };
+}
+
 /** No HTML comment from the agent survives: it could hide text or forge a `<!-- factory:` marker. */
 function defuse(text: string): string {
   return text.replaceAll("<!--", "&lt;!--");
 }
 
 /** Per new path, the [first, last] new-file line ranges of each hunk (`@@ -a,b +c,d @@`): the lines GitHub can comment on. */
-export function newLineRanges(diff: string): Map<string, [number, number][]> {
+function newLineRanges(diff: string): Map<string, [number, number][]> {
   const ranges = new Map<string, [number, number][]>();
   let path: string | undefined;
   for (const line of diff.split(/\r?\n/)) {

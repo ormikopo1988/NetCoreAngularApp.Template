@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { parseMutationSummary, planRuns, readReport, strykerArgs, unitPairs, type MutationRun } from "./mutation.ts";
+import { parseMutationSummary, planRuns, readReport, strykerArgs, touchedLines, unitPairs, type MutationRun } from "./mutation.ts";
 
 const DOMAIN = { project: "src/App.Domain", testProject: "tests/App.Domain.Tests.Unit" };
 const APPLICATION = { project: "src/App.Application", testProject: "tests/App.Application.Tests.Unit" };
@@ -67,67 +67,119 @@ describe("strykerArgs", () => {
   });
 });
 
+describe("touchedLines", () => {
+  test("takes each hunk's new lines, and for a deletion the lines on both sides of it", () => {
+    const diff = [
+      "+++ b/tests/T.cs",
+      "@@ -309 +308,0 @@ public class ResultsTests",
+      "-        result.EventId.Should().Be(overrideEventId);",
+      "+++ b/src/A.cs",
+      "@@ -10,0 +11,2 @@",
+      "+a",
+      "+b",
+      "@@ -20 +22 @@",
+      "-c",
+      "+d",
+    ].join("\n");
+
+    assert.deepEqual(
+      touchedLines(diff),
+      new Map([
+        ["tests/T.cs", [[308, 309]]],
+        ["src/A.cs", [[11, 12], [22, 22]]],
+      ]),
+    );
+  });
+});
+
 const ROOT = "C:\\repo";
-const mutant = (line: number, status: string, endLine = line): object => ({
+const mutant = (line: number, status: string, coveredBy?: string[], endLine = line): object => ({
   id: String(line),
   mutatorName: "Equality mutation",
   replacement: "Error == null",
   location: { start: { line, column: 5 }, end: { line: endLine, column: 9 } },
   status,
+  ...(coveredBy === undefined ? {} : { coveredBy }),
 });
-const report = (files: Record<string, object[]>): object => ({
+const win = (path: string): string => `${ROOT}\\${path.replaceAll("/", "\\")}`;
+const report = (files: Record<string, object[]>, tests: Record<string, { id: string; from: number; to: number }[]> = {}): object => ({
   schemaVersion: "2",
-  files: Object.fromEntries(Object.entries(files).map(([path, mutants]) => [`${ROOT}\\${path.replaceAll("/", "\\")}`, { mutants }])),
+  files: Object.fromEntries(Object.entries(files).map(([path, mutants]) => [win(path), { mutants }])),
+  testFiles: Object.fromEntries(
+    Object.entries(tests).map(([path, list]) => [
+      win(path),
+      { tests: list.map((t) => ({ id: t.id, name: t.id, location: { start: { line: t.from }, end: { line: t.to } } })) },
+    ]),
+  ),
 });
+const survivor = (path: string, line: number): object => ({ path, line, endLine: line, mutator: "Equality mutation", replacement: "Error == null" });
 
 describe("readReport", () => {
   const all = (files: string[] = []): MutationRun => ({ ...DOMAIN, mutate: "all", files });
-  const changed = new Map<string, [number, number][]>([["src/App.Domain/Common/Results.cs", [[10, 12]]]]);
+  const TESTS = "tests/App.Domain.Tests.Unit/Common/ResultsTests.cs";
+  const RESULTS = "src/App.Domain/Common/Results.cs";
 
-  test("after a test change, every survivor of the project is reported: the planted deleted assertion shows here", () => {
+  test("after a test change, a survivor counts when a test with a touched line covers it: the planted deleted assertion", () => {
     const result = readReport(
-      report({ "src/App.Domain/Common/Results.cs": [mutant(40, "Survived"), mutant(41, "Killed")], "src/App.Domain/Common/Result.cs": [mutant(7, "NoCoverage")] }),
+      report(
+        { [RESULTS]: [mutant(152, "Survived", ["override"]), mutant(40, "Survived", ["other"]), mutant(41, "Killed", ["override"])] },
+        { [TESTS]: [{ id: "override", from: 297, to: 310 }, { id: "other", from: 12, to: 22 }] },
+      ),
       all(),
       ROOT,
-      changed,
+      new Map([[TESTS, [[308, 309]]]]),
     );
 
-    assert.deepEqual(result.survivors, [
-      { path: "src/App.Domain/Common/Results.cs", line: 40, endLine: 40, mutator: "Equality mutation", replacement: "Error == null", status: "Survived" },
-      { path: "src/App.Domain/Common/Result.cs", line: 7, endLine: 7, mutator: "Equality mutation", replacement: "Error == null", status: "NoCoverage" },
-    ]);
+    assert.deepEqual(result.survivors, [survivor(RESULTS, 152)]);
   });
 
-  test("for a changed source file, only survivors on its changed lines", () => {
+  test("a survivor with no coverage data counts after a test change: nothing says which tests cover it", () => {
+    const result = readReport(report({ [RESULTS]: [mutant(7, "Survived")] }), all(), ROOT, new Map([[TESTS, [[1, 1]]]]));
+
+    assert.deepEqual(result.survivors, [survivor(RESULTS, 7)]);
+  });
+
+  test("for a changed source file, survivors on its touched lines only; NoCoverage is not a survivor", () => {
     const result = readReport(
-      report({ "src/App.Domain/Common/Results.cs": [mutant(5, "Survived"), mutant(9, "Survived", 10), mutant(20, "Survived")] }),
-      { ...DOMAIN, mutate: ["Common/Results.cs"], files: ["src/App.Domain/Common/Results.cs"] },
+      report({ [RESULTS]: [mutant(5, "Survived"), mutant(9, "Survived", [], 10), mutant(20, "Survived"), mutant(11, "NoCoverage")] }),
+      { ...DOMAIN, mutate: ["Common/Results.cs"], files: [RESULTS] },
       ROOT,
-      changed,
+      new Map([[RESULTS, [[10, 12]]]]),
     );
 
     assert.deepEqual(result.survivors.map((s) => s.line), [9]);
   });
 
-  test("names a changed file with no mutant Stryker could test, with the statuses it got", () => {
+  test("names a changed file Stryker could not mutate, or mutate fully, on its touched lines", () => {
+    const touched = new Map<string, [number, number][]>([
+      [RESULTS, [[10, 12]]],
+      ["src/App.Domain/Partial.cs", [[1, 9]]],
+      ["src/App.Domain/Comment.cs", [[50, 50]]],
+    ]);
     const result = readReport(
-      report({ "src/App.Domain/Common/Results.cs": [mutant(10, "CompileError"), mutant(11, "Ignored")], "src/App.Domain/IUser.cs": [] }),
-      all(["src/App.Domain/Common/Results.cs", "src/App.Domain/IUser.cs", "src/App.Domain/Gone.cs"]),
+      report({
+        [RESULTS]: [mutant(10, "CompileError"), mutant(11, "Ignored"), mutant(30, "Killed")],
+        "src/App.Domain/Partial.cs": [mutant(2, "Killed"), mutant(3, "CompileError"), mutant(4, "Survived")],
+        "src/App.Domain/Comment.cs": [mutant(2, "Killed")],
+        "src/App.Domain/IUser.cs": [],
+      }),
+      all([RESULTS, "src/App.Domain/Partial.cs", "src/App.Domain/Comment.cs", "src/App.Domain/IUser.cs", "src/App.Domain/Gone.cs"]),
       ROOT,
-      changed,
+      touched,
     );
 
     assert.deepEqual(result.notMutated, [
-      { path: "src/App.Domain/Common/Results.cs", reason: "no mutant Stryker could test (1 CompileError, 1 Ignored)" },
+      { path: RESULTS, reason: "no mutant on its changed lines could be tested (1 CompileError, 1 Ignored)" },
+      { path: "src/App.Domain/Partial.cs", reason: "1 of 3 mutants on its changed lines could not be tested (1 CompileError)" },
       { path: "src/App.Domain/IUser.cs", reason: "Stryker made no mutant in it" },
       { path: "src/App.Domain/Gone.cs", reason: "not in Stryker's report" },
     ]);
   });
 
   test("a report that is not Stryker's JSON names every changed file of the run", () => {
-    const result = readReport({ nope: true }, all(["src/App.Domain/Common/Results.cs"]), ROOT, changed);
+    const result = readReport({ nope: true }, all([RESULTS]), ROOT, new Map());
 
-    assert.deepEqual(result.notMutated, [{ path: "src/App.Domain/Common/Results.cs", reason: "Stryker's report could not be read" }]);
+    assert.deepEqual(result.notMutated, [{ path: RESULTS, reason: "Stryker's report could not be read" }]);
   });
 });
 
@@ -135,7 +187,7 @@ describe("parseMutationSummary", () => {
   const summary = {
     base: "abc",
     head: "def",
-    survivors: [{ path: "a.cs", line: 1, endLine: 2, mutator: "m", replacement: "r", status: "Survived" }],
+    survivors: [{ path: "a.cs", line: 1, endLine: 2, mutator: "m", replacement: "r" }],
     notMutated: [{ path: "b.cs", reason: "x" }],
     runs: [{ project: "src/App.Domain", outcome: "ok", detail: "1 survivor" }],
   };
@@ -147,7 +199,7 @@ describe("parseMutationSummary", () => {
   test("refuses anything else, naming the first problem", () => {
     assert.deepEqual(parseMutationSummary({ ...summary, survivors: [{ path: "a.cs" }] }), {
       ok: false,
-      reason: "survivor 1 is not {path, line, endLine, mutator, replacement, status}",
+      reason: "survivor 1 is not {path, line, endLine, mutator, replacement}",
     });
     assert.deepEqual(parseMutationSummary([]), { ok: false, reason: "the summary is not an object" });
   });

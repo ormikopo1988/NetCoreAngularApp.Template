@@ -1,5 +1,5 @@
 // Mutation on the diff (docs/factory/spec.md §4, §7 step 20, #35): which Stryker.NET runs a PR needs, and what its
-// reports say. Pure functions, no I/O; scripts/factory/mutation-step.ts runs Stryker, review-step.ts posts the result.
+// reports say. Pure functions, no I/O; scripts/factory/mutation-step.ts runs Stryker; review.ts renders the result.
 //
 // Stryker's own `--since` is not used: its libgit2 diff counted 128 untouched files as changed on a Windows clone,
 // and any changed non-C# file makes it test every mutant. The diff comes from git here, and Stryker gets `--mutate`.
@@ -23,14 +23,13 @@ export interface NotMutated {
   reason: string;
 }
 
+/** A mutant the tests ran against and none failed. */
 export interface Survivor {
   path: string;
   line: number;
   endLine: number;
   mutator: string;
   replacement: string;
-  /** Survived: tests ran and none failed. NoCoverage: no test ran it. */
-  status: "Survived" | "NoCoverage";
 }
 
 /** What mutation-step.ts writes and the review's publish job reads. */
@@ -61,8 +60,8 @@ const under = (folder: string, path: string): boolean => path.startsWith(`${fold
 /**
  * The runs for the changed C# files (`git diff --name-only`, deleted files left out). A changed source file is
  * mutated through its project's unit tests, alone; a changed unit-test file mutates its whole project, since any
- * mutant may have lost the assertion that killed it (the planted case: a deleted assertion). Changed source files
- * of a project with no unit-test project are named, not mutated.
+ * mutant its tests cover may have lost the assertion that killed it (readReport keeps only those). Changed source
+ * files of a project with no unit-test project are named, not mutated.
  */
 export function planRuns(changedFiles: readonly string[], pairs: readonly UnitPair[]): { runs: MutationRun[]; notMutated: NotMutated[] } {
   const files = changedFiles.filter((path) => path.endsWith(".cs") && !isGenerated(path));
@@ -96,55 +95,104 @@ export function strykerArgs(run: MutationRun, outputDir: string): string[] {
   ];
 }
 
-/** Stryker statuses of a mutant the tests ran against (or could have: NoCoverage). */
+/** Line ranges per path, new-file numbering. */
+export type LineRanges = ReadonlyMap<string, readonly (readonly [number, number])[]>;
+
+/**
+ * The lines a `git diff -U0` touches, per new path: each hunk's new lines, and for a hunk that only deletes, the two
+ * lines around the deletion (`+c,0` means after line c), so a deleted assertion still marks the test it was in.
+ */
+export function touchedLines(diff: string): Map<string, [number, number][]> {
+  const ranges = new Map<string, [number, number][]>();
+  let path: string | undefined;
+  for (const line of diff.split(/\r?\n/)) {
+    if (line.startsWith("+++ ")) {
+      path = line.startsWith("+++ b/") ? line.slice("+++ b/".length) : undefined;
+      continue;
+    }
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
+    if (hunk !== null && path !== undefined) {
+      const first = Number(hunk[1]);
+      const count = hunk[2] === undefined ? 1 : Number(hunk[2]);
+      ranges.set(path, [...(ranges.get(path) ?? []), count > 0 ? [first, first + count - 1] : [first, first + 1]]);
+    }
+  }
+  return ranges;
+}
+
+/** Statuses of a mutant the tests ran against; and of one that could not be tested though it should have been. */
 const TESTED = new Set(["Killed", "Survived", "Timeout", "NoCoverage"]);
+const UNTESTABLE = new Set(["CompileError", "RuntimeError"]);
+
+interface Span {
+  start?: { line?: unknown };
+  end?: { line?: unknown };
+}
 
 interface ReportMutant {
   mutatorName?: unknown;
   replacement?: unknown;
   status?: unknown;
-  location?: { start?: { line?: unknown }; end?: { line?: unknown } };
+  coveredBy?: unknown;
+  location?: Span;
 }
 
 const slashes = (path: string): string => path.replaceAll("\\", "/");
+const lines = (span: Span | undefined): [number, number] | undefined => {
+  const first = Number(span?.start?.line);
+  const last = Number(span?.end?.line ?? first);
+  return Number.isInteger(first) && Number.isInteger(last) ? [first, last] : undefined;
+};
+const overlaps = (ranges: LineRanges, path: string, span: [number, number] | undefined): boolean =>
+  span !== undefined && (ranges.get(path) ?? []).some(([from, to]) => span[0] <= to && span[1] >= from);
+const counted = (mutants: readonly ReportMutant[]): string => {
+  const counts = new Map<string, number>();
+  mutants.forEach((m) => counts.set(String(m.status), (counts.get(String(m.status)) ?? 0) + 1));
+  return [...counts].map(([status, n]) => `${n} ${status}`).join(", ");
+};
 
 /**
  * One run's Stryker JSON report (mutation-testing-elements schema): its survivors and which of `run.files` it could
- * not mutate. `root` is the repository folder the report's absolute paths start with; `changedLines` the new-file
- * line ranges of the diff (-U0).
+ * not mutate. `root` is the repository folder the report's absolute paths start with; `touched` the diff's lines
+ * (touchedLines). A survivor counts when it sits on a touched line of a changed source file, or when a test that
+ * covers it (`coveredBy`) has a touched line: the planted case, a deleted assertion. A survivor with no coverage data
+ * counts after any test change, since nothing says which tests cover it.
  */
-export function readReport(
-  report: unknown,
-  run: MutationRun,
-  root: string,
-  changedLines: ReadonlyMap<string, readonly (readonly [number, number])[]>,
-): { survivors: Survivor[]; notMutated: NotMutated[] } {
-  const changedFiles = run.files;
-  const files = (report as { files?: unknown } | null)?.files;
-  if (typeof files !== "object" || files === null) {
-    return { survivors: [], notMutated: changedFiles.map((path) => ({ path, reason: "Stryker's report could not be read" })) };
+export function readReport(report: unknown, run: MutationRun, root: string, touched: LineRanges): { survivors: Survivor[]; notMutated: NotMutated[] } {
+  const parsed = report as { files?: unknown; testFiles?: unknown } | null;
+  if (typeof parsed?.files !== "object" || parsed.files === null) {
+    return { survivors: [], notMutated: run.files.map((path) => ({ path, reason: "Stryker's report could not be read" })) };
   }
   const prefix = `${slashes(root).replace(/\/$/, "")}/`;
+  const relative = (path: string): string => (slashes(path).startsWith(prefix) ? slashes(path).slice(prefix.length) : slashes(path));
   const byPath = new Map(
-    Object.entries(files as Record<string, { mutants?: unknown }>).map(([path, file]) => [
-      slashes(path).startsWith(prefix) ? slashes(path).slice(prefix.length) : slashes(path),
+    Object.entries(parsed.files as Record<string, { mutants?: unknown }>).map(([path, file]) => [
+      relative(path),
       (Array.isArray(file.mutants) ? file.mutants : []) as ReportMutant[],
     ]),
   );
-  const onChangedLine = (path: string, first: number, last: number): boolean =>
-    run.mutate === "all" || (changedLines.get(path) ?? []).some(([from, to]) => first <= to && last >= from);
+  const testFiles = (typeof parsed.testFiles === "object" && parsed.testFiles !== null ? parsed.testFiles : {}) as Record<string, { tests?: unknown }>;
+  const changedTests = new Set(
+    Object.entries(testFiles).flatMap(([path, file]) =>
+      ((Array.isArray(file.tests) ? file.tests : []) as { id?: unknown; location?: Span }[])
+        .filter((test) => overlaps(touched, relative(path), lines(test.location)))
+        .map((test) => String(test.id)),
+    ),
+  );
+  const testsChanged = run.mutate === "all";
+  const counts = (m: ReportMutant): boolean =>
+    Array.isArray(m.coveredBy) ? m.coveredBy.some((id) => changedTests.has(String(id))) : true;
 
   const survivors = [...byPath].flatMap(([path, mutants]) =>
     mutants.flatMap((m): Survivor[] => {
-      const line = Number(m.location?.start?.line);
-      const endLine = Number(m.location?.end?.line ?? line);
-      if ((m.status !== "Survived" && m.status !== "NoCoverage") || !Number.isInteger(line) || !onChangedLine(path, line, endLine)) {
+      const span = lines(m.location);
+      if (m.status !== "Survived" || span === undefined || !(overlaps(touched, path, span) || (testsChanged && counts(m)))) {
         return [];
       }
-      return [{ path, line, endLine, mutator: String(m.mutatorName ?? ""), replacement: String(m.replacement ?? ""), status: m.status }];
+      return [{ path, line: span[0], endLine: span[1], mutator: String(m.mutatorName ?? ""), replacement: String(m.replacement ?? "") }];
     }),
   );
-  const notMutated = changedFiles.flatMap((path): NotMutated[] => {
+  const notMutated = run.files.flatMap((path): NotMutated[] => {
     const mutants = byPath.get(path);
     if (mutants === undefined) {
       return [{ path, reason: "not in Stryker's report" }];
@@ -152,80 +200,22 @@ export function readReport(
     if (mutants.length === 0) {
       return [{ path, reason: "Stryker made no mutant in it" }];
     }
-    if (mutants.some((m) => TESTED.has(String(m.status)))) {
-      return [];
+    const onTouched = mutants.filter((m) => overlaps(touched, path, lines(m.location)));
+    const tested = onTouched.filter((m) => TESTED.has(String(m.status)));
+    const untestable = onTouched.filter((m) => UNTESTABLE.has(String(m.status)));
+    if (onTouched.length > 0 && tested.length === 0) {
+      return [{ path, reason: `no mutant on its changed lines could be tested (${counted(onTouched)})` }];
     }
-    const counts = new Map<string, number>();
-    mutants.forEach((m) => counts.set(String(m.status), (counts.get(String(m.status)) ?? 0) + 1));
-    return [{ path, reason: `no mutant Stryker could test (${[...counts].map(([status, n]) => `${n} ${status}`).join(", ")})` }];
+    if (untestable.length > 0) {
+      return [{ path, reason: `${untestable.length} of ${onTouched.length} mutants on its changed lines could not be tested (${counted(untestable)})` }];
+    }
+    return [];
   });
   return { survivors, notMutated };
 }
 
 /** What the review's publish job has: the mutation job's summary, or why there is none. */
 export type MutationResult = { summary: MutationSummary } | { missing: string };
-
-/** Body lines per list: the verdict stays under GitHub's 65536 characters. */
-const MAX_LISTED = 50;
-/** Inline comments per review: the rest stay in the body. */
-const MAX_INLINE = 30;
-const MAX_REPLACEMENT = 200;
-
-const short = (sha: string): string => sha.slice(0, 7);
-const clip = (text: string): string => (text.length > MAX_REPLACEMENT ? `${text.slice(0, MAX_REPLACEMENT)}…` : text);
-const capped = (items: string[]): string[] =>
-  items.length > MAX_LISTED ? [...items.slice(0, MAX_LISTED), `- … and ${items.length - MAX_LISTED} more (the run's mutation-report artifact has all)`] : items;
-
-/**
- * The review's Mutation section and its inline comments (spec §4: survivors posted by review as comments). A
- * survivor is inline only on a line of a hunk of the commit the review is on, which is the mutated one unless fix
- * commits came after it.
- */
-export function mutationSection(
-  result: MutationResult,
-  reviewedSha: string,
-  inHunk: (path: string, line: number) => boolean,
-): { lines: string[]; comments: { path: string; line: number; body: string }[] } {
-  if ("missing" in result) {
-    return { lines: ["### Mutation", "", `No result: ${result.missing}.`, ""], comments: [] };
-  }
-  const { summary } = result;
-  const sameCode = summary.head === reviewedSha;
-  const inline = (s: Survivor): boolean => sameCode && inHunk(s.path, s.line);
-  const why = (s: Survivor): string => (s.status === "Survived" ? "the tests ran and none failed" : "no test runs this code");
-  const runs = summary.runs.map((r) => `${r.project} ${r.outcome} (${r.detail})`).join("; ");
-  return {
-    lines: [
-      "### Mutation",
-      "",
-      `Stryker.NET on the diff since \`${short(summary.base)}\`, at \`${short(summary.head)}\`: ${summary.survivors.length} surviving mutant(s), ${summary.notMutated.length} file(s) not mutated. Runs: ${runs === "" ? "none (no C# change a unit-test project covers)" : runs}.`,
-      ...(sameCode ? [] : ["", `The fix commits came after this run: line numbers are those of \`${short(summary.head)}\`.`]),
-      ...(summary.survivors.length === 0
-        ? []
-        : [
-            "",
-            "Surviving mutants:",
-            "",
-            ...capped(
-              summary.survivors.map(
-                (s) => `- \`${s.path}:${s.line}\`${inline(s) ? " (inline)" : ""}: ${s.mutator}, \`${clip(s.replacement)}\`; ${why(s)}`,
-              ),
-            ),
-          ]),
-      ...(summary.notMutated.length === 0
-        ? []
-        : ["", "Files not mutated:", "", ...capped(summary.notMutated.map((n) => `- \`${n.path}\`: ${n.reason}`))]),
-      "",
-    ],
-    comments: summary.survivors.filter(inline).slice(0, MAX_INLINE).map((s) => ({
-      path: s.path,
-      line: s.line,
-      body: `**Mutation**: surviving mutant (${s.mutator}): \`${clip(s.replacement)}\`. ${
-        s.status === "Survived" ? "The tests ran and none failed: an assertion is missing or too weak." : "No test runs this code."
-      }`,
-    })),
-  };
-}
 
 export type ParsedSummary = { ok: true; summary: MutationSummary } | { ok: false; reason: string };
 
@@ -244,13 +234,12 @@ export function parseMutationSummary(value: unknown): ParsedSummary {
     return Array.isArray(items) && items.length <= MAX_ITEMS ? items : undefined;
   };
   const isSurvivor = (s: unknown): boolean =>
-    hasOnly(s, ["path", "line", "endLine", "mutator", "replacement", "status"]) &&
+    hasOnly(s, ["path", "line", "endLine", "mutator", "replacement"]) &&
     isShortText(s["path"]) &&
     Number.isInteger(s["line"]) &&
     Number.isInteger(s["endLine"]) &&
     isShortText(s["mutator"]) &&
-    isShortText(s["replacement"]) &&
-    (s["status"] === "Survived" || s["status"] === "NoCoverage");
+    isShortText(s["replacement"]);
   const isNotMutated = (n: unknown): boolean => hasOnly(n, ["path", "reason"]) && isShortText(n["path"]) && isShortText(n["reason"]);
   const isRun = (r: unknown): boolean =>
     hasOnly(r, ["project", "outcome", "detail"]) && isShortText(r["project"]) && (r["outcome"] === "ok" || r["outcome"] === "failed") && isShortText(r["detail"]);
@@ -261,7 +250,7 @@ export function parseMutationSummary(value: unknown): ParsedSummary {
   const checks: [failed: boolean, reason: string][] = [
     [!isShortText(value["base"]) || !isShortText(value["head"]), "base and head are not commit names"],
     [survivors === undefined || notMutated === undefined || runs === undefined, `survivors, notMutated and runs are not lists of at most ${MAX_ITEMS}`],
-    [bad(survivors, isSurvivor) >= 0, `survivor ${bad(survivors, isSurvivor) + 1} is not {path, line, endLine, mutator, replacement, status}`],
+    [bad(survivors, isSurvivor) >= 0, `survivor ${bad(survivors, isSurvivor) + 1} is not {path, line, endLine, mutator, replacement}`],
     [bad(notMutated, isNotMutated) >= 0, `not-mutated file ${bad(notMutated, isNotMutated) + 1} is not {path, reason}`],
     [bad(runs, isRun) >= 0, `run ${bad(runs, isRun) + 1} is not {project, outcome, detail}`],
   ];
