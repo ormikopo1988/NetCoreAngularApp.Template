@@ -2,28 +2,30 @@
 # Inside the local agent container (scripts/factory/local-agent.sh, spec §7 step 19): what the agent-step
 # action (.github/actions/agent-step) does on the runner, on a copy of the repository.
 #
-#   bash /factory/in/entry.sh PROMPT_FILE SCHEMA_FILE INPUT_DIR COMMIT_REQUIRED
+#   bash /factory/in/entry.sh PROMPT_FILE SCHEMA_FILE INPUT_DIR COMMIT_REQUIRED BRANCH
 #
 # /factory/in holds repo.bundle, inputs/ and, with --prompt, prompt.md; results go to /factory/out.
 # Exit: the agent step's (0 passed, 1 failed), 2 set-up failure.
 
 set -euo pipefail
+# A failing set-up command exits 2, not its own code: 1 means the agent step failed.
+trap 'exit 2' ERR
 
-prompt_file="$1" schema_file="$2" input_dir="$3" commit_required="$4"
+prompt_file="$1" schema_file="$2" input_dir="$3" commit_required="$4" branch="$5"
 in=/factory/in
 out=/factory/out
 mkdir -p "$out"
 setup_failed() { echo "local agent: set-up failed: $*" >&2; exit 2; }
 
 # Spec §6 item 6: no GitHub credential of any kind came in.
-if env | grep -qE '^(GH_|GITHUB_)'; then
-  setup_failed "a GitHub variable is set: $(env | grep -oE '^(GH_|GITHUB_)[A-Z_]*' | tr '\n' ' ')"
-fi
+# grep reads all of env (no -q): an early exit could kill env and skip the check under pipefail.
+github_vars="$(env | grep -oE '^(GH_|GITHUB_)[A-Za-z0-9_]*' || true)"
+[ -z "$github_vars" ] || setup_failed "a GitHub variable is set: $(echo "$github_vars" | tr '\n' ' ')"
 
-# The copy, with no remote: the commit checked out on the host as branch local-agent, and main.
+# The copy, with no remote: the commit checked out on the host as BRANCH, and main.
 git init -q /work
 git fetch -q "$in/repo.bundle" HEAD || setup_failed "fetching the copy"
-git checkout -q -b local-agent FETCH_HEAD
+git checkout -q -b "$branch" FETCH_HEAD
 main_ref="$(git bundle list-heads "$in/repo.bundle" | awk '$2 != "HEAD" { print $2; exit }')"
 if [ -n "$main_ref" ]; then
   git fetch -q "$in/repo.bundle" "$main_ref:refs/heads/main" || setup_failed "fetching main"
@@ -49,6 +51,7 @@ export GITHUB_OUTPUT="$out/step-output.txt" GITHUB_STEP_SUMMARY="$out/summary.md
 : >"$GITHUB_STEP_SUMMARY"
 
 echo "local agent: running the agent step"
+trap - ERR
 status=0
 PROMPT_FILE="$prompt_file" SCHEMA_FILE="$schema_file" INPUT_DIR="$input_dir" OUT_DIR="$out" \
   CLAUDE_BIN="$(command -v claude)" GIT_BIN="$(command -v git)" COMMIT_REQUIRED="$commit_required" \

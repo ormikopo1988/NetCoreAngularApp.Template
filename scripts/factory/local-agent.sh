@@ -7,7 +7,8 @@
 #   TASK      implement | review | test (the prompt, schema and commit rule of that workflow's agent step)
 #   INPUTS    the input files: a run's agent-inputs artifact,
 #               gh run download <run id> -n agent-inputs -D <dir>
-#             or, for implement and test, a folder with issue.md and comments.md written by hand
+#             or, for implement and test, a folder with issue.md and comments.md written by hand (test:
+#             factory-agent-step.yml uploads no artifact)
 #   --prompt  try this prompt file instead of the task's prompt in the commit
 #   --out     where the results go (default: a new folder under the temp folder)
 #
@@ -16,7 +17,8 @@
 # setup-token`) from this shell. Uncommitted changes are not copied. The image pins .NET (global.json), the
 # Claude Code CLI (.github/actions/agent-step/action.yml) and gitleaks (scripts/check-secrets.sh) as the runner
 # does. Then `scripts/factory/agent-step.ts run`, the runner's own code: work pass, answer pass checked against
-# the schema, commit and clean-tree check.
+# the schema, commit and clean-tree check. The branch is agent/issue-<n>-local (n from issue.md's title), as
+# the implement prompt expects. Review: check out the PR's head commit first; main stands in for its base.
 #
 # Results in --out: the transcript (work.out, answer.out, *.err), output.json, summary.md, work.patch,
 # status.txt, and work.bundle when the agent committed (git fetch <out>/work.bundle HEAD:<branch>).
@@ -25,9 +27,10 @@
 # Exit: the agent step's (0 passed, 1 failed), 2 bad usage or set-up failure.
 
 set -euo pipefail
+# A failing set-up command exits 2, not its own code: 1 means the agent step failed.
+trap 'exit 2' ERR
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-cd "$ROOT"
 
 usage() { sed -n '2,/^[^#]/p' "${BASH_SOURCE[0]}" | sed -n 's/^# \{0,1\}//p'; }
 die() { echo "local-agent.sh: $*" >&2; exit 2; }
@@ -45,8 +48,21 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$task" ] && [ -n "$inputs" ] || { usage >&2; exit 2; }
+# Paths given relative to where the script was called from, before moving to the repository.
+[ -d "$inputs" ] || die "no input folder $inputs"
+inputs="$(cd "$inputs" && pwd)"
+if [ -n "$prompt_override" ]; then
+  [ -f "$prompt_override" ] || die "no prompt file $prompt_override"
+  prompt_override="$(cd "$(dirname "$prompt_override")" && pwd)/$(basename "$prompt_override")"
+fi
+if [ -n "$out" ]; then
+  mkdir -p "$out"
+  out="$(cd "$out" && pwd)"
+fi
+cd "$ROOT"
 
-# The runner's agent step for each task (checked against the workflows by local-agent.test.ts).
+# The runner's agent step for each task, one line each: local-agent.test.ts reads these lines and checks them
+# against the workflows.
 # schema=@inputs/<file>: made by the claim job, read from the downloaded artifact.
 # inputs_sub: where the input files sit in the agent-inputs artifact.
 case "$task" in
@@ -60,7 +76,6 @@ echo "task $task: the agent step of .github/workflows/$workflow"
 [ -d "$inputs/$inputs_sub" ] || die "no input folder $inputs/$inputs_sub"
 [ -f "$inputs/$inputs_sub/issue.md" ] || die "no issue.md in $inputs/$inputs_sub"
 case "$schema" in @inputs/*) [ -f "$inputs/${schema#@inputs/}" ] || die "no ${schema#@inputs/} in $inputs" ;; esac
-[ -z "$prompt_override" ] || [ -f "$prompt_override" ] || die "no prompt file $prompt_override"
 [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || die "CLAUDE_CODE_OAUTH_TOKEN is not set (claude setup-token)"
 docker info >/dev/null 2>&1 || die "Docker is not running"
 
@@ -85,7 +100,7 @@ main_ref=""
 for ref in refs/remotes/origin/main refs/heads/main; do
   if git rev-parse --verify --quiet "$ref" >/dev/null; then main_ref="$ref"; break; fi
 done
-git bundle create "$stage/in/repo.bundle" HEAD ${main_ref:+"$main_ref"} 2>/dev/null
+git bundle create -q "$stage/in/repo.bundle" HEAD ${main_ref:+"$main_ref"}
 cp -R "$inputs/." "$stage/in/inputs/"
 cp scripts/factory/local-agent-entry.sh "$stage/in/entry.sh"
 
@@ -101,6 +116,8 @@ case "$schema" in
 esac
 input_dir="/factory/in/inputs/$inputs_sub"
 input_dir="${input_dir%/.}"
+issue="$(sed -n '1s/.*(#\([0-9][0-9]*\))$/\1/p' "$inputs/$inputs_sub/issue.md")"
+branch="agent/issue-${issue:-0}-local"
 
 tag="factory-local-agent:sdk$dotnet_sdk-cli$claude_code-gitleaks$gitleaks"
 echo "image $tag"
@@ -133,9 +150,10 @@ DOCKERFILE
 
 # Spec §6 item 6: the model token is the only variable passed in (by name: its value stays off the command line).
 cid="$(MSYS_NO_PATHCONV=1 docker create --platform linux/amd64 -e CLAUDE_CODE_OAUTH_TOKEN "$tag" \
-  bash /factory/in/entry.sh "$prompt_file" "$schema_file" "$input_dir" "$commit_required")"
+  bash /factory/in/entry.sh "$prompt_file" "$schema_file" "$input_dir" "$commit_required" "$branch")"
 tar -C "$stage" -cf - in | MSYS_NO_PATHCONV=1 docker cp - "$cid:/factory"
 
+trap - ERR
 status=0
 MSYS_NO_PATHCONV=1 docker start --attach "$cid" || status=$?
 
