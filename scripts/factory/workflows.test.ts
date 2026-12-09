@@ -205,6 +205,14 @@ describe("factory workflows", () => {
     assert.match(read(".github/workflows/factory-review.yml"), /^ {10}FACTORY_APP_BOT_ID: \$\{\{ vars\.FACTORY_APP_BOT_ID \}\}$/m);
   });
 
+  test(".github/actions/agent-step/action.yml restores caches but never saves one from the agent's machine (#88)", () => {
+    const yaml = read(".github/actions/agent-step/action.yml");
+
+    assert.doesNotMatch(yaml, /uses: actions\/cache@|uses: actions\/cache\/save@/, "no cache save (actions/cache saves in its post step)");
+    assert.doesNotMatch(yaml, /^ {8}cache: /m, "no setup-* cache input (it saves in its post step)");
+    assert.match(yaml, /^ {8}package-manager-cache: false$/m, "setup-node's automatic cache is off");
+  });
+
   for (const file of factoryFiles) {
     test(`${file}: every checkout drops its credentials (spec §6 item 6)`, () => {
       const steps = read(file).split(/^\s*- /m);

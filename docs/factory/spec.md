@@ -186,7 +186,7 @@ Existing factory: `claude.yml` is gated to `author_association` OWNER/MEMBER/COL
 
 Known limits:
 
-- The agent and the App token run on different machines (#88). What still crosses from the agent's machine: the `agent-output` artifact (its commits as a verified bundle, path-checked, never checked out; `output.json`, re-checked as data); the transcript artifact (read by people only); and the npm cache the agent step's `setup-node` saves at job end when its key is new, which the agent could have changed and later runs restore (for `issues` events, in the default branch's scope). The agent-step test workflow (`factory-agent-step.yml`) still runs its agent in one job, next to a `GITHUB_TOKEN` with `issues: read` only.
+- The agent and the App token run on different machines (#88). What still crosses from the agent's machine: the `agent-output` artifact (its commits as a verified bundle, path-checked, never checked out; `output.json`, re-checked as data); and the transcript artifact (read by people only). The agent step restores the npm cache but never saves one (decided, #88): `actions/cache/restore` on `setup-node`'s key, so only caches trusted jobs saved are found (`build.yml`, per PR; none in the default branch's scope, so implement runs `npm ci` cold). The agent-step test workflow (`factory-agent-step.yml`) still runs its agent in one job, next to a `GITHUB_TOKEN` with `issues: read` only.
 - When `claim` fails after it claimed, the release relies on GitHub keeping the job outputs set before the failure (assumed, not yet seen in a run).
 - The agent step has open network egress.
 - Protected paths have one stop, the factory's own `guard.ts paths` before a push: GitHub offers no push ruleset on a public personal repository (§8).
