@@ -10,14 +10,11 @@ on:
       - LICENSE
       - README.md
 
+  # No path filter on pull requests: ruleset 8843559's code-scanning rule needs CodeQL results on every PR,
+  # doc-only ones included, or they merge only through the bypass (#95).
   pull_request:
     branches:
       - main
-    paths-ignore:
-      - .gitignore
-      - .dockerignore 
-      - LICENSE
-      - README.md
 
   schedule:
     - cron: '00 0 * * 1'
