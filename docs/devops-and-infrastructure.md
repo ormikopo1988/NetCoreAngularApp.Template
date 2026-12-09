@@ -48,7 +48,7 @@
 
 ### codeql.yml -- Security Scanning
 
-**Trigger**: Pull requests and pushes to `main`
+**Trigger**: every pull request to `main` (no path filter: ruleset 8843559's code-scanning rule needs CodeQL results to merge, doc-only PRs included), pushes to `main` except ones changing only `.gitignore`, `.dockerignore`, `LICENSE` or `README.md`, and weekly (Monday 00:00 UTC)
 **Purpose**: CodeQL analysis for C# code to detect security vulnerabilities
 
 ### factory-agent-step.yml -- Factory agent step test (scaffolding)

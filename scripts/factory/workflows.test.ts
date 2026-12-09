@@ -161,3 +161,13 @@ describe("factory workflows", () => {
     });
   }
 });
+
+describe("merge gate (ruleset code-scanning rule, #95)", () => {
+  test("CodeQL runs on every pull request: no path filter, so a doc-only factory PR still gets results to merge", () => {
+    const yaml = read(".github/workflows/codeql.yml");
+    const trigger = /^ {2}pull_request:\n((?: {4}.*\n|\n)*)/m.exec(yaml)?.[1];
+
+    assert.ok(trigger !== undefined, "codeql.yml has a pull_request trigger");
+    assert.doesNotMatch(trigger, /paths(-ignore)?:/);
+  });
+});
