@@ -146,6 +146,12 @@ dotnet sonarscanner end /d:sonar.token="{yourSonarToken}"
 
 * The solution can also be run using .NET Aspire, by setting the `NetCoreAngularApp.Template.AppHost` project as startup project and running it.
 
+### Health checks
+
+* `/health`: readiness, all health checks must pass (includes PostgreSQL connectivity)
+* `/alive`: liveness, only checks tagged `live`
+* Both endpoints are mapped only in the Development environment (`app.Environment.IsDevelopment()` in `src/NetCoreAngularApp.Template.ServiceDefaults/Extensions.cs`), so they are not reachable in a deployed Azure environment
+
 ## DevOps (CI/CD/IaC)
 
 ### Continuous Integration and Continuous Deployment (CI/CD)
