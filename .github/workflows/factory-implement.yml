@@ -96,16 +96,6 @@ jobs:
           ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
         run: node scripts/factory/implement-step.ts answer
 
-      # Proof drill (#30): with repository variable FACTORY_DRILL=protected-push (admin only), plant a commit on a
-      # protected path after the agent step, whose own check would refuse it first; the push step must refuse it.
-      # Scaffolding: this step and the variable go once the proof is recorded (decided, #30).
-      - name: Drill (protected-path commit)
-        if: steps.claim.outputs.claimed == 'true' && steps.answer.outputs.status == 'done' && vars.FACTORY_DRILL == 'protected-push'
-        run: |
-          echo "planted by the protected-push drill" > .github/factory-drill.txt
-          git add .github/factory-drill.txt
-          git -c core.hooksPath=/dev/null commit -m "chore: protected-push drill (must be refused)"
-
       # Spec §6 item 8: the run's commits (start-sha..HEAD) change no protected path. A new branch per run, never
       # forced.
       - name: Push branch
