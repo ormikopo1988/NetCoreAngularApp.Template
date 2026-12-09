@@ -39,8 +39,11 @@ public class WeatherForecastService : IWeatherForecastService
 
         try
         {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
             var query = _applicationDbContext
                 .WeatherForecasts
+                .Where(f => f.Date >= today)
                 .AsQueryable();
 
             totalCount = await query.CountAsync(ct);
