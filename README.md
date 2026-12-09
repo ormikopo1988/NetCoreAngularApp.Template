@@ -89,6 +89,7 @@ dotnet ef database drop --project src\\NetCoreAngularApp.Template.Migrations --s
     * `NetCoreAngularApp.Template.Infrastructure`: A .NET 10 library project that contains classes for accessing external resources, such as file systems, web services, identity, and so on. These classes should be based on interfaces defined within the application layer.
     * `NetCoreAngularApp.Template.Persistence`: A .NET 10 library project that contains the EF Core entity configurations and data access specific code. It also contains the logic for the app database seeding.
     * `NetCoreAngularApp.Template.Migrations`: A .NET 10 library project that contains the Entity Framework migrations.
+* **Design Rules**: The design rules live in [`docs/standards.md`](docs/standards.md), one rule per heading.
 
 ## Tests
 
