@@ -68,7 +68,7 @@ runs:
     - name: Install frontend dependencies
       shell: bash
       working-directory: src/NetCoreAngularApp.Template.Client
-      run: npm ci --ignore-scripts --no-audit --no-fund
+      run: npm ci --ignore-scripts --no-audit --no-fund && npx --no-install allow-scripts run
 
     - name: Restore .NET packages and tools
       shell: bash

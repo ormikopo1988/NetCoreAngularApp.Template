@@ -3,11 +3,10 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "run-script-os",
+    "start": "node aspnetcore-https && run-script-os",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "prestart": "node aspnetcore-https",
     "start:windows": "ng serve --ssl --ssl-cert \"%APPDATA%\\ASP.NET\\https\\%npm_package_name%.pem\" --ssl-key \"%APPDATA%\\ASP.NET\\https\\%npm_package_name%.key\" --host=127.0.0.1",
     "start:default": "ng serve --ssl --ssl-cert \"$HOME/.aspnet/https/${npm_package_name}.pem\" --ssl-key \"$HOME/.aspnet/https/${npm_package_name}.key\" --host=127.0.0.1",
     "test:ci": "ng test --watch=false --browsers=ChromeHeadlessCI",
@@ -34,6 +33,7 @@
     "@angular/cli": "^21.2.32",
     "@angular/compiler-cli": "^21.2.27",
     "@eslint/js": "^9.39.5",
+    "@lavamoat/allow-scripts": "5.1.1",
     "@types/jasmine": "~5.1.0",
     "angular-eslint": "^21.4.0",
     "eslint": "^9.39.5",
@@ -47,5 +47,13 @@
     "prettier": "^3.10.2",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.74.0"
+  },
+  "lavamoat": {
+    "allowScripts": {
+      "@angular-devkit/build-angular>@angular/build>lmdb": false,
+      "@angular-devkit/build-angular>@angular/build>lmdb>msgpackr>msgpackr-extract": false,
+      "@angular-devkit/build-angular>esbuild": false,
+      "@angular-devkit/build-angular>sass>@parcel/watcher": false
+    }
   }
 }

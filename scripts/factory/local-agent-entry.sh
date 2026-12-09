@@ -39,7 +39,8 @@ git config core.hooksPath .githooks
 base_sha="$(git rev-parse HEAD)"
 
 echo "local agent: installing and restoring (npm ci, dotnet restore, dotnet tool restore)"
-(cd src/NetCoreAngularApp.Template.Client && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error) \
+(cd src/NetCoreAngularApp.Template.Client && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error \
+  && npx --no-install allow-scripts run >/dev/null) \
   || setup_failed "npm ci"
 dotnet restore ./NetCoreAngularApp.Template.sln --verbosity quiet || setup_failed "dotnet restore"
 dotnet tool restore >/dev/null || setup_failed "dotnet tool restore"

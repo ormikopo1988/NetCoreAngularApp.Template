@@ -40,6 +40,7 @@ NetCoreAngularApp.Template/
 │   ├── check.sh                       # Umbrella check: every check, failures only (see AGENTS.md "Checks")
 │   ├── check-file-size.sh             # filesize: files over 5000 tokens (bytes/4) fail
 │   ├── check-secrets.sh               # secrets: gitleaks over the change (binary or Docker image)
+│   ├── check-unit-tests.sh            # unit-tests: each Application feature and Domain entity has tests
 │   └── factory/                       # Factory decision seam (TypeScript run by Node 24; check id `factory`)
 │       ├── agent.ts                   # Agent step decisions: reading the CLI's structured answer, agent env, commit/clean check
 │       ├── agent.test.ts              # Their tests (node --test)

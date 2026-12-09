@@ -68,6 +68,13 @@ A value computable from other stored values is computed, not persisted or copied
 
 - Enforced by: review.
 
+## Every unit has tests
+
+Each Application feature folder (`src/NetCoreAngularApp.Template.Application/<Feature>/`) has tests under the same folder name in `tests/NetCoreAngularApp.Template.Application.Tests.Unit/` or `.Integration/`; each Domain entity (`src/NetCoreAngularApp.Template.Domain/Entities/<Entity>.cs`, or a `<Entity>/` folder) has `tests/NetCoreAngularApp.Template.Domain.Tests.Unit/Entities/<Entity>Tests.cs` (or tests under `Entities/<Entity>/`). Write the first test with the first code of a new unit. Examples: `Application.Tests.Unit/Common/Models/PaginatedListTests.cs`, `Domain.Tests.Unit/Entities/WeatherForecastTests.cs`.
+
+- A unit counts as tested when a `*Tests.cs` file exists there; whether the tests assert enough is review's call (and Mutation on the diff, below, once built).
+- Enforced by: `scripts/check-unit-tests.sh`, the `unit-tests` id of `scripts/check.sh`; a failure prints a first test to start from.
+
 ## Checks to build
 
 Rules and brakes with no automated check yet. Review verdicts ("rules wanted and not found") and retro add lines here; a line goes away when its check lands. Lines in `code` font are ids `scripts/check.sh` will get (spec §4); the others have no id yet.
@@ -75,8 +82,6 @@ Rules and brakes with no automated check yet. Review verdicts ("rules wanted and
 | Check | Guards | Planned carrier |
 | --- | --- | --- |
 | ASP.NET Core constants in Domain or Application | [Errors travel as results](#errors-travel-as-results): `arch` reads IL, so a `const` such as `StatusCodes.Status404NotFound` is inlined and escapes it; the `Microsoft.AspNetCore.App` framework reference it needs does not | Architecture test that the Application and Domain projects carry no `Microsoft.AspNetCore.App` `FrameworkReference` |
-| Unit has tests | Each `Application/<Feature>/` and `Domain/Entities/` unit has a matching test folder | `scripts/check-unit-tests.sh` |
 | Clock | [Inject the clock](#inject-the-clock) | Banned-API analyzer (`BannedSymbols.txt` for `DateTime.Now`/`UtcNow`, `DateTimeOffset.Now`/`UtcNow`) outside seed data |
 | Pagination bounds | [Parse at the edge](#parse-at-the-edge), [Paginate every list endpoint](#paginate-every-list-endpoint) | Range validation on `BasePaginationQuery` plus an API test that a list endpoint rejects `PageSize=0` |
-| Install scripts | npm packages run only allow-listed install scripts | `@lavamoat/allow-scripts` |
 | Mutation on the diff | Tests actually assert on changed code | Stryker.NET `--since:main`, survivors posted by review |

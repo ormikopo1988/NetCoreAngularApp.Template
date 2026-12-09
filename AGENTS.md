@@ -79,24 +79,26 @@ Durations: laptop (Windows 11, Git Bash, Docker) in a fresh clone, 2026-12-07; c
 
 | # | Id | Command | Cold / warm / CI |
 | --- | --- | --- | --- |
-| 1 | `npmci` | `cd src/NetCoreAngularApp.Template.Client && npm ci --ignore-scripts --no-audit --no-fund` (npm 11; under npm 10 use `npx -y npm@11 ci ...`) | 160 s / 160 s / 11 s |
+| 1 | `npmci` | `cd src/NetCoreAngularApp.Template.Client && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install allow-scripts run` (npm 11; under npm 10 use `npx -y npm@11 ci ...`); `allow-scripts run` runs only allowed install scripts and fails on an unlisted one | 160 s / 160 s / 11 s |
 | 2 | `restore` | `dotnet restore ./NetCoreAngularApp.Template.sln` | 5 s / 3 s / 86 s ¹ |
 | 3 | `build` | `dotnet build ./NetCoreAngularApp.Template.sln -c Release --no-restore` | 144 s / 11 s / ¹ |
 | 4 | `test-unit` | `dotnet test tests/NetCoreAngularApp.Template.{Domain,Application,Api}.Tests.Unit -c Release --no-restore --no-build` (one call per project) | 13 s / 10 s / ¹ |
 | 5 | `test-int` | `dotnet test tests/NetCoreAngularApp.Template.Application.Tests.Integration -c Release --no-restore --no-build` (Docker; `postgres:17` already pulled) | 13 s / 10 s / ¹ |
 | 6 | `format` | `dotnet format ./NetCoreAngularApp.Template.sln --verify-no-changes --no-restore` | 27 s / 21 s / 15 s |
-| 7 | `prettier` | `cd src/NetCoreAngularApp.Template.Client && npm run format:check` | 5 s / 1 s / <1 s |
-| 8 | `eslint` | `cd src/NetCoreAngularApp.Template.Client && npm run lint` | 31 s / 3 s / 1 s |
-| 9 | `ngtest` | `cd src/NetCoreAngularApp.Template.Client && npm run test:ci` (needs Chrome) | 82 s / 10 s / 20 s |
-| 10 | `ngbuild` | `mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot && cd src/NetCoreAngularApp.Template.Client && npm run build` | 17 s / 8 s / 4 s |
-| 11 | `filesize` | `scripts/check-file-size.sh`: tracked and untracked (not ignored) files over 5000 tokens (bytes/4) fail; exempt lock files, `*.Designer.cs`, `*ModelSnapshot.cs`, the dashboard bicep, `docs/factory/*.md` | <1 s / <1 s / - |
-| 12 | `arch` | `dotnet test tests/NetCoreAngularApp.Template.Architecture.Tests -c Release --no-restore --no-build` (NetArchTest) | - / 2 s ³ / ¹ |
-| 13 | `ef-pending` | `dotnet tool restore && dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/NetCoreAngularApp.Template.Migrations -s src/NetCoreAngularApp.Template.Api` (pinned `dotnet-ef`, never a global one) | 10 s ³ / 6 s / - |
-| 14 | `secrets` | `scripts/check-secrets.sh`: gitleaks over the commits since the merge base with `main`, plus staged and unstaged changes (not untracked files); `gitleaks` from PATH (v8.19+), else Docker image `zricethezav/gitleaks:v8.30.1` (pinned, see `docs/tech-stack.md`); `--all` scans full history | 8 s ² / 8 s / - |
-| 15 | `factory` | `src/NetCoreAngularApp.Template.Client/node_modules/.bin/tsc -p scripts/factory && node --test "scripts/factory/*.test.ts"`: type check and tests of the factory decision seam (TypeScript run directly by Node 24; needs `npmci` for `tsc`) | <1 s / <1 s / - |
-| 16 | `clean` | `git status --porcelain` prints nothing | 1 s / 1 s / <1 s |
+| 7 | `allow-scripts` | `cd src/NetCoreAngularApp.Template.Client && npx --no-install allow-scripts check`: every installed npm package with an install script is on `lavamoat.allowScripts` in `package.json` (`false` denied, `true` allowed); on a failure `allow-scripts list` names it | 2 s / 2 s / - |
+| 8 | `prettier` | `cd src/NetCoreAngularApp.Template.Client && npm run format:check` | 5 s / 1 s / <1 s |
+| 9 | `eslint` | `cd src/NetCoreAngularApp.Template.Client && npm run lint` | 31 s / 3 s / 1 s |
+| 10 | `ngtest` | `cd src/NetCoreAngularApp.Template.Client && npm run test:ci` (needs Chrome) | 82 s / 10 s / 20 s |
+| 11 | `ngbuild` | `mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot && cd src/NetCoreAngularApp.Template.Client && npm run build` | 17 s / 8 s / 4 s |
+| 12 | `filesize` | `scripts/check-file-size.sh`: tracked and untracked (not ignored) files over 5000 tokens (bytes/4) fail; exempt lock files, `*.Designer.cs`, `*ModelSnapshot.cs`, the dashboard bicep, `docs/factory/*.md` | <1 s / <1 s / - |
+| 13 | `unit-tests` | `scripts/check-unit-tests.sh`: each `Application/<Feature>/` folder and each `Domain/Entities/<Entity>` has a `*Tests.cs` under the matching test folder ([`docs/standards.md#every-unit-has-tests`](docs/standards.md#every-unit-has-tests)); a failure prints a first test | <1 s / <1 s / - |
+| 14 | `arch` | `dotnet test tests/NetCoreAngularApp.Template.Architecture.Tests -c Release --no-restore --no-build` (NetArchTest) | - / 2 s ³ / ¹ |
+| 15 | `ef-pending` | `dotnet tool restore && dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/NetCoreAngularApp.Template.Migrations -s src/NetCoreAngularApp.Template.Api` (pinned `dotnet-ef`, never a global one) | 10 s ³ / 6 s / - |
+| 16 | `secrets` | `scripts/check-secrets.sh`: gitleaks over the commits since the merge base with `main`, plus staged and unstaged changes (not untracked files); `gitleaks` from PATH (v8.19+), else Docker image `zricethezav/gitleaks:v8.30.1` (pinned, see `docs/tech-stack.md`); `--all` scans full history | 8 s ² / 8 s / - |
+| 17 | `factory` | `src/NetCoreAngularApp.Template.Client/node_modules/.bin/tsc -p scripts/factory && node --test "scripts/factory/*.test.ts"`: type check and tests of the factory decision seam (TypeScript run directly by Node 24; needs `npmci` for `tsc`) | <1 s / <1 s / - |
+| 18 | `clean` | `git status --porcelain` prints nothing | 1 s / 1 s / <1 s |
 
-¹ Before #24, CI ran restore, build and backend tests as one step: 86 s together. Whole list warm, without `npmci`: about 80 s laptop, 2 min CI (plus Snyk, about 20 s, and SonarCloud when their tokens are set). `npm ci` deletes `node_modules`, so skip it when `package-lock.json` is unchanged; the build runs `npm install --no-save` when `node_modules` is missing or `package.json` changed.
+¹ Before #24, CI ran restore, build and backend tests as one step: 86 s together. Whole list warm, without `npmci`: about 80 s laptop, 2 min CI (plus Snyk, about 20 s, and SonarCloud when their tokens are set). `npm ci` deletes `node_modules`, so skip it when `package-lock.json` is unchanged; the build runs `npm install --no-save --ignore-scripts`, then `allow-scripts run` (only the allowed install scripts), when `node_modules` is missing or `package.json` changed.
 
 ² Gitleaks image already pulled, 2026-12-08. Accepted findings go in `.gitleaksignore` by fingerprint (protected: a human adds them).
 
@@ -131,6 +133,8 @@ Leave the rest of this list alone unless the issue you are working on names the 
 | Angular build crashes with `TS500` `ENOENT` under `obj/Debug` | MSBuild output landed inside the client folder | Keep `BaseIntermediateOutputPath` in the `.esproj` (see Angular below) |
 | Integration tests fail before any test runs, Testcontainers cannot reach Docker | Docker is not running | Start Docker; unit tests (step 4) do not need it |
 | `npm run test:ci` cannot start the browser | No Chrome or Chromium installed | Install Chrome, or set `CHROME_BIN` to a Chromium binary |
+| `npmci` or `allow-scripts`: `dependencies without configuration` / `allowlist needs update` | A new or bumped npm package has an install script that `lavamoat.allowScripts` in `package.json` does not list. Fails only in CI: a platform-specific package (optional dependency) that your OS does not install | `cd src/NetCoreAngularApp.Template.Client && npx allow-scripts auto` (adds it as `false`; for a CI-only package add `"<path>": false` by hand, the path from the CI log); allow (`true`, with `#version`) only a script the app needs. Never drop `--ignore-scripts` or the client `.npmrc` |
+| `unit-tests`: `has no tests` | A new Application feature folder or Domain entity has no `*Tests.cs` file in its test folder | Add the first test the failure prints ([`docs/standards.md#every-unit-has-tests`](docs/standards.md#every-unit-has-tests)) |
 | `ef-pending`: `Changes have been made to the model since the last migration` | Model changed with no migration | Add one (`dotnet ef migrations add`, Other Commands) |
 | `dotnet ef` warns its version is older than the runtime | A global `dotnet-ef` ran, not the pinned one | `dotnet tool restore` |
 | `git rev-parse --git-path hooks` prints `.git/hooks`; commits are not checked | Restore has not run in this clone, or ran with `GITHUB_ACTIONS` set | `dotnet restore ./NetCoreAngularApp.Template.sln`, or `git config core.hooksPath .githooks` |

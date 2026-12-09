@@ -25,7 +25,7 @@ ARCH_TESTS=tests/NetCoreAngularApp.Template.Architecture.Tests
 MIGRATIONS=src/NetCoreAngularApp.Template.Migrations
 API=src/NetCoreAngularApp.Template.Api
 
-ALL_IDS=(restore build test-unit test-int format prettier eslint ngtest ngbuild filesize arch ef-pending secrets factory clean)
+ALL_IDS=(restore build test-unit test-int format allow-scripts prettier eslint ngtest ngbuild filesize unit-tests arch ef-pending secrets factory clean)
 QUICK_SKIP=" test-int ngtest ngbuild "
 
 usage() {
@@ -97,6 +97,15 @@ check_format() {
   dotnet format "$SLN" --verify-no-changes $(restore_flag)
 }
 
+# npm install scripts: every installed package that has one must be on package.json's
+# lavamoat.allowScripts list (true = allowed, false = denied). On a failure, list says which.
+check_allow-scripts() {
+  need_node_modules || return 1
+  (cd "$CLIENT" && npx --no-install allow-scripts check) && return 0
+  (cd "$CLIENT" && npx --no-install allow-scripts list)
+  return 1
+}
+
 check_prettier() { need_node_modules && (cd "$CLIENT" && npm run format:check); }
 check_eslint() { need_node_modules && (cd "$CLIENT" && npm run lint); }
 check_ngtest() { need_node_modules && (cd "$CLIENT" && npm run test:ci); }
@@ -106,6 +115,7 @@ check_ngbuild() {
 
 check_filesize() { scripts/check-file-size.sh; }
 check_secrets() { scripts/check-secrets.sh; }
+check_unit-tests() { scripts/check-unit-tests.sh; }
 
 # Architecture rules (docs/standards.md#layer-direction, #errors-travel-as-results), read from the compiled assemblies.
 check_arch() {
@@ -142,7 +152,7 @@ check_clean() {
 
 # --- fix lines: one per check, printed after its failure ---
 
-NPM_CI="cd $CLIENT && npm ci --ignore-scripts --no-audit --no-fund  (needs npm 11; under npm 10: npx -y npm@11 ci --ignore-scripts --no-audit --no-fund)"
+NPM_CI="cd $CLIENT && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install allow-scripts run  (needs npm 11; under npm 10: npx -y npm@11 ci ...)"
 
 fix_line() {
   local id="$1" log="$2"
@@ -160,11 +170,13 @@ fix_line() {
     test-unit) echo "fix the failing tests, then run: scripts/check.sh test-unit" ;;
     test-int) echo "start Docker if it is not running; fix the failing tests, then run: scripts/check.sh test-int" ;;
     format) echo "run: dotnet format $SLN" ;;
+    allow-scripts) echo "a package under 'unconfigured packages' above runs an install script: run cd $CLIENT && npx allow-scripts auto, which lists it as false (denied); set it to true only if the app needs that script (pin its #version), then run: scripts/check.sh allow-scripts" ;;
     prettier) echo "run: cd $CLIENT && npm run format" ;;
     eslint) echo "fix the lint errors above (try: cd $CLIENT && npx eslint . --fix), then run: scripts/check.sh eslint" ;;
     ngtest) echo "fix the failing tests (no Chrome? install it or set CHROME_BIN), then run: scripts/check.sh ngtest" ;;
     ngbuild) echo "fix the build errors above, then run: scripts/check.sh ngbuild" ;;
     filesize) echo "split each file above by feature, then run: scripts/check.sh filesize" ;;
+    unit-tests) echo "add the first test shown above for each unit (docs/standards.md#every-unit-has-tests), then run: scripts/check.sh unit-tests" ;;
     arch) echo "fix each type above per the docs/standards.md anchor named in the failure message, then run: scripts/check.sh arch" ;;
     ef-pending)
       if grep -q -i -E 'Cannot find a (manifest file|tool in the manifest)|dotnet tool restore' "$log" 2>/dev/null; then
