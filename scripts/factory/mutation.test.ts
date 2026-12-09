@@ -18,14 +18,14 @@ describe("planRuns", () => {
   test("a changed source file is mutated through its project's unit tests, only that file", () => {
     const plan = planRuns(["src/App.Domain/Common/Results.cs"], PAIRS);
 
-    assert.deepEqual(plan.runs, [{ ...DOMAIN, mutate: ["Common/Results.cs"] }]);
+    assert.deepEqual(plan.runs, [{ ...DOMAIN, mutate: ["Common/Results.cs"], files: ["src/App.Domain/Common/Results.cs"] }]);
     assert.deepEqual(plan.notMutated, []);
   });
 
   test("a changed test file mutates its whole project: any mutant may lose the assertion that killed it", () => {
     const plan = planRuns(["tests/App.Domain.Tests.Unit/Common/ResultsTests.cs", "src/App.Domain/Common/Results.cs"], PAIRS);
 
-    assert.deepEqual(plan.runs, [{ ...DOMAIN, mutate: "all" }]);
+    assert.deepEqual(plan.runs, [{ ...DOMAIN, mutate: "all", files: ["src/App.Domain/Common/Results.cs"] }]);
   });
 
   test("names a changed source file no unit-test project mutates, and runs nothing for an untouched project", () => {
@@ -35,6 +35,12 @@ describe("planRuns", () => {
     assert.deepEqual(plan.notMutated, [
       { path: "src/App.Persistence/ApplicationDbContext.cs", reason: "no unit-test project (tests/<project>.Tests.Unit) to mutate it with" },
     ]);
+  });
+
+  test("a test change with a new migration's generated files names none of them", () => {
+    const plan = planRuns(["tests/App.Domain.Tests.Unit/ATests.cs", "src/App.Domain/X.Designer.cs", "src/App.Domain/AppModelSnapshot.cs"], PAIRS);
+
+    assert.deepEqual(plan.runs, [{ ...DOMAIN, mutate: "all", files: [] }]);
   });
 
   test("leaves out generated files and files outside src/ and the unit-test folders", () => {
@@ -49,13 +55,13 @@ describe("planRuns", () => {
 
 describe("strykerArgs", () => {
   test("runs Stryker from the test project on its source project, JSON report into the output folder", () => {
-    assert.deepEqual(strykerArgs({ ...DOMAIN, mutate: "all" }, "/out/App.Domain"), [
+    assert.deepEqual(strykerArgs({ ...DOMAIN, mutate: "all", files: [] }, "/out/App.Domain"), [
       "tool", "run", "dotnet-stryker", "--project", "App.Domain.csproj", "--test-runner", "mtp", "--reporter", "json", "--output", "/out/App.Domain",
     ]);
   });
 
   test("limits the mutation to the changed files", () => {
-    assert.deepEqual(strykerArgs({ ...DOMAIN, mutate: ["Common/Results.cs", "Entities/Foo.cs"] }, "/o").slice(11), [
+    assert.deepEqual(strykerArgs({ ...DOMAIN, mutate: ["Common/Results.cs", "Entities/Foo.cs"], files: [] }, "/o").slice(11), [
       "--mutate", "**/Common/Results.cs", "--mutate", "**/Entities/Foo.cs",
     ]);
   });
@@ -75,16 +81,15 @@ const report = (files: Record<string, object[]>): object => ({
 });
 
 describe("readReport", () => {
-  const all: MutationRun = { ...DOMAIN, mutate: "all" };
+  const all = (files: string[] = []): MutationRun => ({ ...DOMAIN, mutate: "all", files });
   const changed = new Map<string, [number, number][]>([["src/App.Domain/Common/Results.cs", [[10, 12]]]]);
 
   test("after a test change, every survivor of the project is reported: the planted deleted assertion shows here", () => {
     const result = readReport(
       report({ "src/App.Domain/Common/Results.cs": [mutant(40, "Survived"), mutant(41, "Killed")], "src/App.Domain/Common/Result.cs": [mutant(7, "NoCoverage")] }),
-      all,
+      all(),
       ROOT,
       changed,
-      [],
     );
 
     assert.deepEqual(result.survivors, [
@@ -96,10 +101,9 @@ describe("readReport", () => {
   test("for a changed source file, only survivors on its changed lines", () => {
     const result = readReport(
       report({ "src/App.Domain/Common/Results.cs": [mutant(5, "Survived"), mutant(9, "Survived", 10), mutant(20, "Survived")] }),
-      { ...DOMAIN, mutate: ["Common/Results.cs"] },
+      { ...DOMAIN, mutate: ["Common/Results.cs"], files: ["src/App.Domain/Common/Results.cs"] },
       ROOT,
       changed,
-      ["src/App.Domain/Common/Results.cs"],
     );
 
     assert.deepEqual(result.survivors.map((s) => s.line), [9]);
@@ -108,10 +112,9 @@ describe("readReport", () => {
   test("names a changed file with no mutant Stryker could test, with the statuses it got", () => {
     const result = readReport(
       report({ "src/App.Domain/Common/Results.cs": [mutant(10, "CompileError"), mutant(11, "Ignored")], "src/App.Domain/IUser.cs": [] }),
-      all,
+      all(["src/App.Domain/Common/Results.cs", "src/App.Domain/IUser.cs", "src/App.Domain/Gone.cs"]),
       ROOT,
       changed,
-      ["src/App.Domain/Common/Results.cs", "src/App.Domain/IUser.cs", "src/App.Domain/Gone.cs"],
     );
 
     assert.deepEqual(result.notMutated, [
@@ -122,7 +125,7 @@ describe("readReport", () => {
   });
 
   test("a report that is not Stryker's JSON names every changed file of the run", () => {
-    const result = readReport({ nope: true }, all, ROOT, changed, ["src/App.Domain/Common/Results.cs"]);
+    const result = readReport({ nope: true }, all(["src/App.Domain/Common/Results.cs"]), ROOT, changed);
 
     assert.deepEqual(result.notMutated, [{ path: "src/App.Domain/Common/Results.cs", reason: "Stryker's report could not be read" }]);
   });

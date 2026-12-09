@@ -12,7 +12,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { planRuns, readReport, strykerArgs, unitPairs, type MutationSummary, type NotMutated, type Survivor } from "./mutation.ts";
+import { planRuns, projectName, readReport, strykerArgs, unitPairs, type MutationSummary, type NotMutated, type Survivor } from "./mutation.ts";
 import { newLineRanges } from "./review.ts";
 
 function git(...args: string[]): string {
@@ -45,20 +45,18 @@ const survivors: Survivor[] = [];
 const notMutated: NotMutated[] = [...plan.notMutated];
 const runs: MutationSummary["runs"] = [];
 for (const run of plan.runs) {
-  const name = run.project.slice(run.project.lastIndexOf("/") + 1);
-  const runDir = join(outDir, name);
-  const files = changed.filter((path) => path.startsWith(`${run.project}/`) && path.endsWith(".cs"));
+  const runDir = join(outDir, projectName(run.project));
   console.log(`::group::Stryker.NET: ${run.project} (${run.mutate === "all" ? "all files: its tests changed" : run.mutate.join(", ")})`);
   const result = spawnSync("dotnet", strykerArgs(run, runDir), { cwd: join(root, run.testProject), stdio: "inherit" });
   console.log("::endgroup::");
   const reportFile = join(runDir, "reports", "mutation-report.json");
   if (result.status !== 0 || !existsSync(reportFile)) {
     const reason = `Stryker run failed (exit ${result.status ?? result.signal ?? "unknown"}); see the run log`;
-    notMutated.push(...(files.length === 0 ? [run.project] : files).map((path) => ({ path, reason })));
+    notMutated.push(...(run.files.length === 0 ? [run.project] : run.files).map((path) => ({ path, reason })));
     runs.push({ project: run.project, outcome: "failed", detail: reason });
     continue;
   }
-  const read = readReport(JSON.parse(readFileSync(reportFile, "utf8")), run, root, changedLines, files);
+  const read = readReport(JSON.parse(readFileSync(reportFile, "utf8")), run, root, changedLines);
   survivors.push(...read.survivors);
   notMutated.push(...read.notMutated);
   runs.push({ project: run.project, outcome: "ok", detail: `${read.survivors.length} survivor(s)` });

@@ -14,6 +14,8 @@ export interface UnitPair {
 export interface MutationRun extends UnitPair {
   /** Paths relative to `project`. */
   mutate: "all" | string[];
+  /** The changed source files of `project` (repository paths, generated files left out): named when not mutated. */
+  files: string[];
 }
 
 export interface NotMutated {
@@ -65,11 +67,11 @@ const under = (folder: string, path: string): boolean => path.startsWith(`${fold
 export function planRuns(changedFiles: readonly string[], pairs: readonly UnitPair[]): { runs: MutationRun[]; notMutated: NotMutated[] } {
   const files = changedFiles.filter((path) => path.endsWith(".cs") && !isGenerated(path));
   const runs = pairs.flatMap((pair): MutationRun[] => {
+    const sources = files.filter((path) => under(pair.project, path));
     if (files.some((path) => under(pair.testProject, path))) {
-      return [{ ...pair, mutate: "all" }];
+      return [{ ...pair, mutate: "all", files: sources }];
     }
-    const sources = files.filter((path) => under(pair.project, path)).map((path) => path.slice(pair.project.length + 1));
-    return sources.length === 0 ? [] : [{ ...pair, mutate: sources }];
+    return sources.length === 0 ? [] : [{ ...pair, mutate: sources.map((path) => path.slice(pair.project.length + 1)), files: sources }];
   });
   const notMutated = files
     .filter((path) => under("src", path) && !pairs.some((pair) => under(pair.project, path)))
@@ -77,8 +79,9 @@ export function planRuns(changedFiles: readonly string[], pairs: readonly UnitPa
   return { runs, notMutated };
 }
 
-/** The project file's name: the folder's last segment plus .csproj (the repository's layout). */
-const projectFile = (project: string): string => `${project.slice(project.lastIndexOf("/") + 1)}.csproj`;
+/** The project's name: the folder's last segment (its .csproj and its report folder carry it). */
+export const projectName = (project: string): string => project.slice(project.lastIndexOf("/") + 1);
+const projectFile = (project: string): string => `${projectName(project)}.csproj`;
 
 /**
  * `dotnet` arguments for one run, started in the test project's folder; the pinned tool from .config/dotnet-tools.json.
@@ -106,17 +109,17 @@ interface ReportMutant {
 const slashes = (path: string): string => path.replaceAll("\\", "/");
 
 /**
- * One run's Stryker JSON report (mutation-testing-elements schema): its survivors and the changed files it could not
- * mutate. `root` is the repository folder the report's absolute paths start with; `changedLines` the new-file line
- * ranges of the diff (-U0); `changedFiles` the changed source files this run was for.
+ * One run's Stryker JSON report (mutation-testing-elements schema): its survivors and which of `run.files` it could
+ * not mutate. `root` is the repository folder the report's absolute paths start with; `changedLines` the new-file
+ * line ranges of the diff (-U0).
  */
 export function readReport(
   report: unknown,
   run: MutationRun,
   root: string,
   changedLines: ReadonlyMap<string, readonly (readonly [number, number])[]>,
-  changedFiles: readonly string[],
 ): { survivors: Survivor[]; notMutated: NotMutated[] } {
+  const changedFiles = run.files;
   const files = (report as { files?: unknown } | null)?.files;
   if (typeof files !== "object" || files === null) {
     return { survivors: [], notMutated: changedFiles.map((path) => ({ path, reason: "Stryker's report could not be read" })) };
@@ -164,6 +167,8 @@ export type MutationResult = { summary: MutationSummary } | { missing: string };
 
 /** Body lines per list: the verdict stays under GitHub's 65536 characters. */
 const MAX_LISTED = 50;
+/** Inline comments per review: the rest stay in the body. */
+const MAX_INLINE = 30;
 const MAX_REPLACEMENT = 200;
 
 const short = (sha: string): string => sha.slice(0, 7);
@@ -212,7 +217,7 @@ export function mutationSection(
         : ["", "Files not mutated:", "", ...capped(summary.notMutated.map((n) => `- \`${n.path}\`: ${n.reason}`))]),
       "",
     ],
-    comments: summary.survivors.filter(inline).map((s) => ({
+    comments: summary.survivors.filter(inline).slice(0, MAX_INLINE).map((s) => ({
       path: s.path,
       line: s.line,
       body: `**Mutation**: surviving mutant (${s.mutator}): \`${clip(s.replacement)}\`. ${
