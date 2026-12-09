@@ -35,4 +35,17 @@ public class WeatherForecastTests
         // Assert
         _sut.TemperatureF.Should().Be(211);
     }
+
+    [Fact]
+    public void IsFreezing_ShouldBeTrue_WhenTemperatureCIsBelowZero()
+    {
+        // Arrange
+        _sut.TemperatureC = -5;
+
+        // Act
+        var isFreezing = _sut.IsFreezing;
+
+        // Assert
+        isFreezing.Should().BeTrue();
+    }
 }
