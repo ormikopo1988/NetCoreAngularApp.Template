@@ -114,7 +114,7 @@ docker run --name postgres -p 5432:5432 -e POSTGRES_PASSWORD=postgres -d postgre
 * To start the solution using Docker Compose, run the following command in the terminal (you have to have `Docker` installed on your local machine):
 
 ```
-docker-compose up --build
+docker compose up --build
 ```
 
 > For configuring HTTPs, you can refer to this [Microsoft doc](https://learn.microsoft.com/en-us/aspnet/core/security/docker-compose-https?view=aspnetcore-10.0). For the `$CREDENTIAL_PLACEHOLDER$` based on the current `docker-compose.yml` file, you must use the value `Test1234!` or change it to what you prefer.
