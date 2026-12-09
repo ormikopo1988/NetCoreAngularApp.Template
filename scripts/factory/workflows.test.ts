@@ -38,6 +38,16 @@ function runScripts(yaml: string): { line: number; script: string }[] {
   });
 }
 
+/** The jobs of a workflow by id, each with its text (block style, two-space job keys under `jobs:`). */
+function jobsOf(yaml: string): { id: string; text: string }[] {
+  const body = yaml.slice(yaml.search(/^jobs:/m));
+  const starts = [...body.matchAll(/^ {2}([a-z-]+):\s*$/gm)];
+  return starts.map((match, i) => ({
+    id: match[1] ?? "",
+    text: body.slice(match.index, starts[i + 1]?.index ?? body.length),
+  }));
+}
+
 describe("factory workflows", () => {
   test("there are factory workflows to check", () => {
     assert.ok(factoryWorkflows.length >= 2, `found ${factoryWorkflows.join(", ")}`);
@@ -83,8 +93,11 @@ describe("factory workflows", () => {
         ungated.map((step) => step.split("\n")[0]),
         [],
       );
+      // A later job runs on the gate's go, or on the claim made after it (always(): the release runs after a failure).
       assert.equal(
-        (laterJobs.match(/^ {4}if: needs\.gate\.outputs\.go == 'true'\s*$/gm) ?? []).length,
+        (
+          laterJobs.match(/^ {4}if: (?:always\(\) && )?needs\.(?:gate\.outputs\.go|claim\.outputs\.claimed) == 'true'\s*$/gm) ?? []
+        ).length,
         (laterJobs.match(/^ {2}[a-z-]+:\s*$/gm) ?? []).length,
         "every later job runs only on the gate's go",
       );
@@ -105,11 +118,11 @@ describe("factory workflows", () => {
       const yaml = read(file);
       const jobAt = yaml.search(/^jobs:/m);
 
-      assert.doesNotMatch(yaml.slice(0, jobAt), /^concurrency:/m, "no workflow-level group: skipped runs would join it");
+      assert.doesNotMatch(yaml.slice(jobAt), /^ +concurrency:/m, "one group for the whole run, at workflow level (#88: three jobs)");
       assert.match(
-        yaml.slice(jobAt),
-        /^ {4}if: github\.event\.label\.name == 'agent:[a-z-]+'(?: && .*)?\s*$(?:\n {4}#.*$)*\n {4}concurrency:/m,
-        "the job's concurrency sits under an if on the trigger label, so state-label runs are skipped before they queue",
+        yaml.slice(0, jobAt),
+        /^concurrency:\n {2}group: \$\{\{ github\.event\.label\.name == 'agent:[a-z-]+'(?: && [^|']+)? && (?:format\('factory-[a-z-]+-\{0\}', [a-z_.]+\)|'factory-[a-z-]+') \|\| format\('factory-skipped-\{0\}', github\.run_id\) \}\}$/m,
+        "any other label gets a group of its own run, so state-label runs never queue behind or replace a real one",
       );
     });
   }
@@ -122,7 +135,10 @@ describe("factory workflows", () => {
       yaml,
       /^ {4}if: github\.event\.label\.name == 'agent:review' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository$/m,
     );
-    assert.match(yaml, /^ {6}group: factory-review-\$\{\{ github\.event\.pull_request\.number \}\}$/m);
+    assert.match(
+      yaml,
+      /^ {2}group: \$\{\{ github\.event\.label\.name == 'agent:review' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && format\('factory-review-\{0\}', github\.event\.pull_request\.number\) \|\| format\('factory-skipped-\{0\}', github\.run_id\) \}\}$/m,
+    );
   });
 
   test("factory-implement.yml implements a labelled issue, one run at a time repository-wide (spec §5 Implement)", () => {
@@ -130,8 +146,48 @@ describe("factory workflows", () => {
 
     assert.match(yaml, /^ {2}issues:\n {4}types: \[labeled\]$/m);
     assert.match(yaml, /^ {4}if: github\.event\.label\.name == 'agent:implement'$/m);
-    assert.match(yaml, /^ {6}group: factory-implement$/m);
+    assert.match(
+      yaml,
+      /^ {2}group: \$\{\{ github\.event\.label\.name == 'agent:implement' && 'factory-implement' \|\| format\('factory-skipped-\{0\}', github\.run_id\) \}\}$/m,
+    );
   });
+
+  for (const file of [".github/workflows/factory-review.yml", ".github/workflows/factory-implement.yml"]) {
+    test(`${file}: no App token is minted in, or handed to, the job where the agent runs (spec §6 item 6, #88)`, () => {
+      const yaml = read(file);
+      const agentJobs = jobsOf(yaml).filter((job) => job.text.includes("uses: ./.github/actions/agent-step"));
+
+      assert.equal(agentJobs.length, 1, "one job runs the agent");
+      for (const job of agentJobs) {
+        assert.doesNotMatch(job.text, /create-github-app-token|app-token|GH_TOKEN|GITHUB_TOKEN|github\.token/, `job ${job.id}`);
+      }
+      assert.doesNotMatch(yaml, /needs\.[a-z-]+\.outputs\.[a-z-]*token/, "no job passes a token on in its outputs");
+    });
+
+    test(`${file}: the token job after the agent runs scripts from its own checkout, not the agent's tree (#88)`, () => {
+      const jobs = jobsOf(read(file));
+      const agentJob = jobs.find((job) => job.text.includes("uses: ./.github/actions/agent-step"));
+      const after = jobs.filter((job) => agentJob !== undefined && new RegExp(`^ {4}needs: .*\\b${agentJob.id}\\b`, "m").test(job.text));
+
+      assert.equal(after.length, 1, "one job follows the agent job");
+      const job = after[0]?.text ?? "";
+      assert.match(job, /uses: actions\/create-github-app-token@/, "it holds the App token");
+      // The fallback is a SHA from the event, for a claim job that failed before it read start-sha: the release
+      // still needs scripts to run, and the event's default ref (a PR's merge ref) may not exist.
+      const checkoutAt = job.search(
+        /uses: actions\/checkout@[^\n]*\n {8}with:\n {10}ref: \$\{\{ needs\.claim\.outputs\.start-sha \|\| github\.(?:sha|event\.pull_request\.head\.sha) \}\}\n/,
+      );
+      assert.ok(checkoutAt >= 0, "it checks out the commit the agent started from (needs.claim.outputs.start-sha), else the event's SHA");
+      assert.ok(checkoutAt < job.indexOf("node scripts/factory/"), "the checkout comes before any factory script");
+      for (const path of job.match(/^ {10}path: .*$/gm) ?? []) {
+        assert.match(path, /path: \$\{\{ runner\.temp \}\}\//, "artifacts land outside the work tree");
+      }
+      const moves = runScripts(job).filter((run) => /git\S* +(?:-c +\S+ +)*(?:checkout|switch|reset|merge|pull|am|apply|cherry-pick|rebase|restore|worktree)\b/.test(run.script));
+      assert.deepEqual(moves.map((run) => run.script), [], "the agent's commits never reach the work tree");
+      const verifyAt = job.indexOf("guard.ts bundle");
+      assert.ok(verifyAt >= 0 && verifyAt < job.indexOf("guard.ts paths"), "the bundle is verified before the path guard and the push");
+    });
+  }
 
   for (const file of [".github/workflows/factory-review.yml", ".github/workflows/factory-implement.yml"]) {
     test(`${file}: checks the agent's commits for protected paths right before it pushes (spec §6 item 8)`, () => {
@@ -147,6 +203,14 @@ describe("factory workflows", () => {
 
   test("factory-review.yml lets the App's bot hand its own PR to review: the gate reads FACTORY_APP_BOT_ID (spec §5 Review)", () => {
     assert.match(read(".github/workflows/factory-review.yml"), /^ {10}FACTORY_APP_BOT_ID: \$\{\{ vars\.FACTORY_APP_BOT_ID \}\}$/m);
+  });
+
+  test(".github/actions/agent-step/action.yml restores caches but never saves one from the agent's machine (#88)", () => {
+    const yaml = read(".github/actions/agent-step/action.yml");
+
+    assert.doesNotMatch(yaml, /uses: actions\/cache@|uses: actions\/cache\/save@/, "no cache save (actions/cache saves in its post step)");
+    assert.doesNotMatch(yaml, /^ {8}cache: /m, "no setup-* cache input (it saves in its post step)");
+    assert.match(yaml, /^ {8}package-manager-cache: false$/m, "setup-node's automatic cache is off");
   });
 
   for (const file of factoryFiles) {

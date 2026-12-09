@@ -3,7 +3,7 @@
 
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import { JOB_STATUSES, type Comment, type JobStatus } from "./decisions.ts";
+import { runStatus, type Comment, type JobStatus } from "./decisions.ts";
 import type { GitHubClient } from "./github.ts";
 
 export function env(name: string): string {
@@ -38,14 +38,9 @@ export function git(...args: string[]): string {
   return result.stdout;
 }
 
-/** `${{ job.status }}` from JOB_STATUS, parsed at the edge. */
-export function jobStatus(): JobStatus {
-  const value = env("JOB_STATUS");
-  const status = JOB_STATUSES.find((s) => s === value);
-  if (status === undefined) {
-    throw new Error(`JOB_STATUS '${value}' is not one of ${JOB_STATUSES.join(", ")}`);
-  }
-  return status;
+/** The run's status for the release: AGENT_RESULT (`needs.agent.result`) and JOB_STATUS (`job.status`), parsed at the edge. */
+export function releaseStatus(): JobStatus {
+  return runStatus(process.env["AGENT_RESULT"] ?? "", process.env["JOB_STATUS"] ?? "");
 }
 
 /** The client for GH_TOKEN on this repository. */

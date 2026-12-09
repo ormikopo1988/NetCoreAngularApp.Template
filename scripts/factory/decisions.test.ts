@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import {
   agentComments,
   appPermissionProblems,
+  bundleHead,
   gate,
   planClaim,
   planRelease,
   protectedPaths,
+  runStatus,
   senderGate,
   type IssueSnapshot,
   type Run,
@@ -303,6 +305,56 @@ describe("planRelease", () => {
       ]);
     });
   }
+});
+
+describe("runStatus (#88: the release job judges the agent job too)", () => {
+  test("is the release job's own status when the agent job succeeded", () => {
+    assert.equal(runStatus("success", "success"), "success");
+    assert.equal(runStatus("success", "failure"), "failure");
+    assert.equal(runStatus("success", "cancelled"), "cancelled");
+  });
+
+  test("is a failure when the agent job failed, though the release job's own steps passed", () => {
+    assert.equal(runStatus("failure", "success"), "failure");
+  });
+
+  test("is a failure when the agent job never ran (the claim job failed after claiming)", () => {
+    assert.equal(runStatus("skipped", "success"), "failure");
+  });
+
+  test("is cancelled when the agent job was cancelled", () => {
+    assert.equal(runStatus("cancelled", "success"), "cancelled");
+  });
+
+  test("refuses a value GitHub does not give, rather than guess", () => {
+    assert.throws(() => runStatus("", "success"), /AGENT_RESULT '' is not one of/);
+    assert.throws(() => runStatus("success", "skipped"), /JOB_STATUS 'skipped' is not one of/);
+  });
+});
+
+describe("bundleHead (#88: the agent job's commits reach the token job as a bundle)", () => {
+  const sha = "0123456789abcdef0123456789abcdef01234567";
+
+  test("is the bundle's one head", () => {
+    assert.deepEqual(bundleHead(`${sha} HEAD\n`), { ok: true, sha });
+  });
+
+  test("refuses a bundle with no head", () => {
+    assert.deepEqual(bundleHead(""), { ok: false, reason: "the bundle has 0 heads, want 1" });
+  });
+
+  test("refuses a bundle with more than one head: only one tip may be pushed", () => {
+    assert.deepEqual(bundleHead(`${sha} HEAD\n${sha} refs/heads/other\n`), { ok: false, reason: "the bundle has 2 heads, want 1" });
+  });
+
+  test("refuses a head that is not a full commit id", () => {
+    assert.deepEqual(bundleHead("main HEAD\n"), { ok: false, reason: "the bundle head 'main' is not a full commit id" });
+  });
+
+  test("refuses any ref but HEAD: the name comes from the agent's machine and goes into a fetch refspec", () => {
+    assert.deepEqual(bundleHead(`${sha} +refs/heads/main\n`), { ok: false, reason: "the bundle head is '+refs/heads/main', want HEAD" });
+    assert.deepEqual(bundleHead(`${sha} --upload-pack=x\n`), { ok: false, reason: "the bundle head is '--upload-pack=x', want HEAD" });
+  });
 });
 
 describe("protectedPaths", () => {

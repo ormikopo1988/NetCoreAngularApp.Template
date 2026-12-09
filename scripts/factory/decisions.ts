@@ -131,6 +131,30 @@ export function agentComments<C extends Comment>(comments: readonly C[]): C[] {
 export const JOB_STATUSES = ["success", "failure", "cancelled"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
+/** `${{ needs.<job>.result }}` values. */
+const JOB_RESULTS = ["success", "failure", "cancelled", "skipped"] as const;
+
+function oneOf<T extends string>(name: string, value: string, allowed: readonly T[]): T {
+  const found = allowed.find((a) => a === value);
+  if (found === undefined) {
+    throw new Error(`${name} '${value}' is not one of ${allowed.join(", ")}`);
+  }
+  return found;
+}
+
+/**
+ * The status the release reports (#88): the agent ran in a job of its own, so the release job's own status
+ * (`job.status`) is not the run's. A skipped agent job means the claim job failed after claiming.
+ */
+export function runStatus(agentResult: string, jobStatus: string): JobStatus {
+  const agent = oneOf("AGENT_RESULT", agentResult, JOB_RESULTS);
+  const own = oneOf("JOB_STATUS", jobStatus, JOB_STATUSES);
+  if (agent === "success") {
+    return own;
+  }
+  return agent === "cancelled" ? "cancelled" : "failure";
+}
+
 /** Spec §5: claim the issue for this run, or say why not. */
 export function planClaim(issue: IssueSnapshot, run: Run): ClaimDecision {
   if (!issue.labels.includes(trigger(run.task))) {
@@ -262,6 +286,26 @@ const protectedPatterns = PROTECTED_PATHS.map(globToRegExp);
 /** The changed paths (repository-relative, `/`-separated) that fall under PROTECTED_PATHS. */
 export function protectedPaths(changed: readonly string[]): string[] {
   return changed.filter((path) => protectedPatterns.some((pattern) => pattern.test(path)));
+}
+
+/**
+ * #88: the tip to push, from `git bundle list-heads` of the agent job's bundle. Exactly one head, named HEAD (the
+ * agent job bundles `<start>..HEAD`): the token job pushes one branch, and fetches by a fixed name, never one
+ * written on the agent's machine.
+ */
+export function bundleHead(listHeads: string): { ok: true; sha: string } | { ok: false; reason: string } {
+  const heads = listHeads.split("\n").filter((line) => line.trim() !== "");
+  if (heads.length !== 1) {
+    return { ok: false, reason: `the bundle has ${heads.length} heads, want 1` };
+  }
+  const [sha = "", ref = ""] = (heads[0] ?? "").trim().split(/\s+/);
+  if (!/^[0-9a-f]{40}$/.test(sha)) {
+    return { ok: false, reason: `the bundle head '${sha}' is not a full commit id` };
+  }
+  if (ref !== "HEAD") {
+    return { ok: false, reason: `the bundle head is '${ref}', want HEAD` };
+  }
+  return { ok: true, sha };
 }
 
 function globToRegExp(glob: string): RegExp {

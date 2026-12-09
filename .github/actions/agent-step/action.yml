@@ -42,12 +42,28 @@ runs:
       with:
         global-json-file: global.json
 
+    # Restore only (#88): a cache saved here would carry whatever the agent left in it into later runs. Same key
+    # as setup-node's own npm cache, so a cache a trusted job saved (build.yml, per PR) is found.
     - name: Setup Node
       uses: actions/setup-node@v6
       with:
         node-version: '24.x'
-        cache: npm
-        cache-dependency-path: src/NetCoreAngularApp.Template.Client/package-lock.json
+        package-manager-cache: false
+
+    - name: npm cache key
+      id: npm-cache
+      shell: bash
+      env:
+        RUNNER_ARCH_NAME: ${{ runner.arch }}
+      run: |
+        echo "arch=$(printf '%s' "$RUNNER_ARCH_NAME" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+        echo "path=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore npm cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.npm-cache.outputs.path }}
+        key: node-cache-${{ runner.os }}-${{ steps.npm-cache.outputs.arch }}-npm-${{ hashFiles('src/NetCoreAngularApp.Template.Client/package-lock.json') }}
 
     - name: Install frontend dependencies
       shell: bash
