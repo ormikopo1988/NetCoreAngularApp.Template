@@ -9,13 +9,14 @@
 //   node scripts/factory/review-step.ts post     re-checks output.json, posts the verdict as a COMMENT review with
 //                                                inline comments, then marks the PR ready. Needs GH_TOKEN, BASE_SHA,
 //                                                START_SHA, HEAD_SHA (the agent's last commit, or START_SHA),
-//                                                ANSWER_FILE, GIT_BIN
+//                                                ANSWER_FILE, GIT_BIN; MUTATION_RESULT (`needs.mutation.result`) and
+//                                                MUTATION_FILE (mutation-step.ts's summary) add the Mutation section
 //   node scripts/factory/review-step.ts release  release the claim. Needs GH_TOKEN, BOT_LOGIN, AGENT_RESULT, JOB_STATUS
 //
 // The sender check runs before these: scripts/factory/guard.ts sender. The PR number comes from the event; branch
 // and base from the API (spec §6 item 7), never from agent files.
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { agentComments, planClaim, planRelease, trigger, type Run } from "./decisions.ts";
 import {
@@ -28,6 +29,7 @@ import {
   readPullRequest,
   readTextHistory,
 } from "./github.ts";
+import { parseMutationSummary, type MutationResult } from "./mutation.ts";
 import { linkedIssue, parseReviewAnswer, planReview, reviewSchema, specFile, standardsRules } from "./review.ts";
 import { client, commentsFile, env, fail, git, output, releaseStatus, runUrl, summary } from "./step.ts";
 
@@ -120,6 +122,35 @@ async function inputs(): Promise<void> {
   );
 }
 
+/**
+ * Spec §4 Mutation on the diff (#35): the mutation job's summary, checked as data, or why there is none. It must be
+ * about the commit the agent started from, the one the claim job read.
+ */
+function mutationResult(startSha: string): MutationResult {
+  const result = process.env["MUTATION_RESULT"] ?? "";
+  const file = process.env["MUTATION_FILE"] ?? "";
+  if (result !== "success") {
+    return { missing: `the mutation job ended ${result === "" ? "without a result" : result}` };
+  }
+  if (file === "" || !existsSync(file)) {
+    return { missing: "the mutation job left no summary" };
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return { missing: "the mutation summary is not JSON" };
+  }
+  const parsed = parseMutationSummary(value);
+  if (!parsed.ok) {
+    return { missing: `the mutation summary was refused: ${parsed.reason}` };
+  }
+  if (parsed.summary.head !== startSha) {
+    return { missing: `the mutation job ran on ${parsed.summary.head.slice(0, 7)}, not on the reviewed start ${startSha.slice(0, 7)}` };
+  }
+  return { summary: parsed.summary };
+}
+
 async function post(): Promise<void> {
   const gh = client();
   const baseSha = env("BASE_SHA");
@@ -136,6 +167,7 @@ async function post(): Promise<void> {
     fixCommits: git("log", "--oneline", "--no-decorate", `${startSha}..${headSha}`)
       .split("\n")
       .filter((line) => line !== ""),
+    mutation: mutationResult(startSha),
   });
   let response = await postReview(gh, prNumber, review);
   if (response.status === 422 && review.comments.length > 0) {
@@ -146,7 +178,7 @@ async function post(): Promise<void> {
   if (!response.ok) {
     fail(`post: review refused: HTTP ${response.status} ${await response.text()}`);
   }
-  summary(`post: verdict ${parsed.answer.verdict}, ${parsed.answer.findings.length} finding(s), ${review.comments.length} inline`);
+  summary(`post: verdict ${parsed.answer.verdict}, ${parsed.answer.findings.length} finding(s), ${review.comments.length} inline comment(s)`);
 
   // Spec §5: ready only after a valid verdict is posted.
   const pr = await readPullRequest(gh, prNumber);
