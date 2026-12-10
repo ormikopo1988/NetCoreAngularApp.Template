@@ -9,6 +9,7 @@
 | C# | 13 | Programming language |
 | Entity Framework Core | 10.0.8 | ORM / data access |
 | dotnet-ef | 10.0.8 | EF Core CLI, pinned in `.config/dotnet-tools.json` at the runtime version (`dotnet tool restore`) |
+| dotnet-stryker | 5.2.0 | Stryker.NET mutation testing, pinned in `.config/dotnet-tools.json`; run by `scripts/factory/mutation-step.ts` (factory review), outside the umbrella |
 | Npgsql | 10.0.1 | PostgreSQL EF Core provider |
 | EFCore.NamingConventions | 10.0.1 | Snake_case database naming |
 

@@ -201,6 +201,15 @@ describe("factory workflows", () => {
     });
   }
 
+  test("factory-review.yml runs mutation on the diff with no token and no secret, beside the agent (spec §4, #35)", () => {
+    const mutation = jobsOf(read(".github/workflows/factory-review.yml")).find((job) => job.id === "mutation");
+
+    assert.ok(mutation !== undefined, "no mutation job");
+    assert.match(mutation.text, /^ {4}needs: claim$/m);
+    assert.doesNotMatch(mutation.text, /secrets\.|create-github-app-token|GH_TOKEN/);
+    assert.match(mutation.text, /node scripts\/factory\/mutation-step\.ts "\$BASE_SHA"/);
+  });
+
   test("factory-review.yml lets the App's bot hand its own PR to review: the gate reads FACTORY_APP_BOT_ID (spec §5 Review)", () => {
     assert.match(read(".github/workflows/factory-review.yml"), /^ {10}FACTORY_APP_BOT_ID: \$\{\{ vars\.FACTORY_APP_BOT_ID \}\}$/m);
   });

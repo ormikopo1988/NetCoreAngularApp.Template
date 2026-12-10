@@ -2,6 +2,7 @@
 // I/O. scripts/factory/review-step.ts reads GitHub and git and carries these out.
 
 import { gate, marker } from "./decisions.ts";
+import type { MutationResult, Survivor } from "./mutation.ts";
 
 /** The list at the end of docs/standards.md: rules still to build, not rules to cite. */
 const NOT_A_RULE = "Checks to build";
@@ -11,8 +12,9 @@ export function standardsRules(standards: string): string[] {
   return standards
     .split(/\r?\n/)
     .flatMap((line) => {
-      const match = /^## (.+?)\s*$/.exec(line);
-      return match?.[1] === undefined ? [] : [match[1]];
+      // Greedy, then trimmed: a lazy group before \s*$ backtracks (Sonar S8786).
+      const heading = /^## (.+)$/.exec(line)?.[1]?.trimEnd();
+      return heading === undefined || heading === "" ? [] : [heading];
     })
     .filter((heading) => heading !== NOT_A_RULE);
 }
@@ -146,6 +148,8 @@ export interface ReviewContext {
   runUrl: string;
   /** `git log --oneline` lines of the fix commits pushed by this run. */
   fixCommits: string[];
+  /** Mutation on the diff (spec §4, #35): its section and inline comments; absent, no section. */
+  mutation?: MutationResult;
 }
 
 /**
@@ -155,11 +159,15 @@ export interface ReviewContext {
  */
 export function planReview(answer: ReviewAnswer, diff: string, context: ReviewContext): ReviewRequest {
   const hunks = newLineRanges(diff);
-  const inHunk = (f: Finding): boolean =>
-    (hunks.get(f.path) ?? []).some(([first, last]) => f.line >= first && f.line <= last);
+  const inHunk = (path: string, line: number): boolean =>
+    (hunks.get(path) ?? []).some(([first, last]) => line >= first && line <= last);
   const list = (items: string[]): string => (items.length === 0 ? "None." : items.map((item) => `- ${item}`).join("\n"));
+  const mutation =
+    context.mutation === undefined
+      ? { lines: [], comments: [] }
+      : mutationSection(context.mutation, context.headSha, inHunk);
   const findings = answer.findings.map(
-    (f) => `\`${f.path}:${f.line}\` (${f.rule}${inHunk(f) ? ", inline" : ""}): ${f.text}`,
+    (f) => `\`${f.path}:${f.line}\` (${f.rule}${inHunk(f.path, f.line) ? ", inline" : ""}): ${f.text}`,
   );
   const verdict = [
     `## Factory review: ${answer.verdict}`,
@@ -169,6 +177,7 @@ export function planReview(answer: ReviewAnswer, diff: string, context: ReviewCo
     "",
     list(findings),
     "",
+    ...mutation.lines,
     "### Rules wanted and not found",
     "",
     list(answer.rules_missing),
@@ -185,9 +194,69 @@ export function planReview(answer: ReviewAnswer, diff: string, context: ReviewCo
     event: "COMMENT",
     // The marker is the code's own; every other "<!--" came from the agent or a commit subject.
     body: `${marker("review", "verdict")}\n${defuse(verdict)}`,
-    comments: answer.findings
-      .filter(inHunk)
-      .map((f) => ({ path: f.path, line: f.line, side: "RIGHT", body: defuse(`**${f.rule}**: ${f.text}`) })),
+    comments: [
+      ...answer.findings.filter((f) => inHunk(f.path, f.line)).map((f) => ({ path: f.path, line: f.line, body: `**${f.rule}**: ${f.text}` })),
+      ...mutation.comments,
+    ].map((c) => ({ ...c, side: "RIGHT", body: defuse(c.body) })),
+  };
+}
+
+/** Mutation list lines per kind in the body (the verdict stays under GitHub's 65536 characters), and inline comments. */
+const MAX_MUTATION_LISTED = 50;
+const MAX_MUTATION_INLINE = 30;
+const MAX_REPLACEMENT = 200;
+
+const short = (sha: string): string => sha.slice(0, 7);
+const clip = (text: string): string => (text.length > MAX_REPLACEMENT ? `${text.slice(0, MAX_REPLACEMENT)}…` : text);
+const capped = (items: string[]): string[] =>
+  items.length > MAX_MUTATION_LISTED
+    ? [...items.slice(0, MAX_MUTATION_LISTED), `- … and ${items.length - MAX_MUTATION_LISTED} more (the run's mutation-report artifact has all)`]
+    : items;
+
+/**
+ * The verdict's Mutation section and its inline comments (spec §4: survivors posted by review as comments, #35). A
+ * survivor is inline only on a line of a hunk of the commit the review is on, which is the mutated one unless fix
+ * commits came after it.
+ */
+function mutationSection(
+  result: MutationResult,
+  reviewedSha: string,
+  inHunk: (path: string, line: number) => boolean,
+): { lines: string[]; comments: { path: string; line: number; body: string }[] } {
+  if ("missing" in result) {
+    return { lines: ["### Mutation", "", `No result: ${result.missing}.`, ""], comments: [] };
+  }
+  const { summary } = result;
+  const sameCode = summary.head === reviewedSha;
+  const inline = (s: Survivor): boolean => sameCode && inHunk(s.path, s.line);
+  const runs = summary.runs.map((r) => `${r.project} ${r.outcome} (${r.detail})`).join("; ");
+  return {
+    lines: [
+      "### Mutation",
+      "",
+      `Stryker.NET on the diff since \`${short(summary.base)}\`, at \`${short(summary.head)}\`: ${summary.survivors.length} surviving mutant(s), ${summary.notMutated.length} file(s) not fully mutated. Runs: ${runs === "" ? "none (no C# change a unit-test project covers)" : runs}.`,
+      ...(sameCode ? [] : ["", `The fix commits came after this run: line numbers are those of \`${short(summary.head)}\`.`]),
+      ...(summary.survivors.length === 0
+        ? []
+        : [
+            "",
+            "Surviving mutants (the tests ran and none failed):",
+            "",
+            ...capped(summary.survivors.map((s) => `- \`${s.path}:${s.line}\`${inline(s) ? " (inline)" : ""}: ${s.mutator}, \`${clip(s.replacement)}\``)),
+          ]),
+      ...(summary.notMutated.length === 0
+        ? []
+        : ["", "Files not fully mutated:", "", ...capped(summary.notMutated.map((n) => `- \`${n.path}\`: ${n.reason}`))]),
+      "",
+    ],
+    comments: summary.survivors
+      .filter(inline)
+      .slice(0, MAX_MUTATION_INLINE)
+      .map((s) => ({
+        path: s.path,
+        line: s.line,
+        body: `**Mutation**: surviving mutant (${s.mutator}): \`${clip(s.replacement)}\`. The tests ran and none failed: an assertion is missing or too weak.`,
+      })),
   };
 }
 

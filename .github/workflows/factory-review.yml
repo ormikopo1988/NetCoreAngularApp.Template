@@ -10,6 +10,8 @@ name: Factory review
 # Three jobs (spec §6 item 6, #88): `claim` (App token, no agent) writes the input files; `agent` (no App token)
 # runs the agent and hands over only a git bundle of its commits and output.json; `publish` (App token, a fresh
 # runner) checks out the commit the agent started from, verifies the bundle, guards, pushes, posts and releases.
+# Beside the agent, `mutation` (no token at all, spec §4, #35) runs Stryker.NET on the C# the PR changed; publish
+# posts its survivors with the verdict and names the files it could not mutate.
 #
 # On `pull_request`, this file and the scripts come from the PR itself: in-repo heads only, so only people with
 # write access (the owner) can change them, and the sender gate runs first.
@@ -163,9 +165,54 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+  # Spec §4 "Mutation on the diff" (#35), outside the umbrella: Stryker.NET over the C# changed since the base, through
+  # the unit-test projects (scripts/factory/mutation-step.ts). No token at all; it exits 0 when a Stryker run fails
+  # (the summary says so), so only a broken job leaves the review without a Mutation result.
+  mutation:
+    needs: claim
+    if: needs.claim.outputs.claimed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # The commit the agent starts from; full history for the merge base.
+      - name: Checkout start commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.claim.outputs.start-sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Node runs the step script; the Api project's build installs the client's packages (the .esproj).
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      - name: Mutation on the diff
+        env:
+          BASE_SHA: ${{ needs.claim.outputs.base-sha }}
+        run: |
+          dotnet tool restore
+          GIT_BIN="$(command -v git)" DOTNET_BIN="$(command -v dotnet)" node scripts/factory/mutation-step.ts "$BASE_SHA" "$RUNNER_TEMP/mutation"
+
+      - name: Upload mutation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report
+          path: ${{ runner.temp }}/mutation
+          retention-days: 14
+          if-no-files-found: error
+
   # A fresh runner the agent never touched: scripts, node and git come from here, not from the agent's tree.
   publish:
-    needs: [claim, agent]
+    needs: [claim, agent, mutation]
     if: always() && needs.claim.outputs.claimed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -205,6 +252,14 @@ jobs:
         with:
           name: agent-output
           path: ${{ runner.temp }}/factory-out
+
+      # mutation.json and Stryker's reports; the post step checks the summary before posting from it.
+      - name: Download mutation report
+        if: needs.agent.result == 'success' && needs.mutation.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: mutation-report
+          path: ${{ runner.temp }}/mutation
 
       # Fetched into refs/factory/agent, never checked out; head = the commit to push and review.
       - name: Verify bundle
@@ -248,6 +303,8 @@ jobs:
           START_SHA: ${{ needs.claim.outputs.start-sha }}
           HEAD_SHA: ${{ steps.bundle.outputs.head }}
           ANSWER_FILE: ${{ runner.temp }}/factory-out/output.json
+          MUTATION_RESULT: ${{ needs.mutation.result }}
+          MUTATION_FILE: ${{ runner.temp }}/mutation/mutation.json
         run: GIT_BIN=/usr/bin/git node scripts/factory/review-step.ts post
 
       # always(): releases after a failed or cancelled job too; AGENT_RESULT so a failed agent job reads as failed.

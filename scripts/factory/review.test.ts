@@ -1,5 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import type { MutationSummary } from "./mutation.ts";
 import { linkedIssue, parseReviewAnswer, planReview, reviewSchema, specFile, standardsRules, type ReviewAnswer } from "./review.ts";
 
 const STANDARDS = `# Standards
@@ -219,6 +220,72 @@ describe("planReview", () => {
     const review = planReview(answer({ verdict: "pass", findings: [], rules_missing: [] }), DIFF, { ...context, fixCommits: [] });
 
     assert.match(review.body, /### Findings\n\nNone\.\n\n### Rules wanted and not found\n\nNone\.\n\n### Fix commits\n\nNone\.\n/);
+  });
+
+  describe("with mutation on the diff (spec §4, #35)", () => {
+    const summary: MutationSummary = {
+      base: "base1234567",
+      head: "abc123",
+      survivors: [
+        { path: "src/A.cs", line: 12, endLine: 12, mutator: "Equality mutation", replacement: "a != b" },
+        { path: "src/D.cs", line: 7, endLine: 7, mutator: "Block removal mutation", replacement: "{}" },
+      ],
+      notMutated: [{ path: "src/P.cs", reason: "no unit-test project (tests/<project>.Tests.Unit) to mutate it with" }],
+      runs: [{ project: "src/App.Domain", outcome: "ok", detail: "2 survivor(s)" }],
+    };
+    const noFindings = answer({ findings: [] });
+
+    test("posts each survivor inside a hunk as an inline comment", () => {
+      const review = planReview(noFindings, DIFF, { ...context, mutation: { summary } });
+
+      assert.deepEqual(review.comments, [
+        {
+          path: "src/A.cs",
+          line: 12,
+          side: "RIGHT",
+          body: "**Mutation**: surviving mutant (Equality mutation): `a != b`. The tests ran and none failed: an assertion is missing or too weak.",
+        },
+      ]);
+    });
+
+    test("lists every survivor and names the files it could not mutate under its own heading", () => {
+      const review = planReview(noFindings, DIFF, { ...context, mutation: { summary } });
+
+      assert.match(
+        review.body,
+        new RegExp(
+          [
+            "### Mutation",
+            "",
+            "Stryker.NET on the diff since `base123`, at `abc123`: 2 surviving mutant\\(s\\), 1 file\\(s\\) not fully mutated. Runs: src/App.Domain ok \\(2 survivor\\(s\\)\\).",
+            "",
+            "Surviving mutants \\(the tests ran and none failed\\):",
+            "",
+            "- `src/A.cs:12` \\(inline\\): Equality mutation, `a != b`",
+            "- `src/D.cs:7`: Block removal mutation, `\\{\\}`",
+            "",
+            "Files not fully mutated:",
+            "",
+            "- `src/P.cs`: no unit-test project \\(tests/<project>.Tests.Unit\\) to mutate it with",
+            "",
+            "### Rules wanted and not found",
+          ].join("\n"),
+        ),
+      );
+    });
+
+    test("keeps survivors out of inline comments when fix commits moved the code after the mutation run", () => {
+      const review = planReview(noFindings, DIFF, { ...context, headSha: "fix999", mutation: { summary } });
+
+      assert.deepEqual(review.comments, []);
+      assert.match(review.body, /The fix commits came after this run: line numbers are those of `abc123`\./);
+    });
+
+    test("says why there is no result when the mutation job gave none", () => {
+      const review = planReview(noFindings, DIFF, { ...context, mutation: { missing: "the mutation job failed" } });
+
+      assert.match(review.body, /### Mutation\n\nNo result: the mutation job failed\.\n/);
+    });
   });
 
   test("defuses HTML comments in the agent's text, so it cannot forge a factory marker", () => {

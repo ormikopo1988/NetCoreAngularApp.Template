@@ -42,6 +42,10 @@ The checks (build, tests, format, lint) are in **Checks** below.
 dotnet test tests/NetCoreAngularApp.Template.Api.Tests.Unit --filter "FullyQualifiedName~GetAll_ShouldReturnForecasts_WhenCalled"
 node --test --test-name-pattern="loop cap" scripts/factory/decisions.test.ts
 
+# Mutation on the diff (outside the umbrella; the factory review posts its survivors): Stryker.NET through the
+# unit-test projects the change touches, against main; prints survivors and files it could not mutate
+dotnet tool restore && node scripts/factory/mutation-step.ts main /tmp/mutation
+
 # Run the app locally — Aspire (recommended; orchestrates API + Client + PostgreSQL + AppInsights)
 dotnet run --project src/NetCoreAngularApp.Template.AppHost
 
