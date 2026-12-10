@@ -19,7 +19,7 @@ Needs: Docker running, the .NET SDK from `global.json`, Node 24, and the client'
 | Aspire dashboard | - | `https://localhost:17129`; the console prints a login URL with a token (`Login to the dashboard at ...`) |
 | PostgreSQL container | `PostgresDB`, database `NetCoreAngularAppTemplateDb` | Port assigned by Aspire, passed to the API as connection string `DefaultConnection` |
 | API | `NetCoreAngularAppTemplateApi` | `https://localhost:7292` (its launch profile); in Development it creates and seeds the database at start (`InitialiseDatabaseAsync`), serves `/health`, `/alive` and OpenAPI |
-| Angular dev server | `NetCoreAngularAppTemplateClient` | `https://localhost:4200`: `npm start` runs `ng serve --ssl` on Angular's default port. The start script does not read the `PORT` Aspire assigns, so use 4200, not the port the dashboard shows. `src/proxy.conf.js` forwards `/api` to the API |
+| Angular dev server | `NetCoreAngularAppTemplateClient` (after `NetCoreAngularAppTemplateClient-installer`, an `npm install`; the client `.npmrc` keeps install scripts off) | `https://localhost:4200`: `npm start` runs `ng serve --ssl` on Angular's default port, and the AppHost declares that port as a proxyless endpoint, so the dashboard links there. `src/proxy.conf.js` forwards `/api` to the API |
 
 Application Insights is a connection string only (`APPLICATIONINSIGHTS_CONNECTION_STRING`); left empty, telemetry stays local (dashboard).
 
@@ -38,6 +38,7 @@ Then open `https://localhost:4200`. Every resource in the dashboard should be `R
 | Date | Machine | Result |
 | --- | --- | --- |
 | 2026-12-10 | Owner's laptop, Windows 11, Git Bash, elevated shell, Docker 29.10.1, Aspire 13.6.5, Node 24.23.0 | First try failed after 128 s: `Hosting failed to start` (DCP state, first row below). After deleting `.dcp\state.elevated`: `/health` 200 after 45 s (solution already built, `postgres` image already pulled); client up on 4200, proxy served forecasts; killing the AppHost process stopped every part and left no container |
+| 2026-12-10 | Same | After the AppHost's client endpoint fix: client proxy served forecasts after 73 s (includes Aspire's `npm install`, lock file unchanged); dashboard lists the client at `https://localhost:4200` |
 
 ## When it does not start
 
