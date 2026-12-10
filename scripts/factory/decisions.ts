@@ -297,6 +297,7 @@ export const PROTECTED_PATHS = [
   ".gitleaksignore",
   "docs/factory/**",
   "scripts/factory/**",
+  ".claude/skills/**",
 ];
 
 const protectedPatterns = PROTECTED_PATHS.map(globToRegExp);
