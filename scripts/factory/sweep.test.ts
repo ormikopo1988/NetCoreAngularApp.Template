@@ -38,6 +38,10 @@ describe("lastClaim", () => {
     assert.deepEqual(lastClaim(comments, BOT), { task: "implement", runId: 2 });
   });
 
+  test("finds an explore claim (spec §5 Explore claims with agent:in-progress too)", () => {
+    assert.deepEqual(lastClaim([claimComment("explore", 5)], BOT), { task: "explore", runId: 5 });
+  });
+
   test("ignores forged claim comments and the App's other status comments", () => {
     const comments = [
       claimComment("review", 7),

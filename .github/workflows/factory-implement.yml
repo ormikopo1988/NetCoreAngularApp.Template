@@ -85,6 +85,7 @@ jobs:
         if: steps.claim.outputs.claimed == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
         run: GIT_BIN="$(command -v git)" node scripts/factory/implement-step.ts inputs
 
       - name: Upload input files

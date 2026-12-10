@@ -68,13 +68,13 @@ export function eventGate(
 }
 
 /** The tasks the factory runs; each is started by the label `agent:<task>`. */
-export type Task = "tracer" | "review" | "implement";
+export type Task = "tracer" | "review" | "implement" | "explore";
 
 /** Runs per issue or PR before the factory stops and asks a human (spec §5 loop caps). */
-export const LOOP_CAPS: Record<Task, number> = { tracer: 3, review: 3, implement: 2 };
+export const LOOP_CAPS: Record<Task, number> = { tracer: 3, review: 3, implement: 2, explore: 2 };
 
 /** What each task's trigger label sits on, as status comments name it. */
-const SUBJECTS: Record<Task, string> = { tracer: "issue", review: "pull request", implement: "issue" };
+const SUBJECTS: Record<Task, string> = { tracer: "issue", review: "pull request", implement: "issue", explore: "issue" };
 
 export const IN_PROGRESS = "agent:in-progress";
 export const BLOCKED = "agent:blocked";
@@ -96,6 +96,8 @@ export interface IssueSnapshot {
   comments: { author: string; body: string }[];
   /** When the trigger label was last applied (ISO 8601); undefined when no such label event was found. */
   labeledAt: string | undefined;
+  /** Who applied it then (user id; null: unknown). Read for explore, whose batch holds issues other events labelled. */
+  labeledBy?: number | null;
   /** Every change to the text an agent reads: body edits and title renames, with the editor's user id (null: unknown). */
   edits: Edit[];
 }
@@ -109,7 +111,9 @@ export interface Edit {
 export type Action =
   | { kind: "addLabel"; label: string }
   | { kind: "removeLabel"; label: string }
-  | { kind: "comment"; body: string };
+  | { kind: "comment"; body: string }
+  /** Spec §5 Explore: close with state_reason duplicate; the id (not the number) of the issue it duplicates. */
+  | { kind: "closeAsDuplicate"; duplicateIssueId: number };
 
 export interface ClaimDecision {
   outcome: "claim" | "skip" | "refuse" | "cap";
@@ -139,10 +143,13 @@ const ANY_MARKER = "<!-- factory:";
 
 /**
  * Spec §6 item 3: the comments whose text may reach an agent. Only people with write access wrote them, and
- * none carries a factory marker (the factory's own status comments, or someone quoting one back).
+ * none carries a factory marker (the factory's own status comments, or someone quoting one back). Given the App's
+ * login, its own unmarked comments count too: explore's findings (spec §5 Implement inputs), defused when posted.
  */
-export function agentComments<C extends Comment>(comments: readonly C[]): C[] {
-  return comments.filter((c) => TRUSTED_ASSOCIATIONS.has(c.association) && !c.body.includes(ANY_MARKER));
+export function agentComments<C extends Comment>(comments: readonly C[], botLogin?: string): C[] {
+  return comments.filter(
+    (c) => (TRUSTED_ASSOCIATIONS.has(c.association) || (botLogin !== undefined && c.author === botLogin)) && !c.body.includes(ANY_MARKER),
+  );
 }
 
 /** `${{ job.status }}` values, parsed at the edge (review-step.ts). */
@@ -258,7 +265,7 @@ function unblock(issue: IssueSnapshot): Action[] {
  * The cap and the outsider-edit refusal hand the subject to a human: the trigger and agent:blocked come off
  * (re-applying the trigger cannot retry any more), needs-a-human goes on (#92).
  */
-function handToHuman(issue: IssueSnapshot, run: Run): Action[] {
+export function handToHuman(issue: IssueSnapshot, run: Run): Action[] {
   return [{ kind: "removeLabel", label: trigger(run.task) }, ...unblock(issue), { kind: "addLabel", label: NEEDS_A_HUMAN }];
 }
 

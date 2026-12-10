@@ -1,0 +1,33 @@
+{
+  "description": "Spec §5 explore: the agent's plan, one entry per issue in issues.md. The workflow validates it against the batch and the API and applies all of it or none.",
+  "type": "object",
+  "properties": {
+    "issues": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "properties": {
+          "number": { "type": "integer", "minimum": 1, "description": "The issue's number, as in its heading in issues.md" },
+          "category": {
+            "type": "string",
+            "enum": ["easy", "needs-human", "not-a-bug", "duplicate"],
+            "description": "easy: an agent can build it as written; needs-human: a decision, admin right or protected path is needed; not-a-bug: its claims do not hold; duplicate: an older open issue asks the same"
+          },
+          "duplicate_of": { "type": "integer", "minimum": 1, "description": "Only when category is duplicate: the oldest open issue asking the same" },
+          "findings": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "What was checked and what was found, with file:line references; posted on the issue"
+          }
+        },
+        "required": ["number", "category", "findings"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["issues"],
+  "additionalProperties": false
+}

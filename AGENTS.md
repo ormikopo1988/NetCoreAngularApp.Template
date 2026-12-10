@@ -200,6 +200,7 @@ A change to architecture, patterns, conventions, structure, tech stack or infras
 - [`docs/tech-stack.md`](docs/tech-stack.md): technologies with versions; version sync points
 - [`docs/domain-and-features.md`](docs/domain-and-features.md): entities, endpoints, services, Angular components, schema, seed data
 - [`docs/devops-and-infrastructure.md`](docs/devops-and-infrastructure.md): CI/CD, Docker, Azure Bicep, Aspire, health checks, quality gates
+- [`docs/factory-workflows.md`](docs/factory-workflows.md): the factory's workflows (review, implement, explore, sweep): jobs, labels, gates
 - [`docs/running.md`](docs/running.md): start command, what comes up where, is-it-up checks, failures
 - [`docs/adr/`](docs/adr/README.md): decision records, format and index
 - [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md): `gh` commands for issues, labels, comments

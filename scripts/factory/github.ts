@@ -51,8 +51,8 @@ async function getJson<T>(gh: GitHubClient, path: string, what: string): Promise
 /** Labels, every comment and the text's edit history of the issue, read now (the event payload is as of label time). */
 export async function readIssue(gh: GitHubClient, issueNumber: number, triggerLabel: string): Promise<IssueSnapshot> {
   const issue = await getJson<{ labels: { name: string }[] }>(gh, `/issues/${issueNumber}`, `read issue #${issueNumber}`);
-  const { labeledAt, edits } = await readTextHistory(gh, issueNumber, triggerLabel);
-  return { labels: issue.labels.map((l) => l.name), comments: await readComments(gh, issueNumber), labeledAt, edits };
+  const { labeledAt, labeledBy, edits } = await readTextHistory(gh, issueNumber, triggerLabel);
+  return { labels: issue.labels.map((l) => l.name), comments: await readComments(gh, issueNumber), labeledAt, labeledBy, edits };
 }
 
 /** Comments from `page` on, 100 per page, one page after another until a short page. */
@@ -75,7 +75,7 @@ interface TextHistory {
   timelineItems: {
     totalCount: number;
     nodes: (
-      | { __typename: "LabeledEvent"; createdAt: string; label: { name: string } }
+      | { __typename: "LabeledEvent"; createdAt: string; label: { name: string }; actor: Actor | null }
       | { __typename: "RenamedTitleEvent"; createdAt: string; actor: Actor | null }
     )[];
   };
@@ -91,7 +91,7 @@ const TEXT_HISTORY_FIELDS = `
           totalCount
           nodes {
             __typename
-            ... on LabeledEvent { createdAt label { name } }
+            ... on LabeledEvent { createdAt label { name } actor { ... on User { databaseId } ... on Bot { databaseId } } }
             ... on RenamedTitleEvent { createdAt actor { ... on User { databaseId } ... on Bot { databaseId } } }
           }
         }`;
@@ -108,7 +108,7 @@ const TEXT_HISTORY_QUERY = `query($owner: String!, $name: String!, $number: Int!
 }`;
 
 /**
- * Spec §6 item 4: when the trigger label was last applied to the issue or PR, and who changed the body
+ * Spec §6 item 4: when the trigger label was last applied to the issue or PR (and by whom), and who changed the body
  * (userContentEdits) or the title (renamed events), and when. Only GraphQL names the editors. More than 100 body
  * edits fails the read rather than judge on part of the history. `complete` is false when there are more than 100
  * label and rename events: the last 100 hold every one after a recent trigger label, but not older renames.
@@ -119,7 +119,7 @@ export async function readTextHistory(
   gh: GitHubClient,
   issueNumber: number,
   triggerLabel: string,
-): Promise<Pick<IssueSnapshot, "labeledAt" | "edits"> & { complete: boolean }> {
+): Promise<Pick<IssueSnapshot, "labeledAt" | "edits"> & { labeledBy: number | null; complete: boolean }> {
   const [owner, name] = gh.repo.split("/");
   const response = await ensureOk(
     await fetch(gh.graphqlUrl, {
@@ -147,11 +147,16 @@ export async function readTextHistory(
       item.__typename === "RenamedTitleEvent" ? [{ editorId: editorId(item.actor), at: item.createdAt }] : [],
     ),
   ];
-  const labeledAt = timelineItems.nodes
-    .flatMap((item) => (item.__typename === "LabeledEvent" && item.label.name === triggerLabel ? [item.createdAt] : []))
-    .sort((a, b) => Date.parse(a) - Date.parse(b))
+  const latest = timelineItems.nodes
+    .flatMap((item) => (item.__typename === "LabeledEvent" && item.label.name === triggerLabel ? [item] : []))
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
     .at(-1);
-  return { labeledAt, edits, complete: timelineItems.totalCount <= timelineItems.nodes.length };
+  return {
+    labeledAt: latest?.createdAt,
+    labeledBy: latest === undefined ? null : editorId(latest.actor),
+    edits,
+    complete: timelineItems.totalCount <= timelineItems.nodes.length,
+  };
 }
 
 /** Carries out the actions one after another, in order; stops at the first failure. */
@@ -181,8 +186,18 @@ async function applyAction(gh: GitHubClient, issueNumber: number, action: Action
     case "comment":
       await ensureOk(await request(gh, "POST", `/issues/${issueNumber}/comments`, { body: action.body }), "post comment");
       break;
+    case "closeAsDuplicate":
+      await ensureOk(
+        await request(gh, "PATCH", `/issues/${issueNumber}`, {
+          state: "closed",
+          state_reason: "duplicate",
+          duplicate_issue_id: action.duplicateIssueId,
+        }),
+        `close #${issueNumber} as a duplicate`,
+      );
+      break;
   }
-  console.log(`done: ${action.kind} ${action.kind === "comment" ? "" : action.label}`.trimEnd());
+  console.log(`done: ${action.kind} ${"label" in action ? action.label : ""}`.trimEnd());
 }
 
 /** A 9-minute App JWT (RS256), as GitHub's App authentication requires; backdated 60 s for clock drift. */
@@ -201,7 +216,11 @@ export async function readInstallationPermissions(gh: GitHubClient): Promise<Rec
 }
 
 export interface IssueText {
+  /** The issue's id (not its number): what closing another issue as its duplicate names. */
+  id: number;
   authorId: number;
+  open: boolean;
+  labels: string[];
   title: string;
   body: string;
   /** True when the number names a pull request (the issues API serves both). */
@@ -210,13 +229,34 @@ export interface IssueText {
 
 /** Title, body and author of an issue, read now: the text an agent run is given (spec §6 item 3). */
 export async function readIssueText(gh: GitHubClient, issueNumber: number): Promise<IssueText> {
-  const issue = await getJson<{ user: { id: number }; title: string; body: string | null; pull_request?: unknown }>(
-    gh,
-    `/issues/${issueNumber}`,
-    `read issue #${issueNumber}`,
-  );
+  return issueText(await getJson<IssueJson>(gh, `/issues/${issueNumber}`, `read issue #${issueNumber}`));
+}
+
+/** readIssueText, or undefined when there is no such issue (404, or 410: deleted or transferred). */
+export async function findIssueText(gh: GitHubClient, issueNumber: number): Promise<IssueText | undefined> {
+  const response = await request(gh, "GET", `/issues/${issueNumber}`);
+  if (response.status === 404 || response.status === 410) {
+    return undefined;
+  }
+  return issueText((await (await ensureOk(response, `read issue #${issueNumber}`)).json()) as IssueJson);
+}
+
+interface IssueJson {
+  id: number;
+  user: { id: number };
+  state: string;
+  title: string;
+  body: string | null;
+  labels: { name: string }[];
+  pull_request?: unknown;
+}
+
+function issueText(issue: IssueJson): IssueText {
   return {
+    id: issue.id,
     authorId: issue.user.id,
+    open: issue.state === "open",
+    labels: issue.labels.map((l) => l.name),
     title: issue.title,
     body: issue.body ?? "",
     isPullRequest: issue.pull_request !== undefined,
@@ -372,4 +412,30 @@ export async function lastScheduledRunAt(gh: GitHubClient, path: string): Promis
 export async function createIssue(gh: GitHubClient, title: string, body: string, label: string): Promise<number> {
   const response = await ensureOk(await request(gh, "POST", "/issues", { title, body, labels: [label] }), `open issue ${title}`);
   return ((await response.json()) as { number: number }).number;
+}
+
+/** An open issue as the explore task lists it. */
+export interface OpenIssue {
+  number: number;
+  title: string;
+  body: string;
+  authorId: number;
+  labels: string[];
+}
+
+/** Every open issue (not PRs), oldest first, every page. */
+export async function listOpenIssues(gh: GitHubClient, page = 1): Promise<OpenIssue[]> {
+  const batch = await getJson<
+    { number: number; title: string; body: string | null; user: { id: number } | null; labels: { name: string }[]; pull_request?: unknown }[]
+  >(gh, `/issues?state=open&sort=created&direction=asc&per_page=100&page=${page}`, "list open issues");
+  const issues = batch
+    .filter((issue) => issue.pull_request === undefined)
+    .map((issue) => ({
+      number: issue.number,
+      title: issue.title,
+      body: issue.body ?? "",
+      authorId: issue.user?.id ?? 0,
+      labels: issue.labels.map((l) => l.name),
+    }));
+  return batch.length < 100 ? issues : [...issues, ...(await listOpenIssues(gh, page + 1))];
 }

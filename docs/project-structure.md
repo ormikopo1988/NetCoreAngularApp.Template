@@ -46,11 +46,14 @@ NetCoreAngularApp.Template/
 │       ├── agent.ts                   # Agent step decisions: reading the CLI's structured answer, agent env, commit/clean check
 │       ├── agent.test.ts              # Their tests (node --test)
 │       ├── agent-step.ts              # Steps of the agent step action: issue inputs, Claude Code passes, verify
-│       ├── prompts/, schemas/         # Agent prompts (agent-step test, review, implement) and answer schemas (implement; drill)
+│       ├── prompts/, schemas/         # Agent prompts (agent-step test, review, implement, explore) and answer schemas (implement, explore; drill)
 │       ├── decisions.ts               # Pure decisions: trusted sender, trusted comments, claim/skip/refuse/loop cap, release, protected paths
 │       ├── decisions.test.ts          # Their tests (node --test)
+│       ├── explore.ts                 # Explore decisions: the batch claim, the plan's check (all or nothing), its actions, release
+│       ├── explore.test.ts            # Their tests (node --test)
+│       ├── explore-step.ts            # Steps of factory-explore.yml: claim the batch, inputs, apply the plan, release
 │       ├── github.ts                  # Thin client (REST, GraphQL edit history): reads issues and runs, carries out the actions
-│       ├── guard.ts                   # Trust guard steps: sender gate (claude.yml, review, implement, sweep; the App's review hand-off; schedule events go), the agent job's bundle, protected paths before a push
+│       ├── guard.ts                   # Trust guard steps: sender gate (claude.yml, review, implement, explore, sweep; the App's review hand-off; schedule events go), the agent job's bundle, protected paths before a push
 │       ├── implement.ts               # Implement decisions: the draft PR, the answer check, release (blocked, failed before or after the PR)
 │       ├── implement.test.ts          # Their tests (node --test)
 │       ├── implement-step.ts          # Steps of factory-implement.yml: claim, inputs, answer, draft PR and hand-off, release
@@ -81,6 +84,7 @@ NetCoreAngularApp.Template/
 │   │   ├── azure-dev.yml             # CD: Azure deployment via azd
 │   │   ├── codeql.yml                # Security: CodeQL scanning
 │   │   ├── factory-agent-step.yml    # Factory: agent step on a test issue, by hand (scaffolding)
+│   │   ├── factory-explore.yml       # Factory: agent:explore label on issues, findings and a category each (ready, needs-a-human, duplicate)
 │   │   ├── factory-implement.yml     # Factory: agent:implement label on an issue, draft PR by the App, hand-off to review
 │   │   ├── factory-review.yml        # Factory: agent:review label on an in-repo PR, cold review, fix commits, verdict
 │   │   ├── factory-sweep.yml         # Factory: daily sweep of stuck claims, failed runs and silent crons (factory:alarm)

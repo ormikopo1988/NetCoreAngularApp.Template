@@ -152,7 +152,29 @@ describe("factory workflows", () => {
     );
   });
 
-  for (const file of [".github/workflows/factory-review.yml", ".github/workflows/factory-implement.yml"]) {
+  test("factory-explore.yml explores labelled issues in one batch, one run at a time repository-wide (spec §5 Explore)", () => {
+    const yaml = read(".github/workflows/factory-explore.yml");
+
+    assert.match(yaml, /^ {2}issues:\n {4}types: \[labeled\]$/m);
+    assert.match(yaml, /^ {4}if: github\.event\.label\.name == 'agent:explore'$/m);
+    assert.match(
+      yaml,
+      /^ {2}group: \$\{\{ github\.event\.label\.name == 'agent:explore' && 'factory-explore' \|\| format\('factory-skipped-\{0\}', github\.run_id\) \}\}$/m,
+    );
+  });
+
+  test("factory-explore.yml changes no code: the agent may leave no commit, and nothing is pushed (spec §5 Explore)", () => {
+    const yaml = read(".github/workflows/factory-explore.yml");
+
+    assert.match(yaml, /^ {10}commit-required: 'false'$/m);
+    assert.deepEqual(
+      runScripts(yaml).filter((run) => /\spush\s|git bundle/.test(run.script)).map((run) => `line ${run.line}`),
+      [],
+    );
+    assert.doesNotMatch(yaml, /permission-contents: write|permission-pull-requests: write/, "its App token writes issues only");
+  });
+
+  for (const file of [".github/workflows/factory-review.yml", ".github/workflows/factory-implement.yml", ".github/workflows/factory-explore.yml"]) {
     test(`${file}: no App token is minted in, or handed to, the job where the agent runs (spec §6 item 6, #88)`, () => {
       const yaml = read(file);
       const agentJobs = jobsOf(yaml).filter((job) => job.text.includes("uses: ./.github/actions/agent-step"));
@@ -184,8 +206,11 @@ describe("factory workflows", () => {
       }
       const moves = runScripts(job).filter((run) => /git\S* +(?:-c +\S+ +)*(?:checkout|switch|reset|merge|pull|am|apply|cherry-pick|rebase|restore|worktree)\b/.test(run.script));
       assert.deepEqual(moves.map((run) => run.script), [], "the agent's commits never reach the work tree");
-      const verifyAt = job.indexOf("guard.ts bundle");
-      assert.ok(verifyAt >= 0 && verifyAt < job.indexOf("guard.ts paths"), "the bundle is verified before the path guard and the push");
+      // Explore pushes nothing, so has no bundle to verify.
+      if (runScripts(job).some((run) => /\spush\s/.test(run.script))) {
+        const verifyAt = job.indexOf("guard.ts bundle");
+        assert.ok(verifyAt >= 0 && verifyAt < job.indexOf("guard.ts paths"), "the bundle is verified before the path guard and the push");
+      }
     });
   }
 
