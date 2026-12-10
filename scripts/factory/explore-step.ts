@@ -21,12 +21,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { agentComments, gate, trigger, type Run } from "./decisions.ts";
-import { duplicateTargets, planExplore, planExploreBatch, planExploreRelease, type DuplicateTarget } from "./explore.ts";
+import { candidatesFile, duplicateTargets, planExplore, planExploreBatch, planExploreRelease, type DuplicateTarget } from "./explore.ts";
 import { applyActions, findIssueText, listOpenIssues, readComments, readIssue, readIssueText } from "./github.ts";
 import { client, commentsFile, env, git, output, releaseStatus, runUrl, summary } from "./step.ts";
-
-/** A candidate's body in open-issues.md is cut here: enough to judge a duplicate. */
-const CANDIDATE_BODY = 3000;
 
 function currentRun(): Run {
   return {
@@ -87,18 +84,9 @@ async function inputs(): Promise<void> {
   writeFileSync(join(inputDir, "issues.md"), sections.join("\n---\n\n"));
   // Duplicate candidates: only text a trusted person wrote reaches the agent (spec §6 item 3).
   const others = (await listOpenIssues(gh)).filter((issue) => !numbers.includes(issue.number) && gate(issue.authorId, trustedIds).go);
-  writeFileSync(
-    join(inputDir, "open-issues.md"),
-    others.length === 0
-      ? "No other open issues.\n"
-      : others.map((issue) => `# ${issue.title} (#${issue.number})\n\n${cut(issue.body)}\n`).join("\n---\n\n"),
-  );
+  writeFileSync(join(inputDir, "open-issues.md"), candidatesFile(others));
   output("start-sha", git("rev-parse", "HEAD").trim());
   summary(`inputs: issues ${numbers.map((n) => `#${n}`).join(", ")}, ${others.length} other open issue(s) as duplicate candidates`);
-}
-
-function cut(body: string): string {
-  return body.length <= CANDIDATE_BODY ? body : `${body.slice(0, CANDIDATE_BODY)}\n\n(cut at ${CANDIDATE_BODY} characters)`;
 }
 
 function parseJson(text: string): unknown {
