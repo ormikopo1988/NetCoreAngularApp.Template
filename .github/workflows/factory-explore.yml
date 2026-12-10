@@ -1,0 +1,221 @@
+name: Factory explore
+
+# Spec §5 "Explore", §7 step 21 (docs/factory/spec.md): label agent:explore on an issue. The run checks the sender,
+# claims every open agent:explore issue as one batch (agent:in-progress; each label's applier must be trusted),
+# gives the agent their text, trusted comments and the other open issues trusted people wrote, and gets back a
+# plan: a category and findings per issue. The publish job validates the whole plan against the batch and the API,
+# then applies all of it (findings comment; easy -> ready, needs-human and not-a-bug -> needs-a-human, duplicate ->
+# closed as a duplicate of an older issue) or refuses all of it (agent:blocked). It releases the claims even on
+# failure. Loop cap: 2 runs per issue, then needs-a-human. Decisions: scripts/factory/decisions.ts and explore.ts
+# (check `factory`).
+#
+# Three jobs (spec §6 item 6, #88): `claim` (App token, no agent) writes the input files; `agent` (no App token)
+# runs the agent, which changes no code, and hands over only output.json; `publish` (App token, a fresh runner)
+# checks out the commit the agent started from, applies the plan and releases.
+#
+# `issues` events run this file and the scripts from the default branch.
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+# One explore run at a time repository-wide, never cancelled (spec §5 "No double work"), held across all three
+# jobs; a queued run finds the issues the running one claimed already off agent:explore. Any other label gets a
+# group of its own run (ignore-groups).
+concurrency:
+  group: ${{ github.event.label.name == 'agent:explore' && 'factory-explore' || format('factory-skipped-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  claim:
+    if: github.event.label.name == 'agent:explore'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      claimed: ${{ steps.claim.outputs.claimed }}
+      issues: ${{ steps.claim.outputs.issues }}
+      start-sha: ${{ steps.inputs.outputs.start-sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      # Spec §6 item 1: before any token exists, so a refused run writes nothing.
+      - name: Gate (trusted sender)
+        id: gate
+        env:
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+        run: node scripts/factory/guard.ts sender
+
+      # Labels, comments and closing duplicates: issues only.
+      - name: Mint App token
+        id: app-token
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-issues: write
+
+      # Per issue: refuses an outsider's edit after the label or an untrusted labeller (spec §6 items 2 and 4), and
+      # at the loop cap hands the issue to a human.
+      - name: Claim
+        id: claim
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+        run: node scripts/factory/explore-step.ts claim
+
+      - name: Input files
+        id: inputs
+        if: steps.claim.outputs.claimed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          ISSUES: ${{ steps.claim.outputs.issues }}
+        run: GIT_BIN="$(command -v git)" node scripts/factory/explore-step.ts inputs
+
+      - name: Upload input files
+        if: steps.claim.outputs.claimed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-inputs
+          path: ${{ runner.temp }}/factory-input
+          retention-days: 14
+          if-no-files-found: error
+
+  # No App token here (spec §6 item 6): only the model token, inside the agent step.
+  agent:
+    needs: claim
+    if: needs.claim.outputs.claimed == 'true'
+    runs-on: ubuntu-latest
+    # Spec §3: agent jobs 60 min until a real run is timed.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      # The commit the claim job started from; full history: the checks the agent may run (secrets) diff against
+      # origin/main.
+      - name: Checkout start commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.claim.outputs.start-sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download input files
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-inputs
+          path: ${{ runner.temp }}/factory-input
+
+      # Explore changes no code: no commit needed, and none is taken from this machine.
+      - name: Agent step
+        id: agent
+        uses: ./.github/actions/agent-step
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt-file: scripts/factory/prompts/explore.md
+          schema-file: scripts/factory/schemas/explore.schema.json
+          input-dir: ${{ runner.temp }}/factory-input
+          transcript-name: explore-${{ github.event.issue.number }}-${{ github.run_id }}
+          commit-required: 'false'
+
+      # All the publish job takes from this machine: the plan, as data (spec §6 item 7). Job outputs would cap its
+      # size (spec §8); an artifact does not.
+      - name: Copy answer
+        env:
+          ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/factory-out"
+          cp "$ANSWER_FILE" "$RUNNER_TEMP/factory-out/output.json"
+
+      # Drill for the live proof of "invalid plan refused whole" (#37); removed after the proof, in its own PR. Only
+      # while repository variable FACTORY_DRILL is invalid-plan: an empty plan, so every batch issue is missing.
+      - name: Drill (invalid plan)
+        if: vars.FACTORY_DRILL == 'invalid-plan'
+        run: echo '{"issues": []}' > "$RUNNER_TEMP/factory-out/output.json"
+
+      - name: Upload agent output
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/factory-out
+          retention-days: 14
+          if-no-files-found: error
+
+  # A fresh runner the agent never touched: scripts and node come from here, not from the agent's tree.
+  publish:
+    needs: [claim, agent]
+    if: always() && needs.claim.outputs.claimed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      # always() on the steps the release needs: it runs after a failed or cancelled agent job too. The event's
+      # SHA when claim failed before reading start-sha.
+      - name: Checkout start commit
+        if: always()
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.claim.outputs.start-sha || github.sha }}
+          persist-credentials: false
+
+      - name: Setup Node
+        if: always()
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      - name: Mint App token
+        id: app-token
+        if: always()
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-issues: write
+
+      - name: Download agent output
+        if: needs.agent.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/factory-out
+
+      # Plan, validate, apply: all of the plan or none of it.
+      - name: Apply plan
+        if: needs.agent.result == 'success'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          ISSUES: ${{ needs.claim.outputs.issues }}
+          ANSWER_FILE: ${{ runner.temp }}/factory-out/output.json
+        run: node scripts/factory/explore-step.ts apply
+
+      # always(): releases after a failed or cancelled job too; AGENT_RESULT so a failed agent job reads as failed.
+      - name: Release
+        if: always()
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          ISSUES: ${{ needs.claim.outputs.issues }}
+          AGENT_RESULT: ${{ needs.agent.result }}
+          JOB_STATUS: ${{ job.status }}
+        run: node scripts/factory/explore-step.ts release

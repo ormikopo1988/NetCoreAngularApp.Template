@@ -4,10 +4,11 @@
 #
 #   scripts/factory/local-agent.sh TASK INPUTS [--prompt FILE] [--out DIR]
 #
-#   TASK      implement | review | test (the prompt, schema and commit rule of that workflow's agent step)
+#   TASK      implement | review | explore | test (the prompt, schema and commit rule of that workflow's agent step)
 #   INPUTS    the input files: a run's agent-inputs artifact,
 #               gh run download <run id> -n agent-inputs -D <dir>
-#             or, for implement and test, a folder with issue.md and comments.md written by hand (test:
+#             or, for implement and test, a folder with issue.md and comments.md written by hand (explore:
+#             issues.md and open-issues.md; test:
 #             factory-agent-step.yml uploads no artifact)
 #   --prompt  try this prompt file instead of the task's prompt in the commit
 #   --out     where the results go (default: a new folder under the temp folder)
@@ -17,7 +18,8 @@
 # setup-token`) from this shell. Uncommitted changes are not copied. The image pins .NET (global.json), the
 # Claude Code CLI (.github/actions/agent-step/action.yml) and gitleaks (scripts/check-secrets.sh) as the runner
 # does. Then `scripts/factory/agent-step.ts run`, the runner's own code: work pass, answer pass checked against
-# the schema, commit and clean-tree check. The branch is agent/issue-<n>-local (n from issue.md's title), as
+# the schema, commit and clean-tree check. The branch is agent/issue-<n>-local (n from the title of issue.md, or of
+# issues.md's first issue), as
 # the implement prompt expects. Review: check out the PR's head commit first; main stands in for its base.
 #
 # Results in --out: the transcript (work.out, answer.out, *.err), output.json, summary.md, work.patch,
@@ -64,17 +66,18 @@ cd "$ROOT"
 # The runner's agent step for each task, one line each: local-agent.test.ts reads these lines and checks them
 # against the workflows.
 # schema=@inputs/<file>: made by the claim job, read from the downloaded artifact.
-# inputs_sub: where the input files sit in the agent-inputs artifact.
+# inputs_sub: where the input files sit in the agent-inputs artifact; issue_file: the issue text there.
 case "$task" in
-  implement) workflow=factory-implement.yml prompt=scripts/factory/prompts/implement.md schema=scripts/factory/schemas/implement.schema.json inputs_sub=. commit_required=true ;;
-  review) workflow=factory-review.yml prompt=scripts/factory/prompts/review.md schema=@inputs/factory-review.schema.json inputs_sub=factory-input commit_required=false ;;
-  test) workflow=factory-agent-step.yml prompt=scripts/factory/prompts/agent-step-test.md schema=scripts/factory/schemas/implement.schema.json inputs_sub=. commit_required=true ;;
-  *) die "unknown task '$task' (implement, review or test)" ;;
+  implement) workflow=factory-implement.yml prompt=scripts/factory/prompts/implement.md schema=scripts/factory/schemas/implement.schema.json inputs_sub=. issue_file=issue.md commit_required=true ;;
+  review) workflow=factory-review.yml prompt=scripts/factory/prompts/review.md schema=@inputs/factory-review.schema.json inputs_sub=factory-input issue_file=issue.md commit_required=false ;;
+  explore) workflow=factory-explore.yml prompt=scripts/factory/prompts/explore.md schema=scripts/factory/schemas/explore.schema.json inputs_sub=. issue_file=issues.md commit_required=false ;;
+  test) workflow=factory-agent-step.yml prompt=scripts/factory/prompts/agent-step-test.md schema=scripts/factory/schemas/implement.schema.json inputs_sub=. issue_file=issue.md commit_required=true ;;
+  *) die "unknown task '$task' (implement, review, explore or test)" ;;
 esac
 echo "task $task: the agent step of .github/workflows/$workflow"
 
 [ -d "$inputs/$inputs_sub" ] || die "no input folder $inputs/$inputs_sub"
-[ -f "$inputs/$inputs_sub/issue.md" ] || die "no issue.md in $inputs/$inputs_sub"
+[ -f "$inputs/$inputs_sub/$issue_file" ] || die "no $issue_file in $inputs/$inputs_sub"
 case "$schema" in @inputs/*) [ -f "$inputs/${schema#@inputs/}" ] || die "no ${schema#@inputs/} in $inputs" ;; esac
 [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || die "CLAUDE_CODE_OAUTH_TOKEN is not set (claude setup-token)"
 docker info >/dev/null 2>&1 || die "Docker is not running"
@@ -116,7 +119,7 @@ case "$schema" in
 esac
 input_dir="/factory/in/inputs/$inputs_sub"
 input_dir="${input_dir%/.}"
-issue="$(sed -n '1s/.*(#\([0-9][0-9]*\))$/\1/p' "$inputs/$inputs_sub/issue.md")"
+issue="$(sed -n '1s/.*(#\([0-9][0-9]*\))$/\1/p' "$inputs/$inputs_sub/$issue_file")"
 branch="agent/issue-${issue:-0}-local"
 
 tag="factory-local-agent:sdk$dotnet_sdk-cli$claude_code-gitleaks$gitleaks"

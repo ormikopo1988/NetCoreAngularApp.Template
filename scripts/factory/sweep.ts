@@ -3,14 +3,14 @@
 
 import { BLOCKED, IN_PROGRESS, marker, trigger, type Action, type Task } from "./decisions.ts";
 
-/** Spec §6 item 11: a claim this old with no running run is stuck. Above implement's 85 min of job timeouts. */
+/** Spec §6 item 11: a claim this old with no running run is stuck. Above implement's and explore's 85 min of job timeouts. */
 export const CLAIM_TIMEOUT_MINUTES = 90;
 
 /** Opens the sweep's own comments; never counts as a run (decisions.ts earlierRuns) and never reaches an agent. */
 export const SWEEP_MARKER = "<!-- factory:sweep -->";
 
 /** The tasks that claim with agent:in-progress, as their claim comments' markers name them. */
-const CLAIMING_TASKS: readonly Task[] = ["implement", "review"];
+const CLAIMING_TASKS: readonly Task[] = ["implement", "review", "explore"];
 
 export interface ClaimingRun {
   task: Task;

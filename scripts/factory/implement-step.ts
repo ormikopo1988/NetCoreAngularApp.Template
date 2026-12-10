@@ -3,8 +3,9 @@
 //
 //   node scripts/factory/implement-step.ts claim    claim, skip, refuse (outsider edit) or loop cap; output claimed.
 //                                                   Needs GH_TOKEN, BOT_LOGIN, FACTORY_TRUSTED_IDS
-//   node scripts/factory/implement-step.ts inputs   the issue and its trusted comments as input files (RUNNER_TEMP/factory-input); outputs
-//                                                   start-sha, branch (the agent job creates it), title. Needs GH_TOKEN, GIT_BIN
+//   node scripts/factory/implement-step.ts inputs   the issue, its trusted comments and explore's findings as input files
+//                                                   (RUNNER_TEMP/factory-input); outputs start-sha, branch (the agent job
+//                                                   creates it), title. Needs GH_TOKEN, BOT_LOGIN, GIT_BIN
 //   node scripts/factory/implement-step.ts answer   re-checks output.json; output status (done|blocked). Needs ANSWER_FILE
 //   node scripts/factory/implement-step.ts pr       opens the draft PR (Closes #n), output pr-number, then hands it to
 //                                                   review (label agent:review). Needs GH_TOKEN, ANSWER_FILE, BRANCH, ISSUE_TITLE
@@ -62,8 +63,9 @@ async function inputs(): Promise<void> {
   // Spec §6 item 3: the text the trusted label approved (claim refused any outsider edit after it).
   const issue = await readIssueText(gh, issueNumber);
   writeFileSync(join(inputDir, "issue.md"), `# ${issue.title} (#${issueNumber})\n\n${issue.body}\n`);
-  // Spec §6 item 3: comments only from people with write access, without the factory's markers.
-  const comments = agentComments(await readComments(gh, issueNumber));
+  // Spec §6 item 3: comments only from people with write access, without the factory's markers; and the App's
+  // own unmarked comments, explore's findings (spec §5 Implement inputs).
+  const comments = agentComments(await readComments(gh, issueNumber), env("BOT_LOGIN"));
   writeFileSync(
     join(inputDir, "comments.md"),
     commentsFile(comments),
