@@ -12,6 +12,6 @@ Copied unchanged from the `mattpocock-skills` plugin (MIT, `LICENSE` in this fol
 
 ## Pinned by hash
 
-`SHA256SUMS` holds the SHA-256 of every file here (carriage returns removed). `scripts/check-skills.sh` (check id `skills`) fails on a file with no pin, a file that differs from its pin, and a pin whose file is gone. The folder is a protected path (`docs/factory/spec.md` §6 item 8): a factory run cannot change a skill or its pin.
+`SHA256SUMS` holds the SHA-256 of every file here (carriage returns removed). `scripts/check-skills.sh` (check id `skills`) fails on a file with no pin, a file that differs from its pin, and a pin whose file is gone. The folder is a protected path (`docs/factory/spec.md` §6 item 8): a factory run cannot change a skill or its pin. A human PR can change both together (`--pin`), so there the check catches a forgotten pin, not tampering: read skill diffs in review.
 
 To change a skill: edit it, read the diff, then run `scripts/check-skills.sh --pin` and commit both.

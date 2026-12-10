@@ -18,9 +18,9 @@ cd "$ROOT" || exit 1
 DIR=.claude/skills
 SUMS="$DIR/SHA256SUMS"
 
-case "${1:-}" in
-  "") mode=check ;;
-  --pin) mode=pin ;;
+case "$#:${1:-}" in
+  0:) mode=check ;;
+  1:--pin) mode=pin ;;
   *) echo "usage: scripts/check-skills.sh [--pin]" >&2; exit 2 ;;
 esac
 
