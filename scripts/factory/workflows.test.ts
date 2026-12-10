@@ -64,6 +64,20 @@ describe("factory workflows", () => {
     });
   }
 
+  for (const file of factoryFiles) {
+    test(`${file}: no one-line run: holds ": " or " #" unquoted, which YAML misreads (it broke factory-explore.yml, #37)`, () => {
+      const misread = read(file)
+        .split("\n")
+        .map((text, index) => ({ line: index + 1, value: /^\s*(?:- )?run:[ \t]+(.*)$/.exec(text)?.[1] ?? "" }))
+        .filter(({ value }) => value !== "" && !/^["'|>]/.test(value) && (value.includes(": ") || value.includes(" #")));
+
+      assert.deepEqual(
+        misread.map(({ line, value }) => `line ${line}: ${value}`),
+        [],
+      );
+    });
+  }
+
   for (const file of gatedWorkflows) {
     test(`${file}: checks the sender against FACTORY_TRUSTED_IDS before any App token is minted (spec §6 item 1)`, () => {
       const yaml = read(file);

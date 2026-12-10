@@ -147,7 +147,8 @@ jobs:
       # while repository variable FACTORY_DRILL is invalid-plan: an empty plan, so every batch issue is missing.
       - name: Drill (invalid plan)
         if: vars.FACTORY_DRILL == 'invalid-plan'
-        run: echo '{"issues": []}' > "$RUNNER_TEMP/factory-out/output.json"
+        run: |
+          echo '{"issues": []}' > "$RUNNER_TEMP/factory-out/output.json"
 
       - name: Upload agent output
         uses: actions/upload-artifact@v4

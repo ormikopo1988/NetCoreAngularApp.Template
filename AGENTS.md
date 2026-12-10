@@ -1,7 +1,5 @@
 # AGENTS.md
 
-This file provides guidance to any coding agent (e.g., Claude Code) when working with code in this repository.
-
 ## Project Overview
 
 Full-stack .NET 10 + Angular 21 template following Clean Architecture. PostgreSQL database, .NET Aspire orchestration, Azure deployment.
@@ -77,7 +75,7 @@ dotnet ef database update --project src/NetCoreAngularApp.Template.Migrations --
 
 Run them all with `scripts/check.sh` (Bash: Linux or Git Bash) from a committed tree. It runs every id below except `npmci` (set-up, run it yourself first), in this order, runs past failures, and prints only failures, each with a `run:` or fix line; full logs go to a temp folder. `scripts/check.sh --list` prints the ids; `scripts/check.sh format eslint` runs only those; `--quick` skips `test-int`, `ngtest` and `ngbuild`. Exit 0 = all passed, 1 = a check failed, 2 = bad usage. `clean` fails on any uncommitted change, so commit before the full run.
 
-CI (`.github/workflows/build.yml`) runs `npm ci` and then `scripts/check.sh` (every id, same order) on every PR to `main`, with no path filter; its job `Build code, run tests and analyze codebase` is the status check to require in the branch ruleset (the owner adds it to ruleset 8843559: spec §7 step 9). To run one by hand, run from the repository root unless the command says `cd`, and set `GITHUB_ACTIONS=true` for the Release build so it matches CI (see Symptoms; `scripts/check.sh` does this).
+CI (`.github/workflows/build.yml`) runs `npm ci` and then `scripts/check.sh` (every id, same order) on every PR to `main`, with no path filter; its job `Build code, run tests and analyze codebase` is a required status check (ruleset 8843559). To run one by hand, run from the repository root unless the command says `cd`, and set `GITHUB_ACTIONS=true` for the Release build so it matches CI (see Symptoms; `scripts/check.sh` does this).
 
 Durations: laptop (Windows 11, Git Bash, Docker) in a fresh clone, 2026-12-07; cold = first run, warm = second. CI = PR #51's Build run on `ubuntu-latest`, npm cache warm; `-` = not yet timed.
 
@@ -200,7 +198,7 @@ A change to architecture, patterns, conventions, structure, tech stack or infras
 - [`docs/tech-stack.md`](docs/tech-stack.md): technologies with versions; version sync points
 - [`docs/domain-and-features.md`](docs/domain-and-features.md): entities, endpoints, services, Angular components, schema, seed data
 - [`docs/devops-and-infrastructure.md`](docs/devops-and-infrastructure.md): CI/CD, Docker, Azure Bicep, Aspire, health checks, quality gates
-- [`docs/factory-workflows.md`](docs/factory-workflows.md): the factory's workflows (review, implement, explore, sweep): jobs, labels, gates
+- [`docs/factory-workflows.md`](docs/factory-workflows.md): factory workflows (review, implement, explore, sweep): jobs, labels, gates
 - [`docs/running.md`](docs/running.md): start command, what comes up where, is-it-up checks, failures
 - [`docs/adr/`](docs/adr/README.md): decision records, format and index
 - [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md): `gh` commands for issues, labels, comments
