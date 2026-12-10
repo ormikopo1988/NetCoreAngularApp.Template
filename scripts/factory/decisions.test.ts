@@ -370,6 +370,8 @@ describe("protectedPaths", () => {
       ".gitleaksignore",
       "docs/factory/spec.md",
       "scripts/factory/decisions.ts",
+      ".claude/skills/tdd/SKILL.md",
+      ".claude/skills/SHA256SUMS",
       "docs/standards.md",
     ];
 
@@ -383,6 +385,8 @@ describe("protectedPaths", () => {
       ".gitleaksignore",
       "docs/factory/spec.md",
       "scripts/factory/decisions.ts",
+      ".claude/skills/tdd/SKILL.md",
+      ".claude/skills/SHA256SUMS",
     ]);
   });
 
@@ -393,6 +397,8 @@ describe("protectedPaths", () => {
       "scripts/check.sh.bak",
       "docs/factory-notes.md",
       "src/.github/x.yml",
+      ".claude/skills-old/x.md",
+      ".claude/settings.json",
     ];
 
     assert.deepEqual(protectedPaths(lookAlikes), []);

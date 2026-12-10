@@ -25,7 +25,7 @@ ARCH_TESTS=tests/NetCoreAngularApp.Template.Architecture.Tests
 MIGRATIONS=src/NetCoreAngularApp.Template.Migrations
 API=src/NetCoreAngularApp.Template.Api
 
-ALL_IDS=(restore build test-unit test-int format allow-scripts prettier eslint ngtest ngbuild filesize unit-tests arch ef-pending secrets factory clean)
+ALL_IDS=(restore build test-unit test-int format allow-scripts prettier eslint ngtest ngbuild filesize unit-tests skills arch ef-pending secrets factory clean)
 QUICK_SKIP=" test-int ngtest ngbuild "
 
 usage() {
@@ -116,6 +116,7 @@ check_ngbuild() {
 check_filesize() { scripts/check-file-size.sh; }
 check_secrets() { scripts/check-secrets.sh; }
 check_unit-tests() { scripts/check-unit-tests.sh; }
+check_skills() { scripts/check-skills.sh; }
 
 # Architecture rules (docs/standards.md#layer-direction, #errors-travel-as-results), read from the compiled assemblies.
 check_arch() {
@@ -177,6 +178,7 @@ fix_line() {
     ngbuild) echo "fix the build errors above, then run: scripts/check.sh ngbuild" ;;
     filesize) echo "split each file above by feature, then run: scripts/check.sh filesize" ;;
     unit-tests) echo "add the first test shown above for each unit (docs/standards.md#every-unit-has-tests), then run: scripts/check.sh unit-tests" ;;
+    skills) echo "a file under .claude/skills/ differs from its pin: undo the change, or (a human, after reading the diff) run scripts/check-skills.sh --pin and commit .claude/skills/SHA256SUMS; then run: scripts/check.sh skills" ;;
     arch) echo "fix each type above per the docs/standards.md anchor named in the failure message, then run: scripts/check.sh arch" ;;
     ef-pending)
       if grep -q -i -E 'Cannot find a (manifest file|tool in the manifest)|dotnet tool restore' "$log" 2>/dev/null; then

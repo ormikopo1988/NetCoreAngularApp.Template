@@ -40,6 +40,7 @@ NetCoreAngularApp.Template/
 │   ├── check.sh                       # Umbrella check: every check, failures only (see AGENTS.md "Checks")
 │   ├── check-file-size.sh             # filesize: files over 5000 tokens (bytes/4) fail
 │   ├── check-secrets.sh               # secrets: gitleaks over the change (binary or Docker image)
+│   ├── check-skills.sh                # skills: every file under .claude/skills/ matches its pin in SHA256SUMS
 │   ├── check-unit-tests.sh            # unit-tests: each Application feature and Domain entity has tests
 │   └── factory/                       # Factory decision seam (TypeScript run by Node 24; check id `factory`)
 │       ├── agent.ts                   # Agent step decisions: reading the CLI's structured answer, agent env, commit/clean check
@@ -64,6 +65,10 @@ NetCoreAngularApp.Template/
 │       ├── sweep-step.ts              # Steps of factory-sweep.yml: clear stuck claims, alarm
 │       ├── step.ts                    # Runner helpers the step CLIs share: env, outputs, summary, git (GIT_BIN), client, comments.md
 │       └── workflows.test.ts          # Guards read off the workflow files: no ${{ }} in run:, gate first, queued concurrency
+│
+├── .claude/skills/                    # Claude Code skills (tdd, implement, code-review), pinned by SHA256SUMS; protected path
+│
+├── docs/                              # Topic docs (references in AGENTS.md); agents/ skill setup; adr/ decision records; factory/ spec
 │
 ├── .githooks/
 │   └── pre-commit                     # Format + Prettier + file size on staged files; installed by restore (core.hooksPath)

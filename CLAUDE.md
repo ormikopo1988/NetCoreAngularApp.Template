@@ -12,4 +12,4 @@ Defaults, except ready-for-agent = `ready`, ready-for-human = `needs-a-human` (m
 
 ### Domain docs
 
-Single-context; `GLOSSARY.md` at the root and `docs/adr/`, both created when first needed. See `docs/agents/domain.md`.
+Single-context; `GLOSSARY.md` at the root (created when first needed) and `docs/adr/` (format and index in its `README.md`). See `docs/agents/domain.md`.

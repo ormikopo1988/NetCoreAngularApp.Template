@@ -46,7 +46,7 @@ node --test --test-name-pattern="loop cap" scripts/factory/decisions.test.ts
 # unit-test projects the change touches, against main; prints survivors and files it could not mutate
 dotnet tool restore && node scripts/factory/mutation-step.ts main /tmp/mutation
 
-# Run the app locally — Aspire (recommended; orchestrates API + Client + PostgreSQL + AppInsights)
+# Run the app locally — Aspire (recommended; orchestrates API + Client + PostgreSQL + AppInsights); ports, checks, failures: docs/running.md
 dotnet run --project src/NetCoreAngularApp.Template.AppHost
 
 # Run the app locally — Docker Compose (API + PostgreSQL + SonarQube)
@@ -96,11 +96,12 @@ Durations: laptop (Windows 11, Git Bash, Docker) in a fresh clone, 2026-12-07; c
 | 11 | `ngbuild` | `mkdir -p src/NetCoreAngularApp.Template.Api/wwwroot && cd src/NetCoreAngularApp.Template.Client && npm run build` | 17 s / 8 s / 4 s |
 | 12 | `filesize` | `scripts/check-file-size.sh`: tracked and untracked (not ignored) files over 5000 tokens (bytes/4) fail; exempt lock files, `*.Designer.cs`, `*ModelSnapshot.cs`, the dashboard bicep, `docs/factory/*.md` | <1 s / <1 s / - |
 | 13 | `unit-tests` | `scripts/check-unit-tests.sh`: each `Application/<Feature>/` folder and each `Domain/Entities/<Entity>` has a `*Tests.cs` under the matching test folder ([`docs/standards.md#every-unit-has-tests`](docs/standards.md#every-unit-has-tests)); a failure prints a first test | <1 s / <1 s / - |
-| 14 | `arch` | `dotnet test tests/NetCoreAngularApp.Template.Architecture.Tests -c Release --no-restore --no-build` (NetArchTest) | - / 2 s ³ / ¹ |
-| 15 | `ef-pending` | `dotnet tool restore && dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/NetCoreAngularApp.Template.Migrations -s src/NetCoreAngularApp.Template.Api` (pinned `dotnet-ef`, never a global one) | 10 s ³ / 6 s / - |
-| 16 | `secrets` | `scripts/check-secrets.sh`: gitleaks over the commits since the merge base with `main`, plus staged and unstaged changes (not untracked files); `gitleaks` from PATH (v8.19+), else Docker image `zricethezav/gitleaks:v8.30.1` (pinned, see `docs/tech-stack.md`); `--all` scans full history | 8 s ² / 8 s / - |
-| 17 | `factory` | `src/NetCoreAngularApp.Template.Client/node_modules/.bin/tsc -p scripts/factory && node --test "scripts/factory/*.test.ts"`: type check and tests of the factory decision seam (TypeScript run directly by Node 24; needs `npmci` for `tsc`) | <1 s / <1 s / - |
-| 18 | `clean` | `git status --porcelain` prints nothing | 1 s / 1 s / <1 s |
+| 14 | `skills` | `scripts/check-skills.sh`: every file under `.claude/skills/` matches its SHA-256 in `.claude/skills/SHA256SUMS` (carriage returns removed); a new, changed or deleted skill file fails; `--pin` rewrites the pins (a human, after reading the diff) | <1 s / <1 s / - |
+| 15 | `arch` | `dotnet test tests/NetCoreAngularApp.Template.Architecture.Tests -c Release --no-restore --no-build` (NetArchTest) | - / 2 s ³ / ¹ |
+| 16 | `ef-pending` | `dotnet tool restore && dotnet tool run dotnet-ef migrations has-pending-model-changes -p src/NetCoreAngularApp.Template.Migrations -s src/NetCoreAngularApp.Template.Api` (pinned `dotnet-ef`, never a global one) | 10 s ³ / 6 s / - |
+| 17 | `secrets` | `scripts/check-secrets.sh`: gitleaks over the commits since the merge base with `main`, plus staged and unstaged changes (not untracked files); `gitleaks` from PATH (v8.19+), else Docker image `zricethezav/gitleaks:v8.30.1` (pinned, see `docs/tech-stack.md`); `--all` scans full history | 8 s ² / 8 s / - |
+| 18 | `factory` | `src/NetCoreAngularApp.Template.Client/node_modules/.bin/tsc -p scripts/factory && node --test "scripts/factory/*.test.ts"`: type check and tests of the factory decision seam (TypeScript run directly by Node 24; needs `npmci` for `tsc`) | <1 s / <1 s / - |
+| 19 | `clean` | `git status --porcelain` prints nothing | 1 s / 1 s / <1 s |
 
 ¹ Before #24, CI ran restore, build and backend tests as one step: 86 s together. Whole list warm, without `npmci`: about 80 s laptop, 2 min CI (plus Snyk, about 20 s, and SonarCloud when their tokens are set). `npm ci` deletes `node_modules`, so skip it when `package-lock.json` is unchanged; the build runs `npm install --no-save --ignore-scripts`, then `allow-scripts run` (only the allowed install scripts), when `node_modules` is missing or `package.json` changed.
 
@@ -112,7 +113,7 @@ Durations: laptop (Windows 11, Git Bash, Docker) in a fresh clone, 2026-12-07; c
 
 ## Documents to leave alone
 
-**Protected paths** (spec §6 item 8): `.github/**`, `.githooks/**`, `scripts/check*.sh`, `scripts/ratchets/**`, `Directory.Build.targets`, `.gitleaksignore`, `docs/factory/**`, `scripts/factory/**` (the factory's own decisions). A factory run never changes these, whatever the issue says; its push is refused. If a task needs one changed, stop and hand it to a human.
+**Protected paths** (spec §6 item 8): `.github/**`, `.githooks/**`, `scripts/check*.sh`, `scripts/ratchets/**`, `Directory.Build.targets`, `.gitleaksignore`, `docs/factory/**`, `scripts/factory/**` (the factory's own decisions), `.claude/skills/**` (agent skills and their pins). A factory run never changes these, whatever the issue says; its push is refused. If a task needs one changed, stop and hand it to a human.
 
 Leave the rest of this list alone unless the issue you are working on names the file:
 
@@ -139,6 +140,7 @@ Leave the rest of this list alone unless the issue you are working on names the 
 | `npm run test:ci` cannot start the browser | No Chrome or Chromium installed | Install Chrome, or set `CHROME_BIN` to a Chromium binary |
 | `npmci` or `allow-scripts`: `dependencies without configuration` / `allowlist needs update` | A new or bumped npm package has an install script that `lavamoat.allowScripts` in `package.json` does not list. Fails only in CI: a platform-specific package (optional dependency) that your OS does not install | `cd src/NetCoreAngularApp.Template.Client && npx allow-scripts auto` (adds it as `false`; for a CI-only package add `"<path>": false` by hand, the path from the CI log); allow (`true`, with `#version`) only a script the app needs. Never drop `--ignore-scripts` or the client `.npmrc` |
 | `unit-tests`: `has no tests` | A new Application feature folder or Domain entity has no `*Tests.cs` file in its test folder | Add the first test the failure prints ([`docs/standards.md#every-unit-has-tests`](docs/standards.md#every-unit-has-tests)) |
+| `skills`: `is not pinned` / `does not match its pin` / `is pinned ... but missing` | A file under `.claude/skills/` changed without a new pin | Undo the change; a deliberate skill change is a human's: read the diff, `scripts/check-skills.sh --pin`, commit `SHA256SUMS` with it |
 | `ef-pending`: `Changes have been made to the model since the last migration` | Model changed with no migration | Add one (`dotnet ef migrations add`, Other Commands) |
 | `dotnet ef` warns its version is older than the runtime | A global `dotnet-ef` ran, not the pinned one | `dotnet tool restore` |
 | `git rev-parse --git-path hooks` prints `.git/hooks`; commits are not checked | Restore has not run in this clone, or ran with `GITHUB_ACTIONS` set | `dotnet restore ./NetCoreAngularApp.Template.sln`, or `git config core.hooksPath .githooks` |
@@ -198,3 +200,7 @@ A change to architecture, patterns, conventions, structure, tech stack or infras
 - [`docs/tech-stack.md`](docs/tech-stack.md): technologies with versions; version sync points
 - [`docs/domain-and-features.md`](docs/domain-and-features.md): entities, endpoints, services, Angular components, schema, seed data
 - [`docs/devops-and-infrastructure.md`](docs/devops-and-infrastructure.md): CI/CD, Docker, Azure Bicep, Aspire, health checks, quality gates
+- [`docs/running.md`](docs/running.md): start command, what comes up where, is-it-up checks, failures
+- [`docs/adr/`](docs/adr/README.md): decision records, format and index
+- [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md): `gh` commands for issues, labels, comments
+- [`.claude/skills/`](.claude/skills/README.md): pinned agent skills (`tdd`, `implement`, `code-review`)

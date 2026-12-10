@@ -28,7 +28,9 @@ if (builder.ExecutionContext.IsRunMode)
         .WithNpm()
         .WithReference(netCoreAngularAppTemplateApi)
         .WaitFor(netCoreAngularAppTemplateApi)
-        .WithHttpEndpoint(env: "PORT");
+        // `npm start` runs `ng serve --ssl` on Angular's default port; it reads no PORT variable.
+        // A proxyless endpoint on that port makes the dashboard link to where the client listens.
+        .WithHttpsEndpoint(targetPort: 4200, isProxied: false);
 }
 
 await builder.Build().RunAsync();
