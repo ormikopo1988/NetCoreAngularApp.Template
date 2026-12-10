@@ -1,7 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { IssueSnapshot, Run } from "./decisions.ts";
-import { duplicateTargets, planExplore, planExploreBatch, planExploreRelease } from "./explore.ts";
+import { readFileSync } from "node:fs";
+import { CATEGORIES, duplicateTargets, MAX_BATCH, MAX_FINDINGS, planExplore, planExploreBatch, planExploreRelease } from "./explore.ts";
 
 const RUN_URL = "https://github.com/o/r/actions/runs/42";
 const RUN: Run = { task: "explore", trustedIds: "4105189", botLogin: "app[bot]", runUrl: RUN_URL };
@@ -24,6 +25,7 @@ describe("planExplore (spec §5 Explore: plan, validate, apply)", () => {
               body: `Factory explore findings: easy, ready to build.\n\nHolds: \`Program.cs:12\`. &lt;!-- factory:x --> Fixes issue 3.\n\nFactory explore run: ${RUN_URL}`,
             },
             release,
+            { kind: "removeLabel", label: "needs-a-human" },
             { kind: "addLabel", label: "ready" },
           ],
         },
@@ -148,6 +150,40 @@ describe("planExplore (spec §5 Explore: plan, validate, apply)", () => {
     assert.equal(planExplore(answer, [3, 5], [target], RUN).ok, true);
   });
 
+  test("a re-run takes off the label an earlier run sorted the issue to (spec §5 Explore human re-entry)", () => {
+    const plan = planExplore(
+      {
+        issues: [
+          { number: 5, category: "easy", findings: "f" },
+          { number: 6, category: "needs-human", findings: "f" },
+        ],
+      },
+      [5, 6],
+      [],
+      RUN,
+    );
+
+    assert.deepEqual(
+      plan.issues.map((issue) => issue.actions.slice(1)),
+      [
+        [release, { kind: "removeLabel", label: "needs-a-human" }, { kind: "addLabel", label: "ready" }],
+        [release, { kind: "removeLabel", label: "ready" }, { kind: "addLabel", label: "needs-a-human" }],
+      ],
+    );
+  });
+
+  test("the code's limits are explore.schema.json's", () => {
+    const schema = JSON.parse(readFileSync(new URL("schemas/explore.schema.json", import.meta.url), "utf8")) as {
+      properties: { issues: { maxItems: number; items: { properties: { category: { enum: string[] }; findings: { maxLength: number } } } } };
+    };
+    const { issues } = schema.properties;
+
+    assert.deepEqual(
+      [issues.maxItems, issues.items.properties.findings.maxLength, issues.items.properties.category.enum],
+      [MAX_BATCH, MAX_FINDINGS, [...CATEGORIES]],
+    );
+  });
+
   test("needs-human and not-a-bug both end on needs-a-human with the findings", () => {
     const answer = {
       issues: [
@@ -169,6 +205,7 @@ describe("planExplore (spec §5 Explore: plan, validate, apply)", () => {
               body: `Factory explore findings: needs a human decision.\n\nNeeds .github changed.\n\nFactory explore run: ${RUN_URL}`,
             },
             release,
+            { kind: "removeLabel", label: "ready" },
             { kind: "addLabel", label: "needs-a-human" },
           ],
         },
@@ -180,6 +217,7 @@ describe("planExplore (spec §5 Explore: plan, validate, apply)", () => {
               body: `Factory explore findings: not a bug, the claims do not hold.\n\nAlready returns 404: \`Controller.cs:30\`.\n\nFactory explore run: ${RUN_URL}`,
             },
             release,
+            { kind: "removeLabel", label: "ready" },
             { kind: "addLabel", label: "needs-a-human" },
           ],
         },

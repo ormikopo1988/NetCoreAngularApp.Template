@@ -189,15 +189,15 @@ function isItem(entry: unknown): boolean {
   );
 }
 
-/** Spec §5 Explore "Labels moved". */
+/** Spec §5 Explore "Labels moved". A re-run's sort replaces the earlier run's: never both ready and needs-a-human. */
 function moves(item: ExploreItem, targets: readonly DuplicateTarget[]): Action[] {
   const release: Action = { kind: "removeLabel", label: IN_PROGRESS };
   switch (item.category) {
     case "easy":
-      return [release, { kind: "addLabel", label: READY }];
+      return [release, { kind: "removeLabel", label: NEEDS_A_HUMAN }, { kind: "addLabel", label: READY }];
     case "needs-human":
     case "not-a-bug":
-      return [release, { kind: "addLabel", label: NEEDS_A_HUMAN }];
+      return [release, { kind: "removeLabel", label: READY }, { kind: "addLabel", label: NEEDS_A_HUMAN }];
     case "duplicate": {
       const target = targets.find((t) => t.number === item.duplicate_of) as DuplicateTarget;
       return [release, { kind: "closeAsDuplicate", duplicateIssueId: target.id }];
