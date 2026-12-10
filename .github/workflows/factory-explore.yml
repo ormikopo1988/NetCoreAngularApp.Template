@@ -143,6 +143,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/factory-out"
           cp "$ANSWER_FILE" "$RUNNER_TEMP/factory-out/output.json"
 
+      # Drill for the live proof of "invalid plan refused whole" (#37); removed after the proof, in its own PR. Only
+      # while repository variable FACTORY_DRILL is invalid-plan: an empty plan, so every batch issue is missing.
+      - name: Drill (invalid plan)
+        if: vars.FACTORY_DRILL == 'invalid-plan'
+        run: echo '{"issues": []}' > "$RUNNER_TEMP/factory-out/output.json"
+
       - name: Upload agent output
         uses: actions/upload-artifact@v4
         with:
