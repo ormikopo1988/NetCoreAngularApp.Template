@@ -181,7 +181,7 @@ function isItem(entry: unknown): boolean {
   return (
     Object.keys(entry).every((key) => ["number", "category", "duplicate_of", "findings"].includes(key)) &&
     isIssueNumber(entry["number"]) &&
-    CATEGORIES.some((c) => c === entry["category"]) &&
+    (CATEGORIES as readonly unknown[]).includes(entry["category"]) &&
     (entry["duplicate_of"] === undefined || isIssueNumber(entry["duplicate_of"])) &&
     typeof findings === "string" &&
     findings.trim() !== "" &&
