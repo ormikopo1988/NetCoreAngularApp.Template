@@ -50,8 +50,8 @@ function uploadedInputs(workflow: string): string[] {
 const RUNNER_TEMP = "${{ runner.temp }}/";
 
 describe("local-agent.sh", () => {
-  test("has the implement, review and test tasks", () => {
-    assert.deepEqual([...tasks().keys()].sort(), ["implement", "review", "test"]);
+  test("has the explore, implement, review and test tasks", () => {
+    assert.deepEqual([...tasks().keys()].sort(), ["explore", "implement", "review", "test"]);
   });
 
   for (const [name, task] of tasks()) {

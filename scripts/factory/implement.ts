@@ -40,13 +40,18 @@ const CLOSING_NUMBER = new RegExp(String.raw`${CLOSING_KEYWORD}([\w.-]+\/[\w.-]+
 /** ... then an issue or PR URL. */
 const CLOSING_URL = new RegExp(String.raw`${CLOSING_KEYWORD}https?:\/\/(\S+?\/(?:issues|pull)\/\d+)\b`, "gi");
 
+/** An @mention (user or org/team) not inside a word, an e-mail address or a code span. */
+const MENTION = /(^|[^\w`/.@])@([A-Za-z0-9][\w-]*(?:\/[\w.-]+)?)/g;
+
 /**
  * Agent text in a PR body or comment: no HTML comment (it could hide text or forge a `<!-- factory:` marker),
- * and no closing keyword that would close an issue other than the one the code names when the PR merges.
+ * no closing keyword that would close an issue other than the one the code names when the PR merges, and no
+ * @mention that would ping someone (put in a code span).
  */
 export function defuse(text: string): string {
   return text
     .replaceAll("<!--", "&lt;!--")
+    .replace(MENTION, (_match, before: string, name: string) => `${before}\`@${name}\``)
     .replace(CLOSING_NUMBER, (_match, keyword: string, separator: string, reference: string, number: string) => {
       // `o/r#` becomes `o/r `, `#` becomes nothing: `o/r issue 13`, `issue 12`.
       const repo = reference.replace(/#$/, " ").trimStart();

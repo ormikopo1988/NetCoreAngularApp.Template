@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Run } from "./decisions.ts";
-import { parseImplementAnswer, planImplementRelease, pullRequest } from "./implement.ts";
+import { defuse, parseImplementAnswer, planImplementRelease, pullRequest } from "./implement.ts";
 
 const RUN_URL = "https://github.com/o/r/actions/runs/42";
 
@@ -27,6 +27,15 @@ describe("pullRequest (spec §5 Implement outputs)", () => {
     assert.equal(
       body,
       `Closes #7\n\nFixes issue 12, closes: o/r issue 13, Resolves github.com/o/r/issues/15 (link removed). &lt;!-- factory:implement --> See #14.\n\nFactory implement run: ${RUN_URL}\n`,
+    );
+  });
+});
+
+describe("defuse (agent text posted by the App)", () => {
+  test("puts @mentions in code spans so they ping nobody; e-mail addresses and existing code spans stay as they are", () => {
+    assert.equal(
+      defuse("Ask @ormikopo1988 or @org/team; mail a@b.io; see `@types/node`. (@bot-1)"),
+      "Ask `@ormikopo1988` or `@org/team`; mail a@b.io; see `@types/node`. (`@bot-1`)",
     );
   });
 });

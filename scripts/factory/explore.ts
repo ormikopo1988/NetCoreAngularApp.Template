@@ -206,12 +206,12 @@ function moves(item: ExploreItem, targets: readonly DuplicateTarget[]): Action[]
 }
 
 /**
- * No factory marker: implement reads it as one of the issue's comments (spec §5 Explore outputs). A duplicate's
- * opens with GitHub's own `Duplicate of #n` line.
+ * Marked as findings, the one App comment implement reads (decisions.ts agentComments; spec §5 Explore outputs);
+ * never counts as a run. A duplicate's names the issue it duplicates first.
  */
 function findingsComment(item: ExploreItem, run: Run): string {
   const duplicate = item.category === "duplicate" ? `Duplicate of #${item.duplicate_of ?? 0}\n\n` : "";
-  return `${duplicate}Factory explore findings: ${HEADLINES[item.category]}.\n\n${defuse(item.findings.trim())}\n\nFactory explore run: ${run.runUrl}`;
+  return `${marker(run.task, "findings")}\n${duplicate}Factory explore findings: ${HEADLINES[item.category]}.\n\n${defuse(item.findings.trim())}\n\nFactory explore run: ${run.runUrl}`;
 }
 
 /** Issues one run claims at most: explore.schema.json's maxItems. The rest keep agent:explore for the next run. */

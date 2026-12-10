@@ -124,9 +124,10 @@ export interface ClaimDecision {
 export const trigger = (task: Task): string => `agent:${task}`;
 /**
  * Hidden marker opening each status comment. The plain one counts a run (loop cap); `cap`, `blocked`,
- * `refused` and `verdict` mark the other status comments and never count.
+ * `refused` and `verdict` mark the other status comments and never count; `findings` marks explore's findings,
+ * the one App comment an agent reads (agentComments).
  */
-export const marker = (task: Task, kind?: "cap" | "blocked" | "refused" | "verdict"): string => {
+export const marker = (task: Task, kind?: "cap" | "blocked" | "refused" | "verdict" | "findings"): string => {
   const name = kind === undefined ? task : `${task}:${kind}`;
   return `<!-- factory:${name} -->`;
 };
@@ -144,11 +145,15 @@ const ANY_MARKER = "<!-- factory:";
 /**
  * Spec §6 item 3: the comments whose text may reach an agent. Only people with write access wrote them, and
  * none carries a factory marker (the factory's own status comments, or someone quoting one back). Given the App's
- * login, its own unmarked comments count too: explore's findings (spec §5 Implement inputs), defused when posted.
+ * login, the App's comments that open with explore's findings marker count too (spec §5 Implement inputs; defused
+ * when posted): only that marker lets an App comment through, so one that forgot its marker stays out (#37).
  */
 export function agentComments<C extends Comment>(comments: readonly C[], botLogin?: string): C[] {
+  const findings = marker("explore", "findings");
   return comments.filter(
-    (c) => (TRUSTED_ASSOCIATIONS.has(c.association) || (botLogin !== undefined && c.author === botLogin)) && !c.body.includes(ANY_MARKER),
+    (c) =>
+      (TRUSTED_ASSOCIATIONS.has(c.association) && !c.body.includes(ANY_MARKER)) ||
+      (botLogin !== undefined && c.author === botLogin && c.body.startsWith(findings)),
   );
 }
 

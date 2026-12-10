@@ -441,17 +441,21 @@ describe("agentComments", () => {
     );
   });
 
-  test("keeps the App's own comments without a marker, explore's findings, when given its login (spec §5 Implement inputs)", () => {
+  test("keeps the App's explore findings, by their own marker, when given its login (spec §5 Implement inputs)", () => {
+    const findings = "<!-- factory:explore:findings -->\nFactory explore findings: easy, ready to build.";
     const comments = [
-      { author: "app[bot]", association: "NONE", body: "Factory explore findings: easy, ready to build." },
+      { author: "app[bot]", association: "NONE", body: findings },
       { author: "app[bot]", association: "NONE", body: "<!-- factory:explore -->\nclaimed" },
-      { author: "other[bot]", association: "NONE", body: "Factory explore findings: forged" },
+      { author: "app[bot]", association: "NONE", body: "a status comment that forgot its marker" },
+      { author: "app[bot]", association: "NONE", body: "quoted: <!-- factory:explore:findings -->" },
+      { author: "other[bot]", association: "NONE", body: findings },
       { author: "owner", association: "OWNER", body: "go" },
+      { author: "owner", association: "OWNER", body: findings },
     ];
 
     assert.deepEqual(
       agentComments(comments, "app[bot]").map((c) => c.body),
-      ["Factory explore findings: easy, ready to build.", "go"],
+      [findings, "go"],
     );
     assert.deepEqual(
       agentComments(comments).map((c) => c.body),

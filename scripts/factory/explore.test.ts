@@ -9,7 +9,7 @@ const RUN: Run = { task: "explore", trustedIds: "4105189", botLogin: "app[bot]",
 const release = { kind: "removeLabel", label: "agent:in-progress" };
 
 describe("planExplore (spec §5 Explore: plan, validate, apply)", () => {
-  test("an easy issue ends on ready with a findings comment, defused and unmarked so implement reads it", () => {
+  test("an easy issue ends on ready with a findings comment, defused and marked as findings so implement reads it", () => {
     const answer = { issues: [{ number: 7, category: "easy", findings: "Holds: `Program.cs:12`. <!-- factory:x --> Fixes #3." }] };
 
     const plan = planExplore(answer, [7], [], RUN);
@@ -22,7 +22,7 @@ describe("planExplore (spec §5 Explore: plan, validate, apply)", () => {
           actions: [
             {
               kind: "comment",
-              body: `Factory explore findings: easy, ready to build.\n\nHolds: \`Program.cs:12\`. &lt;!-- factory:x --> Fixes issue 3.\n\nFactory explore run: ${RUN_URL}`,
+              body: `<!-- factory:explore:findings -->\nFactory explore findings: easy, ready to build.\n\nHolds: \`Program.cs:12\`. &lt;!-- factory:x --> Fixes issue 3.\n\nFactory explore run: ${RUN_URL}`,
             },
             release,
             { kind: "removeLabel", label: "needs-a-human" },
@@ -47,7 +47,7 @@ describe("planExplore (spec §5 Explore: plan, validate, apply)", () => {
           actions: [
             {
               kind: "comment",
-              body: `Duplicate of #4\n\nFactory explore findings: duplicate.\n\nSame request as #4.\n\nFactory explore run: ${RUN_URL}`,
+              body: `<!-- factory:explore:findings -->\nDuplicate of #4\n\nFactory explore findings: duplicate.\n\nSame request as #4.\n\nFactory explore run: ${RUN_URL}`,
             },
             release,
             { kind: "closeAsDuplicate", duplicateIssueId: 4004 },
@@ -202,7 +202,7 @@ describe("planExplore (spec §5 Explore: plan, validate, apply)", () => {
           actions: [
             {
               kind: "comment",
-              body: `Factory explore findings: needs a human decision.\n\nNeeds .github changed.\n\nFactory explore run: ${RUN_URL}`,
+              body: `<!-- factory:explore:findings -->\nFactory explore findings: needs a human decision.\n\nNeeds .github changed.\n\nFactory explore run: ${RUN_URL}`,
             },
             release,
             { kind: "removeLabel", label: "ready" },
@@ -214,7 +214,7 @@ describe("planExplore (spec §5 Explore: plan, validate, apply)", () => {
           actions: [
             {
               kind: "comment",
-              body: `Factory explore findings: not a bug, the claims do not hold.\n\nAlready returns 404: \`Controller.cs:30\`.\n\nFactory explore run: ${RUN_URL}`,
+              body: `<!-- factory:explore:findings -->\nFactory explore findings: not a bug, the claims do not hold.\n\nAlready returns 404: \`Controller.cs:30\`.\n\nFactory explore run: ${RUN_URL}`,
             },
             release,
             { kind: "removeLabel", label: "ready" },
