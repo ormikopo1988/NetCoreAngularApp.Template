@@ -21,12 +21,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { agentComments, gate, trigger, type Run } from "./decisions.ts";
-import { duplicateTargets, planExplore, planExploreBatch, planExploreRelease, type DuplicateTarget } from "./explore.ts";
+import { candidatesFile, duplicateTargets, planExplore, planExploreBatch, planExploreRelease, type DuplicateTarget } from "./explore.ts";
 import { applyActions, findIssueText, listOpenIssues, readComments, readIssue, readIssueText } from "./github.ts";
-import { client, commentsFile, env, git, output, releaseStatus, runUrl, summary } from "./step.ts";
-
-/** A candidate's body in open-issues.md is cut here: enough to judge a duplicate. */
-const CANDIDATE_BODY = 3000;
+import { client, commentsFile, env, git, inOrder, output, releaseStatus, runUrl, summary } from "./step.ts";
 
 function currentRun(): Run {
   return {
@@ -62,10 +59,10 @@ async function claim(): Promise<void> {
   // Set before acting: if an action fails half-way, the release step still takes agent:in-progress off.
   output("claimed", String(claimed.length > 0));
   output("issues", claimed.join(","));
-  for (const { number, decision } of decisions) {
+  await inOrder(decisions, async ({ number, decision }) => {
     summary(`claim #${number}: ${decision.outcome}, ${decision.reason}`);
     await applyActions(gh, number, decision.actions);
-  }
+  });
 }
 
 async function inputs(): Promise<void> {
@@ -87,18 +84,10 @@ async function inputs(): Promise<void> {
   writeFileSync(join(inputDir, "issues.md"), sections.join("\n---\n\n"));
   // Duplicate candidates: only text a trusted person wrote reaches the agent (spec §6 item 3).
   const others = (await listOpenIssues(gh)).filter((issue) => !numbers.includes(issue.number) && gate(issue.authorId, trustedIds).go);
-  writeFileSync(
-    join(inputDir, "open-issues.md"),
-    others.length === 0
-      ? "No other open issues.\n"
-      : others.map((issue) => `# ${issue.title} (#${issue.number})\n\n${cut(issue.body)}\n`).join("\n---\n\n"),
-  );
+  writeFileSync(join(inputDir, "open-issues.md"), candidatesFile(others));
   output("start-sha", git("rev-parse", "HEAD").trim());
-  summary(`inputs: issues ${numbers.map((n) => `#${n}`).join(", ")}, ${others.length} other open issue(s) as duplicate candidates`);
-}
-
-function cut(body: string): string {
-  return body.length <= CANDIDATE_BODY ? body : `${body.slice(0, CANDIDATE_BODY)}\n\n(cut at ${CANDIDATE_BODY} characters)`;
+  const list = numbers.map((n) => `#${n}`).join(", ");
+  summary(`inputs: issues ${list}, ${others.length} other open issue(s) as duplicate candidates`);
 }
 
 function parseJson(text: string): unknown {
@@ -133,20 +122,20 @@ async function apply(): Promise<void> {
   );
   const plan = planExplore(answer, batch(), targets.flat(), run);
   summary(plan.ok ? "apply: plan valid" : `apply: plan refused whole, ${plan.reason}`);
-  for (const issue of plan.issues) {
+  await inOrder(plan.issues, async (issue) => {
     await applyActions(gh, issue.number, issue.actions);
     summary(`apply #${issue.number}: ${issue.actions.map((a) => a.kind).join(", ")}`);
-  }
+  });
 }
 
 async function release(): Promise<void> {
   const gh = client();
   const status = releaseStatus();
   summary(`release: job ${status}`);
-  for (const number of batch()) {
+  await inOrder(batch(), async (number) => {
     const actions = planExploreRelease(status, currentRun(), (await readIssueText(gh, number)).labels);
     await applyActions(gh, number, actions);
-  }
+  });
 }
 
 const command = process.argv[2];

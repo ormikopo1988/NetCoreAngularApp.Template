@@ -57,6 +57,11 @@ export function runUrl(): string {
   return `${env("GITHUB_SERVER_URL")}/${env("GITHUB_REPOSITORY")}/actions/runs/${env("GITHUB_RUN_ID")}`;
 }
 
+/** Runs `step` on each item, one after another, in order (GitHub writes on several issues; stops at the first failure). */
+export async function inOrder<T>(items: readonly T[], step: (item: T) => Promise<void>): Promise<void> {
+  await items.reduce<Promise<void>>((previous, item) => previous.then(() => step(item)), Promise.resolve());
+}
+
 /** The `comments.md` input file: the comments agentComments() kept, or "No comments." */
 export function commentsFile(comments: readonly Comment[]): string {
   return comments.length === 0 ? "No comments.\n" : comments.map((c) => `## Comment by @${c.author}\n\n${c.body}\n`).join("\n");

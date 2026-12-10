@@ -181,7 +181,7 @@ function isItem(entry: unknown): boolean {
   return (
     Object.keys(entry).every((key) => ["number", "category", "duplicate_of", "findings"].includes(key)) &&
     isIssueNumber(entry["number"]) &&
-    CATEGORIES.some((c) => c === entry["category"]) &&
+    (CATEGORIES as readonly unknown[]).includes(entry["category"]) &&
     (entry["duplicate_of"] === undefined || isIssueNumber(entry["duplicate_of"])) &&
     typeof findings === "string" &&
     findings.trim() !== "" &&
@@ -189,7 +189,7 @@ function isItem(entry: unknown): boolean {
   );
 }
 
-/** Spec §5 Explore "Labels moved". A re-run's sort replaces the earlier run's: never both ready and needs-a-human. */
+/** Spec §5 Explore "Labels moved". A re-run's sort replaces the earlier run's: never both ready and needs-a-human, neither on a closed duplicate. */
 function moves(item: ExploreItem, targets: readonly DuplicateTarget[]): Action[] {
   const release: Action = { kind: "removeLabel", label: IN_PROGRESS };
   switch (item.category) {
@@ -200,7 +200,12 @@ function moves(item: ExploreItem, targets: readonly DuplicateTarget[]): Action[]
       return [release, { kind: "removeLabel", label: READY }, { kind: "addLabel", label: NEEDS_A_HUMAN }];
     case "duplicate": {
       const target = targets.find((t) => t.number === item.duplicate_of) as DuplicateTarget;
-      return [release, { kind: "closeAsDuplicate", duplicateIssueId: target.id }];
+      return [
+        release,
+        { kind: "removeLabel", label: READY },
+        { kind: "removeLabel", label: NEEDS_A_HUMAN },
+        { kind: "closeAsDuplicate", duplicateIssueId: target.id },
+      ];
     }
   }
 }
@@ -279,4 +284,26 @@ export function duplicateTargets(answer: unknown): number[] {
  */
 export function planExploreRelease(status: JobStatus, run: Run, labels: readonly string[]): Action[] {
   return labels.includes(IN_PROGRESS) ? planRelease(status, run) : [];
+}
+
+/** A candidate's body in open-issues.md is cut here: enough to judge a duplicate. */
+const CANDIDATE_BODY = 3000;
+
+/**
+ * open-issues.md: an index of every duplicate candidate first, then their text. The index comes first because an
+ * agent may read only the top of a long file (seen #37: `head -100` missed the duplicate at line 234).
+ */
+export function candidatesFile(issues: readonly { number: number; title: string; body: string }[]): string {
+  if (issues.length === 0) {
+    return "No other open issues.\n";
+  }
+  const cut = (body: string): string =>
+    body.length <= CANDIDATE_BODY ? body : `${body.slice(0, CANDIDATE_BODY)}\n\n(cut at ${CANDIDATE_BODY} characters)`;
+  const index = [
+    `# Duplicate candidates: ${issues.length} open issues trusted people wrote, oldest first`,
+    "",
+    ...issues.map((issue) => `- #${issue.number} ${issue.title}`),
+  ].join("\n");
+  const bodies = issues.map((issue) => `# ${issue.title} (#${issue.number})\n\n${cut(issue.body)}\n`);
+  return [index + "\n", ...bodies].join("\n---\n\n");
 }

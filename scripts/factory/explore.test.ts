@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { IssueSnapshot, Run } from "./decisions.ts";
 import { readFileSync } from "node:fs";
-import { CATEGORIES, duplicateTargets, MAX_BATCH, MAX_FINDINGS, planExplore, planExploreBatch, planExploreRelease } from "./explore.ts";
+import { candidatesFile, CATEGORIES, duplicateTargets, MAX_BATCH, MAX_FINDINGS, planExplore, planExploreBatch, planExploreRelease } from "./explore.ts";
 
 const RUN_URL = "https://github.com/o/r/actions/runs/42";
 const RUN: Run = { task: "explore", trustedIds: "4105189", botLogin: "app[bot]", runUrl: RUN_URL };
@@ -50,6 +50,8 @@ describe("planExplore (spec §5 Explore: plan, validate, apply)", () => {
               body: `<!-- factory:explore:findings -->\nDuplicate of #4\n\nFactory explore findings: duplicate.\n\nSame request as #4.\n\nFactory explore run: ${RUN_URL}`,
             },
             release,
+            { kind: "removeLabel", label: "ready" },
+            { kind: "removeLabel", label: "needs-a-human" },
             { kind: "closeAsDuplicate", duplicateIssueId: 4004 },
           ],
         },
@@ -346,5 +348,43 @@ describe("planExploreRelease (spec §5: release the claim whatever happened)", (
         body: `<!-- factory:explore:blocked -->\nFactory explore run ended: cancelled. See ${RUN_URL}; re-apply agent:explore to retry.`,
       },
     ]);
+  });
+});
+
+describe("candidatesFile (open-issues.md: the duplicate candidates the agent reads)", () => {
+  test("opens with an index of every candidate, oldest first, so a partial read still sees them all; bodies follow", () => {
+    const file = candidatesFile([
+      { number: 31, title: "Month-1 measurement", body: "Measure." },
+      { number: 123, title: "Link docs/running.md from the README", body: "x".repeat(3005) },
+    ]);
+
+    assert.equal(
+      file,
+      [
+        "# Duplicate candidates: 2 open issues trusted people wrote, oldest first",
+        "",
+        "- #31 Month-1 measurement",
+        "- #123 Link docs/running.md from the README",
+        "",
+        "---",
+        "",
+        "# Month-1 measurement (#31)",
+        "",
+        "Measure.",
+        "",
+        "---",
+        "",
+        "# Link docs/running.md from the README (#123)",
+        "",
+        `${"x".repeat(3000)}`,
+        "",
+        "(cut at 3000 characters)",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("says so when there is no other open issue", () => {
+    assert.equal(candidatesFile([]), "No other open issues.\n");
   });
 });
