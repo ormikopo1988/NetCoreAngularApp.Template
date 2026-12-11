@@ -12,14 +12,11 @@
 // The sender check runs before it: scripts/factory/guard.ts sender (a schedule run goes; spec §6 item 2: each spec's
 // own trigger label is judged here instead).
 
-import { trigger } from "./decisions.ts";
 import { QUEUED, specLabel } from "./decompose.ts";
 import { applyActions, readIssue, readTextHistory, type GitHubClient } from "./github.ts";
 import { ensureLabel, listIssuesWithLabel } from "./github-queue.ts";
-import { planQueue, type ChildFacts, type QueueRun, type SpecFacts } from "./queue.ts";
+import { chainLabel, planQueue, SPEC_TRIGGER, type ChildFacts, type QueueRun, type SpecFacts } from "./queue.ts";
 import { client, env, inOrder, output, runUrl, summary } from "./step.ts";
-
-const SPEC_TRIGGER = trigger("implement-spec");
 
 function currentRun(): QueueRun {
   const botId = Number(process.env["FACTORY_APP_BOT_ID"] ?? "");
@@ -65,7 +62,7 @@ async function claim(): Promise<void> {
   plan.notes.forEach((note) => summary(`claim: ${note}`));
   if (plan.build !== undefined) {
     summary(`claim: building #${plan.build.child} of spec #${plan.build.spec}, chain ${plan.build.chain}`);
-    await ensureLabel(gh, `chain:${plan.build.chain}`, "Factory: the queue's build count for this spec");
+    await ensureLabel(gh, chainLabel(plan.build.chain), "Factory: the queue's build count for this spec");
   }
   await inOrder(plan.issues, async (issue) => {
     await applyActions(gh, issue.number, issue.actions);

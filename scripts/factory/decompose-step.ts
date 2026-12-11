@@ -30,6 +30,7 @@ import {
   QUEUED,
   specLabel,
   type ChildPlan,
+  type FiledChild,
 } from "./decompose.ts";
 import { applyActions, createIssue, readComments, readIssue, readIssueText } from "./github.ts";
 import { ensureLabel, listIssuesWithLabel } from "./github-queue.ts";
@@ -81,13 +82,20 @@ function parseJson(text: string): unknown {
 }
 
 /** Files the children one after another, so each one's `Depends on` names the numbers its earlier positions got. */
-async function fileChildren(children: readonly ChildPlan[]): Promise<{ number: number; title: string; dependsOn: number[] }[]> {
+async function fileChildren(children: readonly ChildPlan[]): Promise<FiledChild[]> {
   const gh = client();
   await ensureLabel(gh, specLabel(specNumber), `Factory: an issue filed from spec #${specNumber}`);
   await ensureLabel(gh, QUEUED, "Factory: waiting for the queue to build it");
-  return children.reduce<Promise<{ number: number; title: string; dependsOn: number[] }[]>>(async (previous, child, index) => {
+  return children.reduce<Promise<FiledChild[]>>(async (previous, child, index) => {
     const filed = await previous;
-    const dependsOn = child.depends_on.map((position) => filed[position - 1]?.number ?? 0);
+    // parseDecomposeAnswer allowed earlier positions only, so each is filed already.
+    const dependsOn = child.depends_on.map((position) => {
+      const earlier = filed[position - 1];
+      if (earlier === undefined) {
+        throw new Error(`child ${index + 1} depends on position ${position}, not filed yet`);
+      }
+      return earlier.number;
+    });
     const issue = childIssue(specNumber, child, index + 1, children.length, dependsOn, runUrl());
     const number = await createIssue(gh, issue.title, issue.body, issue.labels);
     summary(`apply: filed #${number} (position ${index + 1})`);

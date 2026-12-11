@@ -161,17 +161,25 @@ export function childIssue(
   const depends = dependsOn.length === 0 ? "none" : dependsOn.map((n) => `#${n}`).join(", ");
   const header = [`Part of #${spec}`, `Position: ${position} of ${total}`, `Depends on: ${depends}`, `Shape: ${defuse(child.shape.trim())}`];
   return {
-    title: child.title.trim(),
+    // Defused too: it becomes the PR title (implement-step.ts pr).
+    title: defuse(child.title.trim()),
     body: `${header.join("\n")}\n\n${defuse(child.body.trim())}\n\nFactory implement-spec run: ${runUrl}\n`,
     labels: [specLabel(spec), QUEUED],
   };
 }
 
+/** A child as filed: its issue number, title and the issue numbers it depends on. */
+export interface FiledChild {
+  number: number;
+  title: string;
+  dependsOn: number[];
+}
+
 /** Spec §5 outputs: the filed children listed on the spec (marked `plan`, never a run), and the claim released. */
-export function planSplit(filed: readonly { number: number; title: string; dependsOn: readonly number[] }[], run: Run): Action[] {
+export function planSplit(filed: readonly FiledChild[], run: Run): Action[] {
   const lines = filed.map((child, index) => {
     const after = child.dependsOn.length === 0 ? "" : ` (after ${child.dependsOn.map((n) => `#${n}`).join(", ")})`;
-    return `${index + 1}. #${child.number} ${defuse(child.title)}${after}`;
+    return `${index + 1}. #${child.number} ${child.title}${after}`;
   });
   return [
     {

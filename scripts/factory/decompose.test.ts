@@ -56,6 +56,15 @@ describe("planDecomposeClaim (spec §5 Decompose and queue: a spec is split once
     ]);
   });
 
+  test("refuses a re-label of a split spec as a plain refusal even past decompose's loop cap (the queue resumes)", () => {
+    const runs = [1, 2].map(() => ({ author: "app[bot]", body: "<!-- factory:implement-spec -->\nrun" }));
+
+    const decision = planDecomposeClaim(spec({ comments: runs }), [40], RUN);
+
+    assert.equal(decision.outcome, "refuse");
+    assert.equal(decision.actions.length, 1);
+  });
+
   test("refuses an outsider's edit after the label as every claim does: trigger off, needs-a-human", () => {
     const decision = planDecomposeClaim(spec({ edits: [{ editorId: 999, at: "2026-12-10T11:00:00Z" }] }), [], RUN);
 
@@ -121,6 +130,12 @@ describe("childIssue (spec §5 Decompose and queue inputs: the body lines the qu
       body: `Part of #12\nPosition: 2 of 3\nDepends on: #40\nShape: UI only\n\nFixes issue 3. Ask \`@someone\`.\n\nFactory implement-spec run: ${RUN_URL}\n`,
       labels: ["spec:12", "agent:queued"],
     });
+  });
+
+  test("defuses the agent's title too: it becomes the PR title", () => {
+    const issue = childIssue(12, { title: "Fixes #3 for @someone", body: "b", depends_on: [], shape: "s" }, 1, 1, [], RUN_URL);
+
+    assert.equal(issue.title, "Fixes issue 3 for `@someone`");
   });
 
   test("round-trips through the queue's parser; no dependency reads as none", () => {

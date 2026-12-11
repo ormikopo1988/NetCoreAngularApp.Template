@@ -66,20 +66,21 @@ describe("planQueue (spec §5 Decompose and queue)", () => {
     const plan = planQueue([spec([closed(child(1)), child(2, [42]), child(3, [40])], { labels: ["agent:implement-spec", "chain:1"] })], RUN);
 
     assert.deepEqual(plan.build, { spec: 12, child: 42, chain: 2 });
+    // The count first: a build is never left uncounted when a later write fails.
     assert.deepEqual(plan.issues, [
+      {
+        number: 12,
+        actions: [
+          { kind: "removeLabel", label: "chain:1" },
+          { kind: "addLabel", label: "chain:2" },
+        ],
+      },
       {
         number: 42,
         actions: [
           { kind: "removeLabel", label: "agent:queued" },
           { kind: "addLabel", label: "agent:in-progress" },
           claimComment(2),
-        ],
-      },
-      {
-        number: 12,
-        actions: [
-          { kind: "removeLabel", label: "chain:1" },
-          { kind: "addLabel", label: "chain:2" },
         ],
       },
     ]);
@@ -113,6 +114,7 @@ describe("planQueue (spec §5 Decompose and queue)", () => {
         number: 12,
         actions: [
           { kind: "removeLabel", label: "agent:implement-spec" },
+          { kind: "removeLabel", label: "agent:blocked" },
           { kind: "addLabel", label: "needs-a-human" },
           {
             kind: "comment",
@@ -123,7 +125,7 @@ describe("planQueue (spec §5 Decompose and queue)", () => {
     ]);
   });
 
-  test("at the chain cap the trigger comes off and needs-a-human goes on", () => {
+  test("at the chain cap, with a build due, the trigger comes off and needs-a-human goes on", () => {
     const plan = planQueue([spec([child(1)], { labels: ["agent:implement-spec", `chain:${CHAIN_CAP}`] })], RUN);
 
     assert.equal(plan.build, undefined);
@@ -132,14 +134,22 @@ describe("planQueue (spec §5 Decompose and queue)", () => {
         number: 12,
         actions: [
           { kind: "removeLabel", label: "agent:implement-spec" },
+          { kind: "removeLabel", label: "agent:blocked" },
           { kind: "addLabel", label: "needs-a-human" },
           {
             kind: "comment",
-            body: `<!-- factory:queue:cap -->\nFactory queue stopped: this spec reached chain:${CHAIN_CAP}, the cap of ${CHAIN_CAP} builds. A human takes it from here: ${RUN_URL}`,
+            body: `<!-- factory:queue:cap -->\nFactory queue stopped: this spec reached chain:${CHAIN_CAP}, the cap of ${CHAIN_CAP} builds, with #40 still to build. A human takes it from here: ${RUN_URL}`,
           },
         ],
       },
     ]);
+  });
+
+  test("at the cap with no build due, the queue still waits for merges and ends done: 12 children, 12 builds", () => {
+    const capped = { labels: ["agent:implement-spec", `chain:${CHAIN_CAP}`] };
+
+    assert.deepEqual(planQueue([spec([closed(child(1)), built(child(2))], capped)], RUN).issues, []);
+    assert.equal(planQueue([spec([closed(child(1)), closed(child(2))], capped)], RUN).issues[0]?.actions.length, 2);
   });
 
   test("every child closed: the spec is done, the trigger comes off", () => {
@@ -172,8 +182,9 @@ describe("planQueue (spec §5 Decompose and queue)", () => {
     const plan = planQueue([spec([child(1)], { labeledBy: 999 })], RUN);
 
     assert.equal(plan.build, undefined);
-    assert.deepEqual(plan.issues[0]?.actions.slice(0, 2), [
+    assert.deepEqual(plan.issues[0]?.actions.slice(0, 3), [
       { kind: "removeLabel", label: "agent:implement-spec" },
+      { kind: "removeLabel", label: "agent:blocked" },
       { kind: "addLabel", label: "needs-a-human" },
     ]);
   });

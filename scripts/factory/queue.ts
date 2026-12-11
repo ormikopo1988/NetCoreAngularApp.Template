@@ -7,8 +7,8 @@ import { QUEUED } from "./decompose.ts";
 
 /** Spec §5 loop cap: builds per spec, counted by its `chain:<n>` label; then the trigger comes off. */
 export const CHAIN_CAP = 12;
-const SPEC_TRIGGER = trigger("implement-spec");
-const chainLabel = (n: number): string => `chain:${n}`;
+export const SPEC_TRIGGER = trigger("implement-spec");
+export const chainLabel = (n: number): string => `chain:${n}`;
 /** The queue's own status comments on a spec or child; none counts as a run of any task. */
 const queueMarker = (kind: "refused" | "cap" | "drained" | "done"): string => `<!-- factory:queue:${kind} -->`;
 
@@ -109,7 +109,7 @@ interface SpecDecision {
 
 const wait = (note: string): SpecDecision => ({ issues: [], note });
 
-/** The spec ends: the trigger comes off, needs-a-human goes on (unless `done`), and a comment says why. */
+/** The spec ends: the trigger comes off, agent:blocked off and needs-a-human on (unless `done`), and a comment says why. */
 function end(spec: number, kind: "refused" | "cap" | "drained" | "done", text: string, run: QueueRun): SpecDecision {
   return {
     issues: [
@@ -117,7 +117,13 @@ function end(spec: number, kind: "refused" | "cap" | "drained" | "done", text: s
         number: spec,
         actions: [
           { kind: "removeLabel", label: SPEC_TRIGGER },
-          ...(kind === "done" ? [] : [{ kind: "addLabel", label: NEEDS_A_HUMAN } as const]),
+          // As decisions.ts handToHuman (#92): re-applying the trigger cannot retry, so agent:blocked comes off too.
+          ...(kind === "done"
+            ? []
+            : ([
+                { kind: "removeLabel", label: BLOCKED },
+                { kind: "addLabel", label: NEEDS_A_HUMAN },
+              ] as const)),
           { kind: "comment", body: `${queueMarker(kind)}\n${text} ${run.runUrl}` },
         ],
       },
@@ -176,20 +182,11 @@ function planSpec(spec: SpecFacts, run: QueueRun): SpecDecision {
   if (open.length === 0) {
     return end(spec.number, "done", `Factory queue done: all ${children.length} issues of this spec are closed.`, run);
   }
-  const chain = chainOf(spec.snapshot.labels);
-  if (chain >= CHAIN_CAP) {
-    return end(
-      spec.number,
-      "cap",
-      `Factory queue stopped: this spec reached ${chainLabel(chain)}, the cap of ${CHAIN_CAP} builds. A human takes it from here:`,
-      run,
-    );
-  }
   const building = open.find((c) => c.labels.includes(IN_PROGRESS));
   if (building !== undefined) {
     return wait(`waiting, #${building.number} is being built`);
   }
-  return planFrontier(spec, children, chain, run);
+  return planFrontier(spec, children, chainOf(spec.snapshot.labels), run);
 }
 
 /** Dependencies still open; a number that is not one of the spec's children counts as open (never built). */
@@ -209,12 +206,31 @@ function planFrontier(spec: SpecFacts, children: readonly Child[], chain: number
   const issues: QueuePlan["issues"] = [];
   for (const child of frontier) {
     const problem = distrust(child.history, QUEUED, run, true);
+    if (problem === undefined && chain >= CHAIN_CAP) {
+      // Spec §5 loop cap: a build is due and the spec already had CHAIN_CAP of them. Checked only when one is due,
+      // so a spec of 12 children still waits for its last merges and ends done.
+      const cap = end(
+        spec.number,
+        "cap",
+        `Factory queue stopped: this spec reached ${chainLabel(chain)}, the cap of ${CHAIN_CAP} builds, with #${child.number} still to build. A human takes it from here:`,
+        run,
+      );
+      return { issues: [...issues, ...cap.issues] };
+    }
     if (problem === undefined) {
       const next = chain + 1;
+      // The count before the claim: a failed write never leaves a build uncounted.
       return {
         build: { spec: spec.number, child: child.number, chain: next },
         issues: [
           ...issues,
+          {
+            number: spec.number,
+            actions: [
+              ...(chain === 0 ? [] : [{ kind: "removeLabel", label: chainLabel(chain) } as const]),
+              { kind: "addLabel", label: chainLabel(next) },
+            ],
+          },
           {
             number: child.number,
             actions: [
@@ -224,13 +240,6 @@ function planFrontier(spec: SpecFacts, children: readonly Child[], chain: number
                 kind: "comment",
                 body: `${marker("implement")}\nFactory implement run (queue: spec #${spec.number}, chain ${next} of ${CHAIN_CAP}) claimed this issue: ${run.runUrl}`,
               },
-            ],
-          },
-          {
-            number: spec.number,
-            actions: [
-              ...(chain === 0 ? [] : [{ kind: "removeLabel", label: chainLabel(chain) } as const]),
-              { kind: "addLabel", label: chainLabel(next) },
             ],
           },
         ],
