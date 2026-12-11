@@ -1,0 +1,10 @@
+{
+  "description": "Spec §5 retro: the agent's report on a merged factory PR.",
+  "type": "object",
+  "properties": {
+    "status": { "type": "string", "enum": ["proposed", "none"], "description": "proposed: committed a standards or steering change; none: nothing worth changing" },
+    "summary": { "type": "string", "maxLength": 2000, "description": "Each change and its evidence (the PR body), or why there is none" }
+  },
+  "required": ["status", "summary"],
+  "additionalProperties": false
+}

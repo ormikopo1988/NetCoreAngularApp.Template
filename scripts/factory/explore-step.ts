@@ -20,7 +20,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { agentComments, gate, trigger, type Run } from "./decisions.ts";
+import { agentComments, gate, parseJson, trigger, type Run } from "./decisions.ts";
 import { candidatesFile, duplicateTargets, planExplore, planExploreBatch, planExploreRelease, type DuplicateTarget } from "./explore.ts";
 import { applyActions, findIssueText, listOpenIssues, readComments, readIssue, readIssueText } from "./github.ts";
 import { client, commentsFile, env, git, inOrder, output, releaseStatus, runUrl, summary } from "./step.ts";
@@ -88,14 +88,6 @@ async function inputs(): Promise<void> {
   output("start-sha", git("rev-parse", "HEAD").trim());
   const list = numbers.map((n) => `#${n}`).join(", ");
   summary(`inputs: issues ${list}, ${others.length} other open issue(s) as duplicate candidates`);
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
 }
 
 async function apply(): Promise<void> {

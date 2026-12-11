@@ -1,7 +1,7 @@
 // The agent step's decisions (docs/factory/spec.md §3 "Agent harness", §7 step 13): pure functions, no I/O.
 // scripts/factory/agent-step.ts runs the Claude Code CLI and feeds these.
 
-import { protectedPaths } from "./decisions.ts";
+import { parseJson, protectedPaths } from "./decisions.ts";
 
 /**
  * The answer pass's prompt (spec §3). The schema itself travels as `--json-schema`: the CLI hands the model a
@@ -39,14 +39,6 @@ export function readAnswer(cliOutput: string): Answer {
     return { ok: false, reason: "the CLI run ended without a structured answer" };
   }
   return { ok: true, answer: cli.structured_output };
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
 }
 
 /** First 200 characters, one line: enough to see what came back without flooding the log. */

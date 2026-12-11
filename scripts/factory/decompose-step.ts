@@ -19,7 +19,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { agentComments, trigger, type Run } from "./decisions.ts";
+import { agentComments, parseJson, trigger, type Run } from "./decisions.ts";
 import {
   childIssue,
   parseDecomposeAnswer,
@@ -33,7 +33,8 @@ import {
   type FiledChild,
 } from "./decompose.ts";
 import { applyActions, createIssue, readComments, readIssue, readIssueText } from "./github.ts";
-import { ensureLabel, listIssuesWithLabel } from "./github-queue.ts";
+import { ensureLabel } from "./github-labels.ts";
+import { listIssuesWithLabel } from "./github-queue.ts";
 import { client, commentsFile, env, git, output, releaseStatus, runUrl, summary } from "./step.ts";
 
 const event = JSON.parse(readFileSync(env("GITHUB_EVENT_PATH"), "utf8")) as { issue: { number: number } };
@@ -71,14 +72,6 @@ async function inputs(): Promise<void> {
   writeFileSync(join(inputDir, "comments.md"), commentsFile(comments));
   output("start-sha", git("rev-parse", "HEAD").trim());
   summary(`inputs: spec #${specNumber}, ${comments.length} trusted comment(s)`);
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
 }
 
 /** Files the children one after another, so each one's `Depends on` names the numbers its earlier positions got. */

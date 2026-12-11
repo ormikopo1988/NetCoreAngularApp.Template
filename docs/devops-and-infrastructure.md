@@ -55,7 +55,7 @@
 
 ### factory-*.yml -- Software factory
 
-The factory's workflows (agent-step test, review, implement, explore, sweep): [`docs/factory-workflows.md`](factory-workflows.md).
+The factory's workflows (agent-step test, review, implement, explore, decompose, queue, sweep): [`docs/factory-workflows.md`](factory-workflows.md); retro: [`docs/factory-retro.md`](factory-retro.md).
 
 ### jekyll-gh-pages.yml -- Documentation
 

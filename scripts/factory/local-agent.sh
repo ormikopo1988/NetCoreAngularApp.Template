@@ -4,11 +4,12 @@
 #
 #   scripts/factory/local-agent.sh TASK INPUTS [--prompt FILE] [--out DIR]
 #
-#   TASK      implement | review | explore | decompose | test (the prompt, schema and commit rule of that workflow's agent step)
+#   TASK      implement | review | explore | decompose | retro | test (the prompt, schema and commit rule of that workflow's agent step)
 #   INPUTS    the input files: a run's agent-inputs artifact,
 #               gh run download <run id> -n agent-inputs -D <dir>
 #             or, for implement and test, a folder with issue.md and comments.md written by hand (explore:
-#             issues.md and open-issues.md; decompose: spec.md and comments.md; test:
+#             issues.md and open-issues.md; decompose: spec.md and comments.md; retro: pr.md, pr.diff,
+#             issue.md, reviews.md, comments.md and transcripts/; test:
 #             factory-agent-step.yml uploads no artifact)
 #   --prompt  try this prompt file instead of the task's prompt in the commit
 #   --out     where the results go (default: a new folder under the temp folder)
@@ -72,8 +73,9 @@ case "$task" in
   review) workflow=factory-review.yml prompt=scripts/factory/prompts/review.md schema=@inputs/factory-review.schema.json inputs_sub=factory-input issue_file=issue.md commit_required=false ;;
   explore) workflow=factory-explore.yml prompt=scripts/factory/prompts/explore.md schema=scripts/factory/schemas/explore.schema.json inputs_sub=. issue_file=issues.md commit_required=false ;;
   decompose) workflow=factory-decompose.yml prompt=scripts/factory/prompts/decompose.md schema=scripts/factory/schemas/decompose.schema.json inputs_sub=. issue_file=spec.md commit_required=false ;;
+  retro) workflow=factory-retro.yml prompt=scripts/factory/prompts/retro.md schema=scripts/factory/schemas/retro.schema.json inputs_sub=. issue_file=pr.md commit_required=false ;;
   test) workflow=factory-agent-step.yml prompt=scripts/factory/prompts/agent-step-test.md schema=scripts/factory/schemas/implement.schema.json inputs_sub=. issue_file=issue.md commit_required=true ;;
-  *) die "unknown task '$task' (implement, review, explore, decompose or test)" ;;
+  *) die "unknown task '$task' (implement, review, explore, decompose, retro or test)" ;;
 esac
 echo "task $task: the agent step of .github/workflows/$workflow"
 

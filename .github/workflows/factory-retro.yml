@@ -1,0 +1,276 @@
+name: Factory retro
+
+# Spec §5 "Retro", §7 step 24 (docs/factory/spec.md): a merged factory PR (the App's, merged by a trusted person,
+# not itself a retro PR; month 1 every one, then 1 in 5 by number) gets one retro. The agent reads the PR, its
+# issue, its reviews and the run transcripts, and may commit changes to docs/standards.md and AGENTS.md only; the
+# App pushes them after the retro-paths and protected-path checks, opens a draft PR labelled factory:retro and hands it to
+# review (agent:review). A retro PR is never retro'd. The result is a comment on the source PR; no label moves there.
+# Decisions: scripts/factory/retro.ts (check `factory`).
+#
+# Three jobs (spec §6 item 6, #88), as implement: `claim` (App token, no agent) writes the input files; `agent` (no
+# App token) hands over only a git bundle and output.json; `publish` (App token, a fresh runner) verifies, guards,
+# pushes, opens the PR and comments the result.
+#
+# The claim job checks out the default branch, which holds the merge: the scripts that run are main's.
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+# One retro at a time repository-wide, never cancelled (spec §5 "No double work"), held across all three jobs. Any
+# other close (another bot's PR too) gets a group of its own run, so it never queues behind or replaces a real one.
+# The author is compared as text: an unset FACTORY_APP_BOT_ID matches nothing.
+concurrency:
+  group: ${{ (github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository && format('{0}', github.event.pull_request.user.id) == vars.FACTORY_APP_BOT_ID && !contains(github.event.pull_request.labels.*.name, 'factory:retro')) && 'factory-retro' || format('factory-skipped-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  claim:
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository && format('{0}', github.event.pull_request.user.id) == vars.FACTORY_APP_BOT_ID && !contains(github.event.pull_request.labels.*.name, 'factory:retro')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      claimed: ${{ steps.claim.outputs.claimed }}
+      start-sha: ${{ steps.inputs.outputs.start-sha }}
+      branch: ${{ steps.inputs.outputs.branch }}
+    steps:
+      # Full history: the inputs diff the merge commit against its first parent.
+      - name: Checkout default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      # Spec §6 item 1: before any token exists. The sender of a merge is the person who merged.
+      - name: Gate (trusted sender)
+        id: gate
+        env:
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+        run: node scripts/factory/guard.ts sender
+
+      # The claim comment (issues), the PR, its reviews and commits (pull requests), the transcripts (actions).
+      - name: Mint App token
+        id: app-token
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-issues: write
+          permission-pull-requests: read
+
+      # Skips unless the App wrote it, a trusted person merged it, it is sampled and had no retro yet.
+      - name: Claim
+        id: claim
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          FACTORY_APP_BOT_ID: ${{ vars.FACTORY_APP_BOT_ID }}
+        run: node scripts/factory/retro-step.ts claim
+
+      - name: Input files
+        id: inputs
+        if: steps.claim.outputs.claimed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+        run: GIT_BIN="$(command -v git)" node scripts/factory/retro-step.ts inputs
+
+      # The transcript artifacts only (implement-, queue-, review-), of the runs the code named. Kept 14 days: an
+      # expired one is a warning, not a failure.
+      - name: Download transcripts
+        if: steps.claim.outputs.claimed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          RUNS: ${{ steps.inputs.outputs.runs }}
+        run: |
+          for id in $RUNS; do
+            if ! gh run download "$id" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/factory-input/transcripts/$id" \
+              --pattern 'implement-*' --pattern 'queue-*' --pattern 'review-*'; then
+              echo "::warning::no transcript downloaded from run $id"
+            fi
+          done
+
+      - name: Upload input files
+        if: steps.claim.outputs.claimed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-inputs
+          path: ${{ runner.temp }}/factory-input
+          retention-days: 14
+          if-no-files-found: error
+
+  # No App token here (spec §6 item 6): only the model token, inside the agent step.
+  agent:
+    needs: claim
+    if: needs.claim.outputs.claimed == 'true'
+    runs-on: ubuntu-latest
+    # Spec §3: agent jobs 60 min until a real run is timed.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout start commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.claim.outputs.start-sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Switch to the run's branch
+        env:
+          BRANCH: ${{ needs.claim.outputs.branch }}
+        run: git switch --create "$BRANCH"
+
+      - name: Download input files
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-inputs
+          path: ${{ runner.temp }}/factory-input
+
+      - name: Agent step
+        id: agent
+        uses: ./.github/actions/agent-step
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt-file: scripts/factory/prompts/retro.md
+          schema-file: scripts/factory/schemas/retro.schema.json
+          input-dir: ${{ runner.temp }}/factory-input
+          transcript-name: retro-${{ github.event.pull_request.number }}-${{ github.run_id }}
+          commit-required: 'false'
+
+      # All the publish job takes from this machine: the commits as a bundle (none: no file) and the answer.
+      - name: Bundle commits and answer
+        env:
+          START_SHA: ${{ needs.claim.outputs.start-sha }}
+          ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
+        run: |
+          out="$RUNNER_TEMP/factory-out"
+          mkdir -p "$out"
+          cp "$ANSWER_FILE" "$out/output.json"
+          if [ "$(git rev-parse HEAD)" != "$START_SHA" ]; then
+            git bundle create "$out/work.bundle" "$START_SHA..HEAD"
+          fi
+
+      - name: Upload agent output
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/factory-out
+          retention-days: 14
+          if-no-files-found: error
+
+  # A fresh runner the agent never touched: scripts, node and git come from here, not from the agent's tree.
+  publish:
+    needs: [claim, agent]
+    if: always() && needs.claim.outputs.claimed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout start commit
+        if: always()
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.claim.outputs.start-sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        if: always()
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      - name: Mint App token
+        id: app-token
+        if: always()
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Download agent output
+        if: needs.agent.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/factory-out
+
+      - name: Check answer
+        id: answer
+        if: needs.agent.result == 'success'
+        env:
+          ANSWER_FILE: ${{ runner.temp }}/factory-out/output.json
+        run: node scripts/factory/retro-step.ts answer
+
+      # Fetched into refs/factory/agent, never checked out. A proposed answer with no commit has no bundle: it fails
+      # here. A none answer pushes nothing, even if the agent committed.
+      - name: Verify bundle
+        id: bundle
+        if: needs.agent.result == 'success' && steps.answer.outputs.status == 'proposed'
+        env:
+          START_SHA: ${{ needs.claim.outputs.start-sha }}
+        run: GIT_BIN=/usr/bin/git node scripts/factory/guard.ts bundle "$RUNNER_TEMP/factory-out/work.bundle" "$START_SHA"
+
+      # Spec §5 Retro: standards and steering only (retro-step.ts paths), and no protected path (spec §6 item 8).
+      # A new branch per run, never forced.
+      - name: Push branch
+        id: push
+        if: needs.agent.result == 'success' && steps.answer.outputs.status == 'proposed'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          START_SHA: ${{ needs.claim.outputs.start-sha }}
+          HEAD_SHA: ${{ steps.bundle.outputs.head }}
+          BRANCH: ${{ needs.claim.outputs.branch }}
+        # No credential stored in .git: the push URL and header are built here, hooks off.
+        run: |
+          git=/usr/bin/git
+          GIT_BIN="$git" node scripts/factory/retro-step.ts paths "$START_SHA" "$HEAD_SHA"
+          GIT_BIN="$git" node scripts/factory/guard.ts paths "$START_SHA" "$HEAD_SHA"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          $git -c core.hooksPath=/dev/null -c "http.$GITHUB_SERVER_URL/.extraheader=AUTHORIZATION: basic $auth" \
+            push "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$HEAD_SHA:refs/heads/$BRANCH"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          $git log --oneline "$START_SHA..$HEAD_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      # Draft PR by the App, labelled factory:retro, then the hand-off label (never `|| true`).
+      - name: Open draft retro PR and hand to review
+        id: pr
+        if: needs.agent.result == 'success' && steps.answer.outputs.status == 'proposed'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ANSWER_FILE: ${{ runner.temp }}/factory-out/output.json
+          BRANCH: ${{ needs.claim.outputs.branch }}
+        run: node scripts/factory/retro-step.ts pr
+
+      # always(): comments after a failed or cancelled job too; AGENT_RESULT so a failed agent job reads as failed.
+      - name: Release
+        if: always()
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          AGENT_RESULT: ${{ needs.agent.result }}
+          JOB_STATUS: ${{ job.status }}
+          ANSWER_FILE: ${{ runner.temp }}/factory-out/output.json
+          PR_NUMBER: ${{ steps.pr.outputs.pr-number }}
+          PUSHED_BRANCH: ${{ steps.push.outputs.branch }}
+        run: node scripts/factory/retro-step.ts release

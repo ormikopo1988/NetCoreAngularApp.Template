@@ -103,6 +103,8 @@ jobs:
         working-directory: src/NetCoreAngularApp.Template.Client
 
       # Sonar wraps the umbrella's build: begin before it, coverage and end after it.
+      # Coverage leaves out the factory's I/O shells (GitHub clients `github*.ts`, step CLIs `*-step.ts`, `step.ts`,
+      # `guard.ts`): their decisions are unit-tested in the pure modules, the shells are proven by live runs.
       - name: Begin SonarQube Cloud analysis
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -117,7 +119,7 @@ jobs:
           /d:sonar.qualitygate.wait=true \
           /d:sonar.cs.vscoveragexml.reportsPaths=coverage.xml \
           /d:sonar.javascript.lcov.reportPaths=lcov.info \
-          /d:sonar.coverage.exclusions=scripts/factory/github.ts,scripts/factory/agent-step.ts,scripts/factory/review-step.ts,scripts/factory/mutation-step.ts,scripts/factory/implement-step.ts,scripts/factory/explore-step.ts,scripts/factory/step.ts,scripts/factory/guard.ts,scripts/factory/*.test.ts \
+          /d:sonar.coverage.exclusions=scripts/factory/github*.ts,scripts/factory/*-step.ts,scripts/factory/step.ts,scripts/factory/guard.ts,scripts/factory/*.test.ts \
           /d:sonar.exclusions=infra/core/**,src/NetCoreAngularApp.Template.Client/**,src/NetCoreAngularApp.Template.Persistence/**
 
       # The umbrella (AGENTS.md, Checks): every check id, in order, ending with the clean-tree check.
