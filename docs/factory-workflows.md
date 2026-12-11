@@ -1,6 +1,6 @@
 # Factory workflows
 
-The software factory's GitHub Actions workflows ([`docs/factory/spec.md`](factory/spec.md)); the rest of CI/CD is in [`docs/devops-and-infrastructure.md`](devops-and-infrastructure.md).
+The software factory's GitHub Actions workflows ([`docs/factory/spec.md`](factory/spec.md)); the rest of CI/CD is in [`docs/devops-and-infrastructure.md`](devops-and-infrastructure.md). Retro (`factory-retro.yml`) is in [`docs/factory-retro.md`](factory-retro.md).
 
 ## factory-agent-step.yml -- Factory agent step test (scaffolding)
 

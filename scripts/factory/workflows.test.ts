@@ -261,6 +261,7 @@ describe("factory workflows", () => {
     ".github/workflows/factory-explore.yml",
     ".github/workflows/factory-decompose.yml",
     ".github/workflows/factory-queue.yml",
+    ".github/workflows/factory-retro.yml",
   ]) {
     test(`${file}: no App token is minted in, or handed to, the job where the agent runs (spec §6 item 6, #88)`, () => {
       const yaml = read(file);
@@ -301,7 +302,7 @@ describe("factory workflows", () => {
     });
   }
 
-  for (const file of [".github/workflows/factory-review.yml", ".github/workflows/factory-implement.yml", ".github/workflows/factory-queue.yml"]) {
+  for (const file of [".github/workflows/factory-review.yml", ".github/workflows/factory-implement.yml", ".github/workflows/factory-queue.yml", ".github/workflows/factory-retro.yml"]) {
     test(`${file}: checks the agent's commits for protected paths right before it pushes (spec §6 item 8)`, () => {
       const scripts = runScripts(read(file)).map((run) => run.script);
       const pushCommand = /\spush\s/;

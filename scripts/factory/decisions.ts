@@ -72,11 +72,11 @@ export function eventGate(
     : senderGate(facts, trustedIds, appBotId);
 }
 
-/** The tasks the factory runs; each is started by the label `agent:<task>`. */
-export type Task = "tracer" | "review" | "implement" | "explore" | "implement-spec";
+/** The tasks the factory runs; each is started by the label `agent:<task>`, except retro (a merged factory PR). */
+export type Task = "tracer" | "review" | "implement" | "explore" | "implement-spec" | "retro";
 
 /** Runs per issue or PR before the factory stops and asks a human (spec §5 loop caps). */
-export const LOOP_CAPS: Record<Task, number> = { tracer: 3, review: 3, implement: 2, explore: 2, "implement-spec": 2 };
+export const LOOP_CAPS: Record<Task, number> = { tracer: 3, review: 3, implement: 2, explore: 2, "implement-spec": 2, retro: 1 };
 
 /** What each task's trigger label sits on, as status comments name it. */
 const SUBJECTS: Record<Task, string> = {
@@ -85,6 +85,7 @@ const SUBJECTS: Record<Task, string> = {
   implement: "issue",
   explore: "issue",
   "implement-spec": "issue",
+  retro: "pull request",
 };
 
 export const IN_PROGRESS = "agent:in-progress";
@@ -135,10 +136,10 @@ export interface ClaimDecision {
 export const trigger = (task: Task): string => `agent:${task}`;
 /**
  * Hidden marker opening each status comment. The plain one counts a run (loop cap); `cap`, `blocked`,
- * `refused`, `verdict` and `plan` (decompose's list of the issues it filed) mark the other status comments and never
- * count; `findings` marks explore's findings, the one App comment an agent reads (agentComments).
+ * `refused`, `verdict`, `plan` (decompose's list of the issues it filed) and `done` (retro's result) mark the other
+ * status comments and never count; `findings` marks explore's findings, the one App comment an agent reads (agentComments).
  */
-export const marker = (task: Task, kind?: "cap" | "blocked" | "refused" | "verdict" | "findings" | "plan"): string => {
+export const marker = (task: Task, kind?: "cap" | "blocked" | "refused" | "verdict" | "findings" | "plan" | "done"): string => {
   const name = kind === undefined ? task : `${task}:${kind}`;
   return `<!-- factory:${name} -->`;
 };
