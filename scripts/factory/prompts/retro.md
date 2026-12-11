@@ -16,7 +16,7 @@ Rules:
 1. Read `AGENTS.md` and `docs/standards.md` first, then the input files.
 2. Look for what cost time or quality: a rule the review wanted and did not find, a finding the review raised, a fix a person had to make, a check the agent ran too late or not at all, a step where the agent guessed, went in circles or misread `AGENTS.md`.
 3. Propose only what the evidence supports, in the smallest form: a new rule in `docs/standards.md` (its own `##` heading, the same shape as the others, citing the PR), a line on its **Checks to build** list, or a correction or symptom row in `AGENTS.md`. Never weaken or delete a rule. No evidence, no change: answering `none` is a good result.
-4. Change only `docs/standards.md` and `AGENTS.md`. The push is refused if any other file changes, including any protected path (`AGENTS.md`, "Documents to leave alone"). `AGENTS.md` is close to the file-size limit: prefer `docs/standards.md`, and keep any `AGENTS.md` edit short.
+4. Change only `docs/standards.md` and `AGENTS.md`. The push is refused if any other file changes, including any protected path (`AGENTS.md`, "Documents to leave alone"). `AGENTS.md` is read on every run: keep an edit there to a line or a table row.
 5. Run `scripts/check.sh filesize clean` after you commit; it must pass. Commit with a Conventional Commits message such as `docs(retro): <what> (#<PR number>)`. The pre-commit hook runs on commit; fix what it reports and commit again. Never use `--no-verify`.
 6. Leave the working tree clean: `git status --porcelain` must print nothing. Do not push or open a pull request; you have no credentials for it. The workflow pushes your branch, opens a draft pull request with your summary and hands it to a separate review; the owner decides.
 
