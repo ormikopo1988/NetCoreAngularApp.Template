@@ -75,7 +75,8 @@ export function planRetroClaim(pr: MergedPullRequest, comments: readonly { autho
     return skip(`#${pr.number} merged after month 1 (${MONTH_ONE_ENDS}), when 1 in ${SAMPLE_ONE_IN} PRs by number gets a retro`);
   }
   if (pr.mergedById === null || !gate(pr.mergedById, run.trustedIds).go) {
-    return skip(`#${pr.number} was merged by ${pr.mergedById === null ? "an unknown user" : `user ${pr.mergedById}`}, who is not in FACTORY_TRUSTED_IDS`);
+    const merger = pr.mergedById === null ? "an unknown user" : "user " + String(pr.mergedById);
+    return skip(`#${pr.number} was merged by ${merger}, who is not in FACTORY_TRUSTED_IDS`);
   }
   // This run's own claim (a re-run of its failed jobs) is not an earlier retro: it claims again, writing nothing.
   const claimBody = `${marker("retro")}\nFactory retro run claimed this merged pull request: ${run.runUrl}`;

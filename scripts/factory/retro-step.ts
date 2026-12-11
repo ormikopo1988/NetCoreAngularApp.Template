@@ -85,10 +85,11 @@ async function inputs(): Promise<void> {
     fail(`inputs: #${prNumber} has no merge commit`);
   }
   const commits = await readPullCommits(gh, prNumber);
+  const commitLines = commits.map((c) => `- ${c.sha} by ${c.author}: ${c.subject}`).join("\n");
   writeFileSync(
     join(inputDir, "pr.md"),
     `# ${pr.title} (#${prNumber})\n\nMerged ${pr.mergedAt ?? "?"} as ${pr.mergeCommitSha.slice(0, 7)}.\n\n## Body\n\n${pr.body}\n\n` +
-      `## Commits\n\n${commits.map((c) => `- ${c.sha} by ${c.author}: ${c.subject}`).join("\n")}\n`,
+      `## Commits\n\n${commitLines}\n`,
   );
   // As merged: the merge (or squash) commit against its first parent, the base before the merge.
   writeFileSync(join(inputDir, "pr.diff"), git("diff", `${pr.mergeCommitSha}^1`, pr.mergeCommitSha));
