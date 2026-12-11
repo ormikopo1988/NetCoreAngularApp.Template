@@ -58,7 +58,8 @@ jobs:
           FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
         run: node scripts/factory/guard.ts sender
 
-      # The claim comment (issues), the PR, its reviews and commits (pull requests), the transcripts (actions).
+      # The claim comment on the PR, its reviews and commits (pull requests: a comment on a PR needs pull requests
+      # write, issues write is refused with 403, #40), the linked issue (issues), the transcripts (actions).
       - name: Mint App token
         id: app-token
         if: steps.gate.outputs.go == 'true'
@@ -67,8 +68,8 @@ jobs:
           client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           permission-actions: read
-          permission-issues: write
-          permission-pull-requests: read
+          permission-issues: read
+          permission-pull-requests: write
 
       # Skips unless the App wrote it, a trusted person merged it, it is sampled and had no retro yet.
       - name: Claim
