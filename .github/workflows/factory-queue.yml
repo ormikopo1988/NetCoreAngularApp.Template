@@ -1,37 +1,45 @@
 name: Factory queue
 
-# Spec §5 "Decompose and queue", §7 step 23 (docs/factory/spec.md): a cron and a dispatch that do nothing unless an
-# open spec carries agent:implement-spec. Each run reads every such spec and its spec:<n> children (filed by
+# Spec §5 "Decompose and queue", §7 step 23 (docs/factory/spec.md): runs that do nothing unless an open spec carries
+# agent:implement-spec. Each run reads every such spec and its spec:<n> children (filed by
 # factory-decompose.yml), and builds at most one: the lowest-position child on agent:queued whose dependencies are all
 # closed. The build is an implement run (implement-step.ts, prompt implement.md) on that child: draft PR by the App,
 # handed to review. chain:<n> on the spec counts the builds; at chain:12, or when nothing is left to build without a
 # human (a failed child parked on agent:blocked), the trigger comes off and needs-a-human goes on; when every child is
 # closed the trigger comes off. A last job dispatches the queue again after a build, so independent children follow
-# without waiting for the cron. Decisions: scripts/factory/queue.ts and implement.ts (check `factory`).
+# without waiting for a merge. Decisions: scripts/factory/queue.ts and implement.ts (check `factory`).
 #
 # Three jobs as implement (spec §6 item 6, #88), plus `next`: `claim` (App token, no agent) picks and claims the child
 # and writes the input files; `agent` (no App token) runs the agent and hands over only a git bundle of its commits
 # and output.json; `publish` (App token, a fresh runner) verifies the bundle, guards, pushes, opens the PR and
 # releases the child; `next` dispatches this workflow.
 #
-# Runs from the default branch on schedule. The sweep (factory-sweep.yml) watches this cron: keep `schedule:` in
-# block style (sweep.ts scheduledWorkflows).
+# Started by events (decided by the owner 2026-12-11, #39): a dispatch when decompose files a spec's children and
+# after each build (`next`), and a spec child closing (its PR merged, which may free the next child). The cron is only
+# a safety net for a missed event, twice a day so the sweep's 24 h silence alarm (factory-sweep.yml) never fires on a
+# late scheduled run; keep `schedule:` in block style (sweep.ts scheduledWorkflows). Schedule and issues events run
+# this file from the default branch.
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '41 5,17 * * *'
+  issues:
+    types: [closed]
   workflow_dispatch:
 
 permissions: {}
 
 # One queue run at a time repository-wide, never cancelled (spec §5 "No double work"), held across all four jobs: the
-# dispatch from `next` waits for this run to end.
+# dispatch from `next` waits for this run to end. Closing any other issue gets a group of its own run, so it never
+# queues behind or replaces a real one (ignore-groups).
 concurrency:
-  group: factory-queue
+  group: ${{ (github.event_name != 'issues' || contains(join(github.event.issue.labels.*.name, ' '), 'spec:')) && 'factory-queue' || format('factory-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
   claim:
+    # A closed issue matters only when it is a spec's child (label spec:<n>).
+    if: github.event_name != 'issues' || contains(join(github.event.issue.labels.*.name, ' '), 'spec:')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

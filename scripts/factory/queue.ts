@@ -88,7 +88,7 @@ export interface QueuePlan {
 export function planQueue(specs: readonly SpecFacts[], run: QueueRun, implementRunning?: number): QueuePlan {
   // Spec §5 throttle: one implement-type run at a time repository-wide. The queue's concurrency group cannot be
   // implement's (GitHub keeps one pending run per group: a cron run would replace a pending labelled one), so it
-  // yields here instead and the next cron or dispatch tries again.
+  // yields here instead; the next start (a child closing, a dispatch, the safety-net cron) tries again.
   if (implementRunning !== undefined) {
     return { issues: [], notes: [`waiting, an implement run holds #${implementRunning}`] };
   }
