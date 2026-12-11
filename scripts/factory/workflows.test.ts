@@ -212,16 +212,22 @@ describe("factory workflows", () => {
     assert.match(yaml, /gh workflow run factory-queue\.yml /);
   });
 
-  test("factory-queue.yml starts on a closed spec child, on dispatch, and on a block-style safety-net cron the sweep watches (spec §5, §6 item 11)", () => {
+  test("factory-queue.yml starts on a closed spec child, a person's re-queue or re-label, dispatch, and a block-style safety-net cron the sweep watches (spec §5, §6 item 11)", () => {
     const yaml = read(".github/workflows/factory-queue.yml");
-    const specChild = "github.event_name != 'issues' || contains(join(github.event.issue.labels.*.name, ' '), 'spec:')";
+    const children = "contains(join(github.event.issue.labels.*.name, ' '), 'spec:')";
+    // A person's label only: the App's own labels (agent:queued on the children it files) never start or queue a run.
+    const relevant =
+      "github.event_name != 'issues' || " +
+      `(github.event.action == 'closed' && ${children}) || ` +
+      "(github.event.action == 'labeled' && github.event.sender.type != 'Bot' && " +
+      `(github.event.label.name == 'agent:implement-spec' || (github.event.label.name == 'agent:queued' && ${children})))`;
 
-    assert.match(yaml, /^on:\n {2}schedule:\n {4}- cron: '41 5,17 \* \* \*'\n {2}issues:\n {4}types: \[closed\]\n {2}workflow_dispatch:$/m);
+    assert.match(yaml, /^on:\n {2}schedule:\n {4}- cron: '41 5,17 \* \* \*'\n {2}issues:\n {4}types: \[closed, labeled\]\n {2}workflow_dispatch:$/m);
     // Twice a day: a daily cron could exceed the sweep's 24 h silence alarm on a late run.
-    assert.ok(read(".github/workflows/factory-queue.yml").includes(`    if: ${specChild}\n`), "claim runs only for a spec child's close");
+    assert.ok(yaml.includes(`    if: ${relevant}\n`), "claim runs only for a relevant issues event");
     assert.ok(
-      yaml.includes(`  group: \${{ (${specChild}) && 'factory-queue' || format('factory-skipped-{0}', github.run_id) }}\n  cancel-in-progress: false`),
-      "any other closed issue gets a group of its own run",
+      yaml.includes(`  group: \${{ (${relevant}) && 'factory-queue' || format('factory-skipped-{0}', github.run_id) }}\n  cancel-in-progress: false`),
+      "any other issues event gets a group of its own run",
     );
     const files = factoryWorkflows.map((path) => ({ path, text: read(path) }));
     assert.ok(scheduledWorkflows(files, ".github/workflows/factory-sweep.yml").includes(".github/workflows/factory-queue.yml"));
