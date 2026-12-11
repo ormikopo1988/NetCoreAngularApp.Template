@@ -215,6 +215,40 @@ describe("planQueue (spec §5 Decompose and queue)", () => {
     assert.equal(plan.issues[0]?.number, 40);
   });
 
+  test("spec §5 throttle: yields while an implement run holds an issue (one implement-type run at a time)", () => {
+    assert.deepEqual(planQueue([spec([child(1)])], RUN, 77), { issues: [], notes: ["waiting, an implement run holds #77"] });
+  });
+
+  test("spec §5 Implement loop cap: a child already built twice is parked for a human, and the next is built", () => {
+    const plan = planQueue([spec([child(1, [], { implementRuns: 2 }), child(2)])], RUN);
+
+    assert.deepEqual(plan.build, { spec: 12, child: 41, chain: 1 });
+    assert.deepEqual(plan.issues[0], {
+      number: 40,
+      actions: [
+        { kind: "removeLabel", label: "agent:queued" },
+        { kind: "addLabel", label: "needs-a-human" },
+        {
+          kind: "comment",
+          body: `<!-- factory:queue:cap -->\nFactory queue parked this issue: it already had 2 implement runs (the cap). A human takes it from here: ${RUN_URL}`,
+        },
+      ],
+    });
+  });
+
+  test("a failed child a human re-queued (agent:queued back on) is built again, its agent:blocked taken off", () => {
+    const requeued = { ...child(1), labels: ["spec:12", "agent:blocked", "agent:queued"] };
+
+    const plan = planQueue([spec([requeued])], RUN);
+
+    assert.deepEqual(plan.build, { spec: 12, child: 40, chain: 1 });
+    assert.deepEqual(plan.issues[1]?.actions.slice(0, 3), [
+      { kind: "removeLabel", label: "agent:queued" },
+      { kind: "removeLabel", label: "agent:blocked" },
+      { kind: "addLabel", label: "agent:in-progress" },
+    ]);
+  });
+
   test("one build per run: the oldest spec with a frontier wins, later specs wait", () => {
     const second = spec([{ ...child(1), number: 60, body: header(1, []).replace("#12", "#50") }], {}, 50);
 

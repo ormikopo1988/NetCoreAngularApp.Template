@@ -2,7 +2,7 @@
 // scripts/factory/queue-step.ts reads GitHub and carries these out; the build itself is an implement run
 // (implement-step.ts) on the child the queue claimed.
 
-import { BLOCKED, gate, IN_PROGRESS, marker, NEEDS_A_HUMAN, trigger, type Action, type Edit, type IssueSnapshot } from "./decisions.ts";
+import { BLOCKED, gate, IN_PROGRESS, LOOP_CAPS, marker, NEEDS_A_HUMAN, trigger, type Action, type Edit, type IssueSnapshot } from "./decisions.ts";
 import { QUEUED } from "./decompose.ts";
 
 /** Spec §5 loop cap: builds per spec, counted by its `chain:<n>` label; then the trigger comes off. */
@@ -51,6 +51,8 @@ export interface ChildFacts {
   body: string;
   /** For an open queued child: when and by whom agent:queued was last applied, and every edit of its text. */
   history?: Pick<IssueSnapshot, "labeledAt" | "labeledBy" | "edits">;
+  /** For an open queued child: the App's `<!-- factory:implement -->` claim comments on it (implement's loop cap). */
+  implementRuns?: number;
 }
 
 /** An open spec carrying agent:implement-spec; the snapshot's label event is that trigger's. */
@@ -83,7 +85,13 @@ export interface QueuePlan {
  * Spec §5 Decompose and queue: one build per run. Specs oldest first; each either waits, ends (cap, drained, done,
  * refused) or yields the build, and the first build stops the walk: later specs wait for the next run.
  */
-export function planQueue(specs: readonly SpecFacts[], run: QueueRun): QueuePlan {
+export function planQueue(specs: readonly SpecFacts[], run: QueueRun, implementRunning?: number): QueuePlan {
+  // Spec §5 throttle: one implement-type run at a time repository-wide. The queue's concurrency group cannot be
+  // implement's (GitHub keeps one pending run per group: a cron run would replace a pending labelled one), so it
+  // yields here instead and the next cron or dispatch tries again.
+  if (implementRunning !== undefined) {
+    return { issues: [], notes: [`waiting, an implement run holds #${implementRunning}`] };
+  }
   const sorted = [...specs].sort((a, b) => a.number - b.number);
   return sorted.reduce<QueuePlan>(
     (plan, spec) => {
@@ -189,12 +197,27 @@ function planSpec(spec: SpecFacts, run: QueueRun): SpecDecision {
   return planFrontier(spec, children, chainOf(spec.snapshot.labels), run);
 }
 
+/** Takes a child off the queue for a human: agent:queued off, needs-a-human on, and why. */
+function park(child: Child, kind: "refused" | "cap", why: string, run: QueueRun): QueuePlan["issues"][number] {
+  return {
+    number: child.number,
+    actions: [
+      { kind: "removeLabel", label: QUEUED },
+      { kind: "addLabel", label: NEEDS_A_HUMAN },
+      { kind: "comment", body: `${queueMarker(kind)}\nFactory queue parked this issue: ${why} ${run.runUrl}` },
+    ],
+  };
+}
+
 /** Dependencies still open; a number that is not one of the spec's children counts as open (never built). */
 const openDependencies = (child: Child, children: readonly Child[]): number[] =>
   child.header.dependsOn.filter((d) => children.find((c) => c.number === d)?.open !== false);
 
-const queued = (c: ChildFacts): boolean =>
-  c.labels.includes(QUEUED) && !c.labels.includes(BLOCKED) && !c.labels.includes(NEEDS_A_HUMAN) && !c.labels.includes(IN_PROGRESS);
+/**
+ * On the queue. agent:queued wins over agent:blocked and needs-a-human: the queue takes it off when it claims or
+ * parks a child, so a child carrying both was re-queued by a human after it failed or was parked.
+ */
+const queued = (c: ChildFacts): boolean => c.labels.includes(QUEUED) && !c.labels.includes(IN_PROGRESS);
 
 /**
  * The frontier: open queued children whose dependencies are all closed, by position. The first one trusted is
@@ -205,6 +228,12 @@ function planFrontier(spec: SpecFacts, children: readonly Child[], chain: number
   const parked: Child[] = [];
   const issues: QueuePlan["issues"] = [];
   for (const child of frontier) {
+    const runs = child.implementRuns ?? 0;
+    if (runs >= LOOP_CAPS.implement) {
+      parked.push(child);
+      issues.push(park(child, "cap", `it already had ${runs} implement runs (the cap). A human takes it from here:`, run));
+      continue;
+    }
     const problem = distrust(child.history, QUEUED, run, true);
     if (problem === undefined && chain >= CHAIN_CAP) {
       // Spec §5 loop cap: a build is due and the spec already had CHAIN_CAP of them. Checked only when one is due,
@@ -235,6 +264,8 @@ function planFrontier(spec: SpecFacts, children: readonly Child[], chain: number
             number: child.number,
             actions: [
               { kind: "removeLabel", label: QUEUED },
+              // A re-queued child: the queue's claim clears what its failure or parking left.
+              ...[BLOCKED, NEEDS_A_HUMAN].filter((l) => child.labels.includes(l)).map((label) => ({ kind: "removeLabel", label }) as const),
               { kind: "addLabel", label: IN_PROGRESS },
               {
                 kind: "comment",
@@ -246,17 +277,7 @@ function planFrontier(spec: SpecFacts, children: readonly Child[], chain: number
       };
     }
     parked.push(child);
-    issues.push({
-      number: child.number,
-      actions: [
-        { kind: "removeLabel", label: QUEUED },
-        { kind: "addLabel", label: NEEDS_A_HUMAN },
-        {
-          kind: "comment",
-          body: `${queueMarker("refused")}\nFactory queue parked this issue: ${problem}. A trusted person reads it and re-applies ${QUEUED}: ${run.runUrl}`,
-        },
-      ],
-    });
+    issues.push(park(child, "refused", `${problem}. A trusted person reads it and re-applies ${QUEUED}:`, run));
   }
   // As this run leaves them: the parked ones now wait for a human.
   const now = children.map((c) => (parked.includes(c) ? { ...c, labels: [...c.labels.filter((l) => l !== QUEUED), NEEDS_A_HUMAN] } : c));
@@ -266,7 +287,7 @@ function planFrontier(spec: SpecFacts, children: readonly Child[], chain: number
     return { issues, note: `waiting, ${list} built and not merged` };
   }
   const state = (c: Child): string => {
-    const label = [BLOCKED, NEEDS_A_HUMAN].find((l) => c.labels.includes(l));
+    const label = c.labels.includes(QUEUED) ? undefined : [BLOCKED, NEEDS_A_HUMAN].find((l) => c.labels.includes(l));
     const waits = openDependencies(c, now).map((d) => `#${d}`);
     return label ?? `${QUEUED}${waits.length === 0 ? "" : `, waits on ${waits.join(", ")}`}`;
   };

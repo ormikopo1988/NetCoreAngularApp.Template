@@ -239,6 +239,7 @@ describe("factory workflows", () => {
     assert.match(yaml, /^ {10}prompt-file: scripts\/factory\/prompts\/implement\.md$/m);
     assert.match(yaml, /^ {10}schema-file: scripts\/factory\/schemas\/implement\.schema\.json$/m);
     assert.match(yaml, /^ {6}ISSUE_NUMBER: \$\{\{ needs\.claim\.outputs\.issue \}\}$/m);
+    assert.match(yaml, /^ {10}RETRY_LABEL: agent:queued$/m, "a failed child is retried through the queue");
     assert.doesNotMatch(yaml, /commit-required/);
   });
 

@@ -10,7 +10,7 @@
 //   node scripts/factory/implement-step.ts pr       opens the draft PR (Closes #n), output pr-number, then hands it to
 //                                                   review (label agent:review). Needs GH_TOKEN, ANSWER_FILE, BRANCH, ISSUE_TITLE
 //   node scripts/factory/implement-step.ts release  release the claim. Needs GH_TOKEN, BOT_LOGIN, AGENT_RESULT, JOB_STATUS; reads
-//                                                   ANSWER_FILE and PR_NUMBER when set
+//                                                   ANSWER_FILE, PR_NUMBER and RETRY_LABEL when set
 //
 // The sender check runs before these: scripts/factory/guard.ts sender. Issue number, base and branch come from the
 // event and the run id (spec §6 item 7), never from agent files. The queue (factory-queue.yml) runs inputs, answer,
@@ -121,10 +121,16 @@ async function release(): Promise<void> {
   // Never throws: a missing or malformed answer must not stop the claim coming off.
   const parsed = answerFile !== "" && existsSync(answerFile) ? parseImplementAnswer(parseJson(readFileSync(answerFile, "utf8"))) : undefined;
   const prNumber = Number(process.env["PR_NUMBER"] ?? "");
-  const actions = planImplementRelease(status, currentRun(), {
-    ...(parsed?.ok === true ? { answer: parsed.answer } : {}),
-    ...(Number.isInteger(prNumber) && prNumber > 0 ? { prNumber } : {}),
-  });
+  // The queue sets RETRY_LABEL (agent:queued), so a failed child is retried through the queue and counted.
+  const actions = planImplementRelease(
+    status,
+    currentRun(),
+    {
+      ...(parsed?.ok === true ? { answer: parsed.answer } : {}),
+      ...(Number.isInteger(prNumber) && prNumber > 0 ? { prNumber } : {}),
+    },
+    optional("RETRY_LABEL") ?? trigger("implement"),
+  );
   const answer = parsed?.ok === true ? parsed.answer.status : "none";
   summary(`release: job ${status}, answer ${answer}`);
   await applyActions(client(), issueNumber, actions);

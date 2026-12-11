@@ -291,8 +291,11 @@ function earlierRuns(issue: IssueSnapshot, run: Run): number {
   return issue.comments.filter((c) => c.author === run.botLogin && c.body.includes(runStarted)).length;
 }
 
-/** Spec §5: release the claim whatever happened; the workflow runs this in an always() step. */
-export function planRelease(status: JobStatus, run: Run): Action[] {
+/**
+ * Spec §5: release the claim whatever happened; the workflow runs this in an always() step. `retry` is the label a
+ * human re-applies to retry: the task's trigger, or agent:queued for a child the queue built.
+ */
+export function planRelease(status: JobStatus, run: Run, retry: string = trigger(run.task)): Action[] {
   const release: Action = { kind: "removeLabel", label: IN_PROGRESS };
   if (status === "success") {
     return [release];
@@ -302,7 +305,7 @@ export function planRelease(status: JobStatus, run: Run): Action[] {
     { kind: "addLabel", label: BLOCKED },
     {
       kind: "comment",
-      body: `${marker(run.task, "blocked")}\nFactory ${run.task} run ended: ${status}. See ${run.runUrl}; re-apply ${trigger(run.task)} to retry.`,
+      body: `${marker(run.task, "blocked")}\nFactory ${run.task} run ended: ${status}. See ${run.runUrl}; re-apply ${retry} to retry.`,
     },
   ];
 }

@@ -268,6 +268,7 @@ jobs:
           JOB_STATUS: ${{ job.status }}
           ANSWER_FILE: ${{ runner.temp }}/factory-out/output.json
           PR_NUMBER: ${{ steps.pr.outputs.pr-number }}
+          RETRY_LABEL: agent:queued
         run: node scripts/factory/implement-step.ts release
 
   # Spec §5 outputs: dispatches itself while work remains. Only after a build (a run that built nothing ends the
