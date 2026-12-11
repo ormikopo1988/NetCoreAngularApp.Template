@@ -9,3 +9,7 @@ Terms the software factory uses.
 **Frontier**: the open queued children whose dependencies are all closed. See [factory queue](docs/factory-workflows.md#factory-queueyml----factory-queue).
 
 **Chain counter**: the spec's `chain:<n>` label, one per build, capped at 12. See [factory queue](docs/factory-workflows.md#factory-queueyml----factory-queue).
+
+**Retro**: one run per merged factory PR (every PR in month 1, then 1 in 5) that proposes changes to `docs/standards.md` or `AGENTS.md` from what the PR's run and review went through. See [factory retro](docs/factory-retro.md#factory-retroyml----factory-retro).
+
+**Retro PR**: the draft PR a retro opens, labelled `factory:retro` and handed to review; a retro PR never gets a retro of its own. See [factory retro](docs/factory-retro.md#factory-retroyml----factory-retro).
