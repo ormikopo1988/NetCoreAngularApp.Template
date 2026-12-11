@@ -170,6 +170,7 @@ describe("planRetroRelease (spec §5 Retro: a result comment on the source PR, n
 
     assert.equal(action?.kind, "comment");
     assert.match(action?.kind === "comment" ? action.body : "", /^<!-- factory:retro:blocked -->\nFactory retro run ended: failure\. .*Re-run the failed jobs/s);
+    assert.match(action?.kind === "comment" ? action.body : "", /reuses that run's workflow file/, "a re-run cannot pick up a workflow fix");
   });
 
   test("a failure after the retro PR opened: points at it, to start its review by hand", () => {

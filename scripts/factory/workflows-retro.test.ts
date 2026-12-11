@@ -49,6 +49,13 @@ describe("factory-retro.yml (spec §5 Retro)", () => {
     assert.match(claim, /node scripts\/factory\/retro-step\.ts claim/);
   });
 
+  test("the claim job's token can comment on the PR: a PR comment needs pull-requests write, not issues write (#40 proof run)", () => {
+    const claimJob = yaml.slice(yaml.indexOf("\n  claim:\n"), yaml.indexOf("\n  agent:\n"));
+    const token = claimJob.slice(claimJob.indexOf("- name: Mint App token"));
+
+    assert.match(token, /permission-pull-requests: write\n/);
+  });
+
   test("transcripts of the build and review runs the code named go in with the input files", () => {
     const download = step("Download transcripts");
 
