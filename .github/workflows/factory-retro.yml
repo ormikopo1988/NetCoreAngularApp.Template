@@ -20,14 +20,15 @@ on:
 permissions: {}
 
 # One retro at a time repository-wide, never cancelled (spec §5 "No double work"), held across all three jobs. Any
-# other close gets a group of its own run, so it never queues behind or replaces a real one.
+# other close (another bot's PR too) gets a group of its own run, so it never queues behind or replaces a real one.
+# The author is compared as text: an unset FACTORY_APP_BOT_ID matches nothing.
 concurrency:
-  group: ${{ (github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type == 'Bot' && !contains(github.event.pull_request.labels.*.name, 'factory:retro')) && 'factory-retro' || format('factory-skipped-{0}', github.run_id) }}
+  group: ${{ (github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository && format('{0}', github.event.pull_request.user.id) == vars.FACTORY_APP_BOT_ID && !contains(github.event.pull_request.labels.*.name, 'factory:retro')) && 'factory-retro' || format('factory-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
   claim:
-    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type == 'Bot' && !contains(github.event.pull_request.labels.*.name, 'factory:retro')
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository && format('{0}', github.event.pull_request.user.id) == vars.FACTORY_APP_BOT_ID && !contains(github.event.pull_request.labels.*.name, 'factory:retro')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -233,6 +234,7 @@ jobs:
       # Spec §5 Retro: standards and steering only (scope), and no protected path (spec §6 item 8). A new branch per
       # run, never forced.
       - name: Push branch
+        id: push
         if: needs.agent.result == 'success' && steps.answer.outputs.status == 'proposed'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -248,6 +250,7 @@ jobs:
           echo "::add-mask::$auth"
           $git -c core.hooksPath=/dev/null -c "http.$GITHUB_SERVER_URL/.extraheader=AUTHORIZATION: basic $auth" \
             push "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$HEAD_SHA:refs/heads/$BRANCH"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
           $git log --oneline "$START_SHA..$HEAD_SHA" >> "$GITHUB_STEP_SUMMARY"
 
       # Draft PR by the App, labelled factory:retro, then the hand-off label (never `|| true`).
@@ -269,4 +272,5 @@ jobs:
           JOB_STATUS: ${{ job.status }}
           ANSWER_FILE: ${{ runner.temp }}/factory-out/output.json
           PR_NUMBER: ${{ steps.pr.outputs.pr-number }}
+          PUSHED_BRANCH: ${{ steps.push.outputs.branch }}
         run: node scripts/factory/retro-step.ts release

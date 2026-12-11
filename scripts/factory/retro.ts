@@ -77,13 +77,17 @@ export function planRetroClaim(pr: MergedPullRequest, comments: readonly { autho
   if (pr.mergedById === null || !gate(pr.mergedById, run.trustedIds).go) {
     return skip(`#${pr.number} was merged by ${pr.mergedById === null ? "an unknown user" : `user ${pr.mergedById}`}, who is not in FACTORY_TRUSTED_IDS`);
   }
-  if (comments.some((c) => c.author === run.botLogin && c.body.includes(marker("retro")))) {
+  // This run's own claim (a re-run of its failed jobs) is not an earlier retro: it claims again, writing nothing.
+  const claimBody = `${marker("retro")}\nFactory retro run claimed this merged pull request: ${run.runUrl}`;
+  const retros = comments.filter((c) => c.author === run.botLogin && c.body.includes(marker("retro")));
+  const own = retros.some((c) => c.body.trim() === claimBody);
+  if (retros.some((c) => c.body.trim() !== claimBody)) {
     return skip(`#${pr.number} already had its retro (loop cap ${LOOP_CAPS.retro})`);
   }
   return {
     outcome: "claim",
-    reason: "retro 1 of 1",
-    actions: [{ kind: "comment", body: `${marker("retro")}\nFactory retro run claimed this merged pull request: ${run.runUrl}` }],
+    reason: own ? "retro 1 of 1, re-run of this run" : "retro 1 of 1",
+    actions: own ? [] : [{ kind: "comment", body: claimBody }],
   };
 }
 
@@ -146,21 +150,28 @@ export function retroPullRequest(source: number, summary: string, base: string, 
 export interface RetroOutcome {
   answer?: RetroAnswer;
   prNumber?: number;
+  /** The branch the run pushed, when it did: a re-run's push (never forced) is refused while it exists. */
+  pushedBranch?: string;
 }
 
 /**
  * Spec §5 Retro: the run's result as one comment on the source PR; no label moves there. A failure cannot be retried
- * by a label (the retro's trigger is the merge, and its claim comment already counts the one retro), so the comment
- * says to re-run the failed jobs, which keeps the claim job's outputs.
+ * by a label (the retro's trigger is the merge), so the comment says to re-run the failed jobs: the claim then sees its
+ * own run's comment and claims again (planRetroClaim).
  */
 export function planRetroRelease(status: JobStatus, runUrl: string, outcome: RetroOutcome): Action[] {
   const comment = (kind: "done" | "blocked", text: string): Action[] => [{ kind: "comment", body: `${marker("retro", kind)}\n${text}` }];
   if (status !== "success") {
-    const pr = outcome.prNumber === undefined ? "" : ` after opening #${outcome.prNumber}. Apply ${trigger("review")} to #${outcome.prNumber} to start its review`;
-    return comment(
-      "blocked",
-      `Factory retro run ended: ${status}${pr}. See ${runUrl}. A merged PR gets one retro: Re-run the failed jobs of that run to retry.`,
-    );
+    const ended = `Factory retro run ended: ${status}`;
+    if (outcome.prNumber !== undefined) {
+      const pr = `#${outcome.prNumber}`;
+      return comment("blocked", `${ended} after opening ${pr}. Apply ${trigger("review")} to ${pr} to start its review. See ${runUrl}.`);
+    }
+    const retry =
+      outcome.pushedBranch === undefined
+        ? "Re-run the failed jobs of that run to retry"
+        : `It pushed ${outcome.pushedBranch} but opened no PR. Delete that branch, then re-run the failed jobs of that run to retry`;
+    return comment("blocked", `${ended}. See ${runUrl}. A merged PR gets one retro: ${retry}.`);
   }
   if (outcome.answer?.status === "proposed" && outcome.prNumber !== undefined) {
     return comment("done", `Factory retro proposed #${outcome.prNumber} and handed it to review: ${runUrl}`);

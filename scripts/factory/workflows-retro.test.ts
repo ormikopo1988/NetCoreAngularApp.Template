@@ -17,13 +17,18 @@ function step(name: string): string {
   return end === -1 ? rest : rest.slice(0, end);
 }
 
-/** A merged PR the App wrote in this repository, not a retro PR: the only closes that start a run. */
+/**
+ * A merged PR the App wrote in this repository, not a retro PR: the only closes that start a run. The author is
+ * compared as text: an unset FACTORY_APP_BOT_ID matches nothing (fromJSON would fail the run), and another bot's
+ * PR (Dependabot) never takes the group's one pending place from a factory retro.
+ */
 const RELEVANT =
   "github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository && " +
-  "github.event.pull_request.user.type == 'Bot' && !contains(github.event.pull_request.labels.*.name, 'factory:retro')";
+  "format('{0}', github.event.pull_request.user.id) == vars.FACTORY_APP_BOT_ID && " +
+  "!contains(github.event.pull_request.labels.*.name, 'factory:retro')";
 
 describe("factory-retro.yml (spec §5 Retro)", () => {
-  test("starts on a closed PR; only a merged in-repo bot PR without factory:retro runs, the rest skip in a group of their own", () => {
+  test("starts on a closed PR; only a merged in-repo App PR without factory:retro runs, the rest skip in a group of their own", () => {
     assert.match(yaml, /^on:\n {2}pull_request:\n {4}types: \[closed\]\n/m);
     assert.ok(yaml.includes(`\n    if: ${RELEVANT}\n`), "the claim job's if");
     assert.ok(
@@ -76,6 +81,11 @@ describe("factory-retro.yml (spec §5 Retro)", () => {
 
     assert.match(release, /if: always\(\)\n/);
     assert.match(release, /PR_NUMBER: \$\{\{ steps\.pr\.outputs\.pr-number \}\}/);
+    // Set by the push step only after the push: a re-run must delete the branch first (the push is never forced).
+    assert.match(release, /PUSHED_BRANCH: \$\{\{ steps\.push\.outputs\.branch \}\}/);
+    const push = step("Push branch");
+    assert.match(push, /id: push\n/);
+    assert.match(push, /\n {10}echo "branch=\$BRANCH" >> "\$GITHUB_OUTPUT"\n/);
     assert.match(release, /node scripts\/factory\/retro-step\.ts release/);
   });
 });

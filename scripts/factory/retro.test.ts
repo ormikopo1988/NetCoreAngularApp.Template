@@ -75,6 +75,20 @@ describe("planRetroClaim (spec §5 Retro trigger, loop cap)", () => {
     assert.equal(planRetroClaim(merged(), [claimed], run).outcome, "skip");
     assert.equal(planRetroClaim(merged(), [forged, result], run).outcome, "claim");
   });
+
+  test("a re-run of this run's failed jobs claims again, without a second comment: its own claim is not an earlier retro", () => {
+    const own = { author: BOT, body: `<!-- factory:retro -->\nFactory retro run claimed this merged pull request: ${RUN_URL}` };
+    const decision = planRetroClaim(merged(), [own], run);
+
+    assert.equal(decision.outcome, "claim");
+    assert.deepEqual(decision.actions, []);
+  });
+
+  test("a run whose id begins another run's id is still another run", () => {
+    const longer = { author: BOT, body: `<!-- factory:retro -->\nFactory retro run claimed this merged pull request: ${RUN_URL}7` };
+
+    assert.equal(planRetroClaim(merged(), [longer], run).outcome, "skip");
+  });
 });
 
 describe("outOfScope (spec §5 Retro outputs: standards and steering only)", () => {
@@ -162,6 +176,12 @@ describe("planRetroRelease (spec §5 Retro: a result comment on the source PR, n
     const [action] = planRetroRelease("cancelled", RUN_URL, { answer: { status: "proposed", summary: "s" }, prNumber: 140 });
 
     assert.match(action?.kind === "comment" ? action.body : "", /after opening #140\. Apply agent:review to #140/);
+  });
+
+  test("a failure after the push and before the PR: the branch must go before a re-run, whose push is never forced", () => {
+    const [action] = planRetroRelease("failure", RUN_URL, { answer: { status: "proposed", summary: "s" }, pushedBranch: "agent/retro-90-42" });
+
+    assert.match(action?.kind === "comment" ? action.body : "", /pushed agent\/retro-90-42 but opened no PR\. Delete that branch, then re-run the failed jobs/);
   });
 });
 

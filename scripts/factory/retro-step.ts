@@ -14,7 +14,7 @@
 //   node scripts/factory/retro-step.ts pr        opens the draft retro PR, output pr-number, labels it factory:retro, then
 //                                                hands it to review (agent:review). Needs GH_TOKEN, ANSWER_FILE, BRANCH
 //   node scripts/factory/retro-step.ts release   the result as a comment on the source PR. Needs GH_TOKEN, AGENT_RESULT,
-//                                                JOB_STATUS; reads ANSWER_FILE and PR_NUMBER when set
+//                                                JOB_STATUS; reads ANSWER_FILE, PR_NUMBER and PUSHED_BRANCH when set
 //
 // The sender check runs before these: scripts/factory/guard.ts sender (the sender of a merge is the person who
 // merged). The PR number comes from the event; the rest from the API (spec §6 item 7), never from agent files.
@@ -166,9 +166,11 @@ async function release(): Promise<void> {
   // Never throws on a missing or malformed answer: the result comment still goes on the source PR.
   const parsed = answerFile !== "" && existsSync(answerFile) ? parseRetroAnswer(parseJson(readFileSync(answerFile, "utf8"))) : undefined;
   const retroPr = Number(process.env["PR_NUMBER"] ?? "");
+  const pushedBranch = process.env["PUSHED_BRANCH"] ?? "";
   const actions = planRetroRelease(status, runUrl(), {
     ...(parsed?.ok === true ? { answer: parsed.answer } : {}),
     ...(Number.isInteger(retroPr) && retroPr > 0 ? { prNumber: retroPr } : {}),
+    ...(pushedBranch === "" ? {} : { pushedBranch }),
   });
   summary(`release: job ${status}, answer ${parsed?.ok === true ? parsed.answer.status : "none"}`);
   await applyActions(client(), prNumber, actions);

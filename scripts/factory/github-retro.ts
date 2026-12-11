@@ -59,16 +59,17 @@ export async function readReviews(gh: GitHubClient, number: number, page = 1): P
   return batch.length < 100 ? reviews : [...reviews, ...(await readReviews(gh, number, page + 1))];
 }
 
-/** The PR's commits (GitHub lists up to 250): who made each, and its first line. */
-export async function readPullCommits(gh: GitHubClient, number: number): Promise<{ sha: string; author: string; subject: string }[]> {
-  const commits = await getJson<{ sha: string; author: { login: string } | null; commit: { message: string; author: { name: string } | null } }[]>(
+/** The PR's commits (GitHub lists 250 at most), 100 per page, every page: who made each, and its first line. */
+export async function readPullCommits(gh: GitHubClient, number: number, page = 1): Promise<{ sha: string; author: string; subject: string }[]> {
+  const batch = await getJson<{ sha: string; author: { login: string } | null; commit: { message: string; author: { name: string } | null } }[]>(
     gh,
-    `/pulls/${number}/commits?per_page=100`,
+    `/pulls/${number}/commits?per_page=100&page=${page}`,
     `read commits of #${number}`,
   );
-  return commits.map((c) => ({
+  const commits = batch.map((c) => ({
     sha: c.sha.slice(0, 7),
     author: c.author?.login ?? c.commit.author?.name ?? "unknown",
     subject: c.commit.message.split("\n")[0] ?? "",
   }));
+  return batch.length < 100 ? commits : [...commits, ...(await readPullCommits(gh, number, page + 1))];
 }
