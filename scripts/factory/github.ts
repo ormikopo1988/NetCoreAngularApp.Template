@@ -20,7 +20,7 @@ export interface GitHubClient {
   token: string;
 }
 
-async function request(gh: GitHubClient, method: string, path: string, body?: unknown): Promise<Response> {
+export async function request(gh: GitHubClient, method: string, path: string, body?: unknown): Promise<Response> {
   const init: RequestInit = {
     method,
     headers: {
@@ -36,14 +36,14 @@ async function request(gh: GitHubClient, method: string, path: string, body?: un
   return fetch(`${gh.apiUrl}/repos/${gh.repo}${path}`, init);
 }
 
-async function ensureOk(response: Response, what: string): Promise<Response> {
+export async function ensureOk(response: Response, what: string): Promise<Response> {
   if (!response.ok) {
     throw new Error(`${what}: HTTP ${response.status} ${await response.text()}`);
   }
   return response;
 }
 
-async function getJson<T>(gh: GitHubClient, path: string, what: string): Promise<T> {
+export async function getJson<T>(gh: GitHubClient, path: string, what: string): Promise<T> {
   const response = await ensureOk(await request(gh, "GET", path), what);
   return (await response.json()) as T;
 }
@@ -408,9 +408,9 @@ export async function lastScheduledRunAt(gh: GitHubClient, path: string): Promis
   return result.workflow_runs[0]?.created_at;
 }
 
-/** Opens an issue with one label and returns its number. */
-export async function createIssue(gh: GitHubClient, title: string, body: string, label: string): Promise<number> {
-  const response = await ensureOk(await request(gh, "POST", "/issues", { title, body, labels: [label] }), `open issue ${title}`);
+/** Opens an issue with its labels (GitHub creates a label that does not exist yet) and returns its number. */
+export async function createIssue(gh: GitHubClient, title: string, body: string, labels: readonly string[]): Promise<number> {
+  const response = await ensureOk(await request(gh, "POST", "/issues", { title, body, labels }), `open issue ${title}`);
   return ((await response.json()) as { number: number }).number;
 }
 

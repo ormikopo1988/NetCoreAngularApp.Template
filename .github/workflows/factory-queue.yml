@@ -1,0 +1,294 @@
+name: Factory queue
+
+# Spec §5 "Decompose and queue", §7 step 23 (docs/factory/spec.md): a cron and a dispatch that do nothing unless an
+# open spec carries agent:implement-spec. Each run reads every such spec and its spec:<n> children (filed by
+# factory-decompose.yml), and builds at most one: the lowest-position child on agent:queued whose dependencies are all
+# closed. The build is an implement run (implement-step.ts, prompt implement.md) on that child: draft PR by the App,
+# handed to review. chain:<n> on the spec counts the builds; at chain:12, or when nothing is left to build without a
+# human (a failed child parked on agent:blocked), the trigger comes off and needs-a-human goes on; when every child is
+# closed the trigger comes off. A last job dispatches the queue again after a build, so independent children follow
+# without waiting for the cron. Decisions: scripts/factory/queue.ts and implement.ts (check `factory`).
+#
+# Three jobs as implement (spec §6 item 6, #88), plus `next`: `claim` (App token, no agent) picks and claims the child
+# and writes the input files; `agent` (no App token) runs the agent and hands over only a git bundle of its commits
+# and output.json; `publish` (App token, a fresh runner) verifies the bundle, guards, pushes, opens the PR and
+# releases the child; `next` dispatches this workflow.
+#
+# Runs from the default branch on schedule. The sweep (factory-sweep.yml) watches this cron: keep `schedule:` in
+# block style (sweep.ts scheduledWorkflows).
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+# One queue run at a time repository-wide, never cancelled (spec §5 "No double work"), held across all four jobs: the
+# dispatch from `next` waits for this run to end.
+concurrency:
+  group: factory-queue
+  cancel-in-progress: false
+
+jobs:
+  claim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      claimed: ${{ steps.claim.outputs.claimed }}
+      issue: ${{ steps.claim.outputs.issue }}
+      start-sha: ${{ steps.inputs.outputs.start-sha }}
+      branch: ${{ steps.inputs.outputs.branch }}
+      title: ${{ steps.inputs.outputs.title }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      # Spec §6 items 1 and 10: a schedule run goes (no sender); a dispatch needs a trusted sender, or the App's bot
+      # (this workflow's own `next` job and decompose's hand-off). Before any token exists.
+      - name: Gate (trusted sender)
+        id: gate
+        env:
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          FACTORY_APP_BOT_ID: ${{ vars.FACTORY_APP_BOT_ID }}
+        run: node scripts/factory/guard.ts sender
+
+      # Labels and comments (issues), the draft PR (pull requests), the branch push (contents).
+      - name: Mint App token
+        id: app-token
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      # Spec §6 item 2: each spec's agent:implement-spec label must come from a trusted person, and no outsider may
+      # have edited it after; each child's agent:queued from the App or a trusted person, likewise.
+      - name: Claim
+        id: claim
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          FACTORY_APP_BOT_ID: ${{ vars.FACTORY_APP_BOT_ID }}
+        run: node scripts/factory/queue-step.ts claim
+
+      - name: Input files
+        id: inputs
+        if: steps.claim.outputs.claimed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          ISSUE_NUMBER: ${{ steps.claim.outputs.issue }}
+        run: GIT_BIN="$(command -v git)" node scripts/factory/implement-step.ts inputs
+
+      - name: Upload input files
+        if: steps.claim.outputs.claimed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-inputs
+          path: ${{ runner.temp }}/factory-input
+          retention-days: 14
+          if-no-files-found: error
+
+  # No App token here (spec §6 item 6): only the model token, inside the agent step.
+  agent:
+    needs: claim
+    if: needs.claim.outputs.claimed == 'true'
+    runs-on: ubuntu-latest
+    # Spec §3: agent jobs 60 min until a real run is timed.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      # The commit the claim job started from; full history: the checks the agent runs (secrets) diff against
+      # origin/main.
+      - name: Checkout start commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.claim.outputs.start-sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Switch to the run's branch
+        env:
+          BRANCH: ${{ needs.claim.outputs.branch }}
+        run: git switch --create "$BRANCH"
+
+      - name: Download input files
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-inputs
+          path: ${{ runner.temp }}/factory-input
+
+      - name: Agent step
+        id: agent
+        uses: ./.github/actions/agent-step
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt-file: scripts/factory/prompts/implement.md
+          schema-file: scripts/factory/schemas/implement.schema.json
+          input-dir: ${{ runner.temp }}/factory-input
+          transcript-name: queue-${{ needs.claim.outputs.issue }}-${{ github.run_id }}
+
+      # All the publish job takes from this machine: the commits as a bundle (none: no file) and the answer.
+      - name: Bundle commits and answer
+        env:
+          START_SHA: ${{ needs.claim.outputs.start-sha }}
+          ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
+        run: |
+          out="$RUNNER_TEMP/factory-out"
+          mkdir -p "$out"
+          cp "$ANSWER_FILE" "$out/output.json"
+          if [ "$(git rev-parse HEAD)" != "$START_SHA" ]; then
+            git bundle create "$out/work.bundle" "$START_SHA..HEAD"
+          fi
+
+      - name: Upload agent output
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/factory-out
+          retention-days: 14
+          if-no-files-found: error
+
+  # A fresh runner the agent never touched: scripts, node and git come from here, not from the agent's tree.
+  publish:
+    needs: [claim, agent]
+    if: always() && needs.claim.outputs.claimed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      ISSUE_NUMBER: ${{ needs.claim.outputs.issue }}
+      BASE_BRANCH: ${{ github.event.repository.default_branch || github.ref_name }}
+    steps:
+      # always() on the steps the release needs: it runs after a failed or cancelled agent job too. The event's
+      # SHA when claim failed before reading start-sha.
+      - name: Checkout start commit
+        if: always()
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.claim.outputs.start-sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        if: always()
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      - name: Mint App token
+        id: app-token
+        if: always()
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Download agent output
+        if: needs.agent.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/factory-out
+
+      - name: Check answer
+        id: answer
+        if: needs.agent.result == 'success'
+        env:
+          ANSWER_FILE: ${{ runner.temp }}/factory-out/output.json
+        run: node scripts/factory/implement-step.ts answer
+
+      # Fetched into refs/factory/agent, never checked out; head = the commit to push.
+      - name: Verify bundle
+        id: bundle
+        if: needs.agent.result == 'success' && steps.answer.outputs.status == 'done'
+        env:
+          START_SHA: ${{ needs.claim.outputs.start-sha }}
+        run: GIT_BIN=/usr/bin/git node scripts/factory/guard.ts bundle "$RUNNER_TEMP/factory-out/work.bundle" "$START_SHA"
+
+      # Spec §6 item 8: the run's commits (start-sha..head) change no protected path. A new branch per run, never
+      # forced.
+      - name: Push branch
+        if: needs.agent.result == 'success' && steps.answer.outputs.status == 'done'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          START_SHA: ${{ needs.claim.outputs.start-sha }}
+          HEAD_SHA: ${{ steps.bundle.outputs.head }}
+          BRANCH: ${{ needs.claim.outputs.branch }}
+        # No credential stored in .git: the push URL and header are built here, hooks off.
+        run: |
+          git=/usr/bin/git
+          GIT_BIN="$git" node scripts/factory/guard.ts paths "$START_SHA" "$HEAD_SHA"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          $git -c core.hooksPath=/dev/null -c "http.$GITHUB_SERVER_URL/.extraheader=AUTHORIZATION: basic $auth" \
+            push "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$HEAD_SHA:refs/heads/$BRANCH"
+          $git log --oneline "$START_SHA..$HEAD_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      # Draft PR by the App, then the hand-off label (never `|| true`: a failed hand-off fails the run).
+      - name: Open draft PR and hand to review
+        id: pr
+        if: needs.agent.result == 'success' && steps.answer.outputs.status == 'done'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ANSWER_FILE: ${{ runner.temp }}/factory-out/output.json
+          BRANCH: ${{ needs.claim.outputs.branch }}
+          ISSUE_TITLE: ${{ needs.claim.outputs.title }}
+        run: node scripts/factory/implement-step.ts pr
+
+      # always(): releases the child after a failed or cancelled job too; a failed child stays on agent:blocked
+      # (parked) and the queue moves on.
+      - name: Release
+        if: always()
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          AGENT_RESULT: ${{ needs.agent.result }}
+          JOB_STATUS: ${{ job.status }}
+          ANSWER_FILE: ${{ runner.temp }}/factory-out/output.json
+          PR_NUMBER: ${{ steps.pr.outputs.pr-number }}
+        run: node scripts/factory/implement-step.ts release
+
+  # Spec §5 outputs: dispatches itself while work remains. Only after a build (a run that built nothing ends the
+  # chain), whatever its result; the dispatched run waits in the concurrency group for this one to end.
+  next:
+    needs: [claim, publish]
+    if: always() && needs.claim.outputs.claimed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Mint App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-actions: write
+
+      - name: Dispatch the queue
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch || github.ref_name }}
+        run: gh workflow run factory-queue.yml --repo "$GITHUB_REPOSITORY" --ref "$BASE_BRANCH"

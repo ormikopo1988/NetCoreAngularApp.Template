@@ -1,0 +1,220 @@
+name: Factory decompose
+
+# Spec §5 "Decompose and queue", §7 step 23 (docs/factory/spec.md): label agent:implement-spec on a spec issue. The
+# run checks the sender, claims the spec (agent:in-progress; the trigger stays on for the queue), and refuses when
+# spec:<n> children exist (a spec is split once). The agent reads the spec and answers with up to 12 children in build
+# order; the publish job checks the plan again and files every child (its first lines Part of, Position, Depends on,
+# Shape; labels spec:<n> and agent:queued) or none, lists them on the spec, and dispatches the queue
+# (factory-queue.yml). It releases the claim even on failure. Loop cap: 2 runs per spec, then needs-a-human.
+# Decisions: scripts/factory/decisions.ts and decompose.ts (check `factory`).
+#
+# Three jobs (spec §6 item 6, #88): `claim` (App token, no agent) writes the input files; `agent` (no App token)
+# runs the agent, which changes no code, and hands over only output.json; `publish` (App token, a fresh runner)
+# checks out the commit the agent started from, files the children and releases.
+#
+# `issues` events run this file and the scripts from the default branch.
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+# One decompose run at a time repository-wide, never cancelled (spec §5 "No double work"), held across all three
+# jobs. Any other label gets a group of its own run (ignore-groups).
+concurrency:
+  group: ${{ github.event.label.name == 'agent:implement-spec' && 'factory-decompose' || format('factory-skipped-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  claim:
+    if: github.event.label.name == 'agent:implement-spec'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      claimed: ${{ steps.claim.outputs.claimed }}
+      start-sha: ${{ steps.inputs.outputs.start-sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      # Spec §6 item 1: before any token exists, so a refused run writes nothing.
+      - name: Gate (trusted sender)
+        id: gate
+        env:
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+        run: node scripts/factory/guard.ts sender
+
+      # Labels and comments only here.
+      - name: Mint App token
+        id: app-token
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-issues: write
+
+      # Refuses an outsider edit after the label (spec §6 item 4) and a spec already split; at the loop cap hands the
+      # spec to a human.
+      - name: Claim
+        id: claim
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+        run: node scripts/factory/decompose-step.ts claim
+
+      - name: Input files
+        id: inputs
+        if: steps.claim.outputs.claimed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+        run: GIT_BIN="$(command -v git)" node scripts/factory/decompose-step.ts inputs
+
+      - name: Upload input files
+        if: steps.claim.outputs.claimed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-inputs
+          path: ${{ runner.temp }}/factory-input
+          retention-days: 14
+          if-no-files-found: error
+
+  # No App token here (spec §6 item 6): only the model token, inside the agent step.
+  agent:
+    needs: claim
+    if: needs.claim.outputs.claimed == 'true'
+    runs-on: ubuntu-latest
+    # Spec §3: agent jobs 60 min until a real run is timed.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      # The commit the claim job started from; full history: the checks the agent may run (secrets) diff against
+      # origin/main.
+      - name: Checkout start commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.claim.outputs.start-sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download input files
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-inputs
+          path: ${{ runner.temp }}/factory-input
+
+      # Decompose changes no code: no commit needed, and none is taken from this machine.
+      - name: Agent step
+        id: agent
+        uses: ./.github/actions/agent-step
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt-file: scripts/factory/prompts/decompose.md
+          schema-file: scripts/factory/schemas/decompose.schema.json
+          input-dir: ${{ runner.temp }}/factory-input
+          transcript-name: decompose-${{ github.event.issue.number }}-${{ github.run_id }}
+          commit-required: 'false'
+
+      # All the publish job takes from this machine: the plan, as data (spec §6 item 7), in an artifact (no job
+      # output size cap, spec §8).
+      - name: Copy answer
+        env:
+          ANSWER_FILE: ${{ steps.agent.outputs.answer-file }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/factory-out"
+          cp "$ANSWER_FILE" "$RUNNER_TEMP/factory-out/output.json"
+
+      - name: Upload agent output
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/factory-out
+          retention-days: 14
+          if-no-files-found: error
+
+  # A fresh runner the agent never touched: scripts and node come from here, not from the agent's tree.
+  publish:
+    needs: [claim, agent]
+    if: always() && needs.claim.outputs.claimed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      # always() on the steps the release needs: it runs after a failed or cancelled agent job too. The event's
+      # SHA when claim failed before reading start-sha.
+      - name: Checkout start commit
+        if: always()
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.claim.outputs.start-sha || github.sha }}
+          persist-credentials: false
+
+      - name: Setup Node
+        if: always()
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+
+      # Issues (file the children, labels, comments) and actions (dispatch the queue).
+      - name: Mint App token
+        id: app-token
+        if: always()
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-issues: write
+          permission-actions: write
+
+      - name: Download agent output
+        if: needs.agent.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/factory-out
+
+      # Plan, validate, file: every child or none.
+      - name: File children
+        id: apply
+        if: needs.agent.result == 'success'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          ANSWER_FILE: ${{ runner.temp }}/factory-out/output.json
+        run: node scripts/factory/decompose-step.ts apply
+
+      # The queue builds the first frontier child now rather than at its next cron; its gate lets the App's bot
+      # dispatch it (FACTORY_APP_BOT_ID).
+      - name: Start the queue
+        if: steps.apply.outputs.split == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run factory-queue.yml --repo "$GITHUB_REPOSITORY" --ref "$BASE_BRANCH"
+
+      # always(): releases after a failed or cancelled job too; AGENT_RESULT so a failed agent job reads as failed.
+      - name: Release
+        if: always()
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+          FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          AGENT_RESULT: ${{ needs.agent.result }}
+          JOB_STATUS: ${{ job.status }}
+        run: node scripts/factory/decompose-step.ts release

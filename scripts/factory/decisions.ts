@@ -52,6 +52,8 @@ export function senderGate(facts: SenderFacts, trustedIds: string, appBotId: str
 /**
  * Spec §6 item 10: a schedule event has no sender; it runs as the repository, and only from the default branch's
  * workflow file, so it goes. Every other event is judged by its sender (senderGate); one without a sender is refused.
+ * The App's bot may dispatch a workflow that hands its gate FACTORY_APP_BOT_ID (the queue dispatches itself, spec §5
+ * Decompose and queue); that workflow judges each spec's own trigger instead (spec §6 item 2).
  */
 export function eventGate(
   eventName: string,
@@ -62,19 +64,28 @@ export function eventGate(
   if (eventName === "schedule") {
     return { go: true };
   }
+  if (eventName === "workflow_dispatch" && facts !== undefined && appBotId.trim() !== "" && facts.senderId === Number(appBotId.trim())) {
+    return { go: true };
+  }
   return facts === undefined
     ? { go: false, reason: `the ${eventName} event has no sender` }
     : senderGate(facts, trustedIds, appBotId);
 }
 
 /** The tasks the factory runs; each is started by the label `agent:<task>`. */
-export type Task = "tracer" | "review" | "implement" | "explore";
+export type Task = "tracer" | "review" | "implement" | "explore" | "implement-spec";
 
 /** Runs per issue or PR before the factory stops and asks a human (spec §5 loop caps). */
-export const LOOP_CAPS: Record<Task, number> = { tracer: 3, review: 3, implement: 2, explore: 2 };
+export const LOOP_CAPS: Record<Task, number> = { tracer: 3, review: 3, implement: 2, explore: 2, "implement-spec": 2 };
 
 /** What each task's trigger label sits on, as status comments name it. */
-const SUBJECTS: Record<Task, string> = { tracer: "issue", review: "pull request", implement: "issue", explore: "issue" };
+const SUBJECTS: Record<Task, string> = {
+  tracer: "issue",
+  review: "pull request",
+  implement: "issue",
+  explore: "issue",
+  "implement-spec": "issue",
+};
 
 export const IN_PROGRESS = "agent:in-progress";
 export const BLOCKED = "agent:blocked";
@@ -124,10 +135,10 @@ export interface ClaimDecision {
 export const trigger = (task: Task): string => `agent:${task}`;
 /**
  * Hidden marker opening each status comment. The plain one counts a run (loop cap); `cap`, `blocked`,
- * `refused` and `verdict` mark the other status comments and never count; `findings` marks explore's findings,
- * the one App comment an agent reads (agentComments).
+ * `refused`, `verdict` and `plan` (decompose's list of the issues it filed) mark the other status comments and never
+ * count; `findings` marks explore's findings, the one App comment an agent reads (agentComments).
  */
-export const marker = (task: Task, kind?: "cap" | "blocked" | "refused" | "verdict" | "findings"): string => {
+export const marker = (task: Task, kind?: "cap" | "blocked" | "refused" | "verdict" | "findings" | "plan"): string => {
   const name = kind === undefined ? task : `${task}:${kind}`;
   return `<!-- factory:${name} -->`;
 };

@@ -13,7 +13,8 @@
 //                                                   ANSWER_FILE and PR_NUMBER when set
 //
 // The sender check runs before these: scripts/factory/guard.ts sender. Issue number, base and branch come from the
-// event and the run id (spec §6 item 7), never from agent files.
+// event and the run id (spec §6 item 7), never from agent files. The queue (factory-queue.yml) runs inputs, answer,
+// pr and release on the child it claimed (queue-step.ts claim): ISSUE_NUMBER and BASE_BRANCH name it.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,10 +24,17 @@ import { parseImplementAnswer, planImplementRelease, pullRequest, type Implement
 import { client, commentsFile, env, fail, git, output, releaseStatus, runUrl, summary } from "./step.ts";
 
 const event = JSON.parse(readFileSync(env("GITHUB_EVENT_PATH"), "utf8")) as {
-  issue: { number: number };
-  repository: { default_branch: string };
+  issue?: { number: number };
+  repository?: { default_branch: string };
 };
-const issueNumber = event.issue.number;
+// The queue (factory-queue.yml) builds a child its claim job chose: ISSUE_NUMBER and BASE_BRANCH come from that
+// job's outputs and the run's own ref, never from agent files (spec §6 item 7). Unset: the labelled issue's event.
+const optional = (name: string): string | undefined => (process.env[name] === "" ? undefined : process.env[name]);
+const issueNumber = Number(optional("ISSUE_NUMBER") ?? event.issue?.number);
+if (!Number.isInteger(issueNumber) || issueNumber < 1) {
+  throw new Error(`no issue: ISSUE_NUMBER '${process.env["ISSUE_NUMBER"] ?? ""}' and the event names none`);
+}
+const baseBranch = optional("BASE_BRANCH") ?? event.repository?.default_branch ?? env("GITHUB_REF_NAME");
 
 function currentRun(): Run {
   return {
@@ -86,7 +94,7 @@ async function openPullRequest(): Promise<void> {
   const request = pullRequest(
     { number: issueNumber, title: env("ISSUE_TITLE") },
     answer.summary,
-    event.repository.default_branch,
+    baseBranch,
     env("BRANCH"),
     runUrl(),
   );
