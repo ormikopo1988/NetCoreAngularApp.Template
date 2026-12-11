@@ -4,6 +4,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { scheduledWorkflows } from "./sweep.ts";
 
 const root = new URL("../../", import.meta.url);
 const read = (path: string): string => readFileSync(new URL(path, root), "utf8").replaceAll("\r\n", "\n");
@@ -188,7 +189,73 @@ describe("factory workflows", () => {
     assert.doesNotMatch(yaml, /permission-contents: write|permission-pull-requests: write/, "its App token writes issues only");
   });
 
-  for (const file of [".github/workflows/factory-review.yml", ".github/workflows/factory-implement.yml", ".github/workflows/factory-explore.yml"]) {
+  test("factory-decompose.yml splits a labelled spec, one run at a time repository-wide (spec §5 Decompose and queue)", () => {
+    const yaml = read(".github/workflows/factory-decompose.yml");
+
+    assert.match(yaml, /^ {2}issues:\n {4}types: \[labeled\]$/m);
+    assert.match(yaml, /^ {4}if: github\.event\.label\.name == 'agent:implement-spec'$/m);
+    assert.match(
+      yaml,
+      /^ {2}group: \$\{\{ github\.event\.label\.name == 'agent:implement-spec' && 'factory-decompose' \|\| format\('factory-skipped-\{0\}', github\.run_id\) \}\}$/m,
+    );
+  });
+
+  test("factory-decompose.yml changes no code: no commit needed, nothing pushed, its token files issues and dispatches the queue", () => {
+    const yaml = read(".github/workflows/factory-decompose.yml");
+
+    assert.match(yaml, /^ {10}commit-required: 'false'$/m);
+    assert.deepEqual(
+      runScripts(yaml).filter((run) => /\spush\s|git bundle/.test(run.script)).map((run) => `line ${run.line}`),
+      [],
+    );
+    assert.doesNotMatch(yaml, /permission-contents: write|permission-pull-requests: write/);
+    assert.match(yaml, /gh workflow run factory-queue\.yml /);
+  });
+
+  test("factory-queue.yml starts on a closed spec child, on dispatch, and on a block-style safety-net cron the sweep watches (spec §5, §6 item 11)", () => {
+    const yaml = read(".github/workflows/factory-queue.yml");
+    const specChild = "github.event_name != 'issues' || contains(join(github.event.issue.labels.*.name, ' '), 'spec:')";
+
+    assert.match(yaml, /^on:\n {2}schedule:\n {4}- cron: '41 5,17 \* \* \*'\n {2}issues:\n {4}types: \[closed\]\n {2}workflow_dispatch:$/m);
+    // Twice a day: a daily cron could exceed the sweep's 24 h silence alarm on a late run.
+    assert.ok(read(".github/workflows/factory-queue.yml").includes(`    if: ${specChild}\n`), "claim runs only for a spec child's close");
+    assert.ok(
+      yaml.includes(`  group: \${{ (${specChild}) && 'factory-queue' || format('factory-skipped-{0}', github.run_id) }}\n  cancel-in-progress: false`),
+      "any other closed issue gets a group of its own run",
+    );
+    const files = factoryWorkflows.map((path) => ({ path, text: read(path) }));
+    assert.ok(scheduledWorkflows(files, ".github/workflows/factory-sweep.yml").includes(".github/workflows/factory-queue.yml"));
+  });
+
+  test("factory-queue.yml lets the App's bot dispatch it (its gate reads FACTORY_APP_BOT_ID) and dispatches itself only after a build", () => {
+    const yaml = read(".github/workflows/factory-queue.yml");
+    const next = jobsOf(yaml).find((job) => job.id === "next");
+
+    assert.match(yaml.slice(0, yaml.indexOf("guard.ts sender")), /^ {10}FACTORY_APP_BOT_ID: \$\{\{ vars\.FACTORY_APP_BOT_ID \}\}$/m);
+    assert.ok(next !== undefined, "no next job");
+    assert.match(next.text, /^ {4}if: always\(\) && needs\.claim\.outputs\.claimed == 'true'$/m);
+    assert.match(next.text, /gh workflow run factory-queue\.yml /);
+    assert.match(next.text, /permission-actions: write/);
+    assert.doesNotMatch(next.text, /permission-(contents|issues|pull-requests):/);
+  });
+
+  test("factory-queue.yml builds as implement does: same prompt and schema, the child from the claim job (spec §6 item 7)", () => {
+    const yaml = read(".github/workflows/factory-queue.yml");
+
+    assert.match(yaml, /^ {10}prompt-file: scripts\/factory\/prompts\/implement\.md$/m);
+    assert.match(yaml, /^ {10}schema-file: scripts\/factory\/schemas\/implement\.schema\.json$/m);
+    assert.match(yaml, /^ {6}ISSUE_NUMBER: \$\{\{ needs\.claim\.outputs\.issue \}\}$/m);
+    assert.match(yaml, /^ {10}RETRY_LABEL: agent:queued$/m, "a failed child is retried through the queue");
+    assert.doesNotMatch(yaml, /commit-required/);
+  });
+
+  for (const file of [
+    ".github/workflows/factory-review.yml",
+    ".github/workflows/factory-implement.yml",
+    ".github/workflows/factory-explore.yml",
+    ".github/workflows/factory-decompose.yml",
+    ".github/workflows/factory-queue.yml",
+  ]) {
     test(`${file}: no App token is minted in, or handed to, the job where the agent runs (spec §6 item 6, #88)`, () => {
       const yaml = read(file);
       const agentJobs = jobsOf(yaml).filter((job) => job.text.includes("uses: ./.github/actions/agent-step"));
@@ -228,7 +295,7 @@ describe("factory workflows", () => {
     });
   }
 
-  for (const file of [".github/workflows/factory-review.yml", ".github/workflows/factory-implement.yml"]) {
+  for (const file of [".github/workflows/factory-review.yml", ".github/workflows/factory-implement.yml", ".github/workflows/factory-queue.yml"]) {
     test(`${file}: checks the agent's commits for protected paths right before it pushes (spec §6 item 8)`, () => {
       const scripts = runScripts(read(file)).map((run) => run.script);
       const pushCommand = /\spush\s/;

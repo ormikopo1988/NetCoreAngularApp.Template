@@ -10,10 +10,11 @@
 //   node scripts/factory/implement-step.ts pr       opens the draft PR (Closes #n), output pr-number, then hands it to
 //                                                   review (label agent:review). Needs GH_TOKEN, ANSWER_FILE, BRANCH, ISSUE_TITLE
 //   node scripts/factory/implement-step.ts release  release the claim. Needs GH_TOKEN, BOT_LOGIN, AGENT_RESULT, JOB_STATUS; reads
-//                                                   ANSWER_FILE and PR_NUMBER when set
+//                                                   ANSWER_FILE, PR_NUMBER and RETRY_LABEL when set
 //
 // The sender check runs before these: scripts/factory/guard.ts sender. Issue number, base and branch come from the
-// event and the run id (spec §6 item 7), never from agent files.
+// event and the run id (spec §6 item 7), never from agent files. The queue (factory-queue.yml) runs inputs, answer,
+// pr and release on the child it claimed (queue-step.ts claim): ISSUE_NUMBER and BASE_BRANCH name it.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,10 +24,17 @@ import { parseImplementAnswer, planImplementRelease, pullRequest, type Implement
 import { client, commentsFile, env, fail, git, output, releaseStatus, runUrl, summary } from "./step.ts";
 
 const event = JSON.parse(readFileSync(env("GITHUB_EVENT_PATH"), "utf8")) as {
-  issue: { number: number };
-  repository: { default_branch: string };
+  issue?: { number: number };
+  repository?: { default_branch: string };
 };
-const issueNumber = event.issue.number;
+// The queue (factory-queue.yml) builds a child its claim job chose: ISSUE_NUMBER and BASE_BRANCH come from that
+// job's outputs and the run's own ref, never from agent files (spec §6 item 7). Unset: the labelled issue's event.
+const optional = (name: string): string | undefined => (process.env[name] === "" ? undefined : process.env[name]);
+const issueNumber = Number(optional("ISSUE_NUMBER") ?? event.issue?.number);
+if (!Number.isInteger(issueNumber) || issueNumber < 1) {
+  throw new Error(`no issue: ISSUE_NUMBER '${process.env["ISSUE_NUMBER"] ?? ""}' and the event names none`);
+}
+const baseBranch = optional("BASE_BRANCH") ?? event.repository?.default_branch ?? env("GITHUB_REF_NAME");
 
 function currentRun(): Run {
   return {
@@ -86,7 +94,7 @@ async function openPullRequest(): Promise<void> {
   const request = pullRequest(
     { number: issueNumber, title: env("ISSUE_TITLE") },
     answer.summary,
-    event.repository.default_branch,
+    baseBranch,
     env("BRANCH"),
     runUrl(),
   );
@@ -113,10 +121,16 @@ async function release(): Promise<void> {
   // Never throws: a missing or malformed answer must not stop the claim coming off.
   const parsed = answerFile !== "" && existsSync(answerFile) ? parseImplementAnswer(parseJson(readFileSync(answerFile, "utf8"))) : undefined;
   const prNumber = Number(process.env["PR_NUMBER"] ?? "");
-  const actions = planImplementRelease(status, currentRun(), {
-    ...(parsed?.ok === true ? { answer: parsed.answer } : {}),
-    ...(Number.isInteger(prNumber) && prNumber > 0 ? { prNumber } : {}),
-  });
+  // The queue sets RETRY_LABEL (agent:queued), so a failed child is retried through the queue and counted.
+  const actions = planImplementRelease(
+    status,
+    currentRun(),
+    {
+      ...(parsed?.ok === true ? { answer: parsed.answer } : {}),
+      ...(Number.isInteger(prNumber) && prNumber > 0 ? { prNumber } : {}),
+    },
+    optional("RETRY_LABEL") ?? trigger("implement"),
+  );
   const answer = parsed?.ok === true ? parsed.answer.status : "none";
   summary(`release: job ${status}, answer ${answer}`);
   await applyActions(client(), issueNumber, actions);

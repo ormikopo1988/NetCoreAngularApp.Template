@@ -18,6 +18,12 @@ describe("eventGate (spec §6 item 10: cron runs as the repository)", () => {
     });
   });
 
+  test("lets the App's bot dispatch only a workflow that names it (FACTORY_APP_BOT_ID: the queue's self-dispatch)", () => {
+    assert.deepEqual(eventGate("workflow_dispatch", { senderId: 366513017 }, "4105189", "366513017"), { go: true });
+    assert.equal(eventGate("workflow_dispatch", { senderId: 366513017 }, "4105189", "").go, false);
+    assert.equal(eventGate("issues", { senderId: 366513017, label: "agent:implement" }, "4105189", "366513017").go, false);
+  });
+
   test("refuses any other event that carries no sender", () => {
     assert.deepEqual(eventGate("issues", undefined, "4105189", ""), { go: false, reason: "the issues event has no sender" });
   });
@@ -40,6 +46,10 @@ describe("lastClaim", () => {
 
   test("finds an explore claim (spec §5 Explore claims with agent:in-progress too)", () => {
     assert.deepEqual(lastClaim([claimComment("explore", 5)], BOT), { task: "explore", runId: 5 });
+  });
+
+  test("finds a decompose claim on a spec (agent:implement-spec), not mistaking it for implement", () => {
+    assert.deepEqual(lastClaim([claimComment("implement-spec", 6)], BOT), { task: "implement-spec", runId: 6 });
   });
 
   test("ignores forged claim comments and the App's other status comments", () => {

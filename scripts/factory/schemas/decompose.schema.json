@@ -1,0 +1,37 @@
+{
+  "description": "Spec §5 decompose: the agent's split of the spec in spec.md into issues the queue builds one at a time. The workflow checks it again and files all of it or none.",
+  "type": "object",
+  "properties": {
+    "status": { "type": "string", "enum": ["split", "blocked"], "description": "split: children below; blocked: the spec cannot be split without a human" },
+    "children": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "description": "Only when status is split, in build order: position 1 first",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\r\\n]+$", "description": "The issue title, one line" },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 6000,
+            "description": "The issue text, complete on its own: what to build, acceptance criteria, the files and tests it touches"
+          },
+          "depends_on": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 1 },
+            "uniqueItems": true,
+            "description": "Positions (1-based) of earlier children that must be merged first; only lower positions"
+          },
+          "shape": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[^\\r\\n]+$", "description": "One line: what the slice cuts through, e.g. 'vertical slice: entity, service, endpoint, tests'" }
+        },
+        "required": ["title", "body", "depends_on", "shape"],
+        "additionalProperties": false
+      }
+    },
+    "blocked_reason": { "type": "string", "minLength": 1, "maxLength": 2000, "description": "Only when status is blocked: what a human must decide or do" }
+  },
+  "required": ["status"],
+  "additionalProperties": false
+}

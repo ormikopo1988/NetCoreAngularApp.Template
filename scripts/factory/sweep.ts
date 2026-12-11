@@ -9,8 +9,8 @@ export const CLAIM_TIMEOUT_MINUTES = 90;
 /** Opens the sweep's own comments; never counts as a run (decisions.ts earlierRuns) and never reaches an agent. */
 export const SWEEP_MARKER = "<!-- factory:sweep -->";
 
-/** The tasks that claim with agent:in-progress, as their claim comments' markers name them. */
-const CLAIMING_TASKS: readonly Task[] = ["implement", "review", "explore"];
+/** The tasks that claim with agent:in-progress, as their claim comments' markers name them (the queue claims a child as implement). */
+const CLAIMING_TASKS: readonly Task[] = ["implement", "review", "explore", "implement-spec"];
 
 export interface ClaimingRun {
   task: Task;

@@ -104,10 +104,10 @@ export interface ImplementOutcome {
 }
 
 /**
- * Spec §5 Implement: release the issue whatever happened. A blocked answer quotes the agent's reason; a failure
+ * Spec §5 Implement: release the issue whatever happened (`retry`: agent:queued for a child the queue built). A blocked answer quotes the agent's reason; a failure
  * after the PR opened points at the PR, since re-labelling the issue would open a second one.
  */
-export function planImplementRelease(status: JobStatus, run: Run, outcome: ImplementOutcome): Action[] {
+export function planImplementRelease(status: JobStatus, run: Run, outcome: ImplementOutcome, retry: string = trigger(run.task)): Action[] {
   const blocked = (text: string): Action[] => [
     { kind: "removeLabel", label: IN_PROGRESS },
     { kind: "addLabel", label: BLOCKED },
@@ -116,7 +116,7 @@ export function planImplementRelease(status: JobStatus, run: Run, outcome: Imple
   if (status !== "success" && outcome.prNumber !== undefined) {
     const pr = `#${outcome.prNumber}`;
     return blocked(
-      `Factory ${run.task} run ended: ${status}, after opening ${pr}. See ${run.runUrl}. Apply ${trigger("review")} to ${pr} to start its review; re-applying ${trigger(run.task)} here would open a second PR.`,
+      `Factory ${run.task} run ended: ${status}, after opening ${pr}. See ${run.runUrl}. Apply ${trigger("review")} to ${pr} to start its review; re-applying ${retry} here would open a second PR.`,
     );
   }
   if (status === "success" && outcome.answer?.status === "blocked") {
@@ -125,8 +125,8 @@ export function planImplementRelease(status: JobStatus, run: Run, outcome: Imple
       .map((line) => `> ${line}`)
       .join("\n");
     return blocked(
-      `Factory ${run.task} run ended blocked: the agent made no change. Its reason:\n\n${reason}\n\nAnswer it in the issue (a comment, or an edit), then re-apply ${trigger(run.task)} to retry. ${run.runUrl}`,
+      `Factory ${run.task} run ended blocked: the agent made no change. Its reason:\n\n${reason}\n\nAnswer it in the issue (a comment, or an edit), then re-apply ${retry} to retry. ${run.runUrl}`,
     );
   }
-  return planRelease(status, run);
+  return planRelease(status, run, retry);
 }

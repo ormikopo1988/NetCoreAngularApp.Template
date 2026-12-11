@@ -62,7 +62,7 @@ Then delete the `.pem` file. If the key is lost, generate a new one on the App p
 
 ## 4. Trigger labels
 
-Created by hand so their existence is the owner's decision; workflows only add and remove them (spec §5). The triage labels `ready` and `needs-a-human` exist already (`docs/agents/triage-labels.md`). State labels (`agent:in-progress`, `agent:blocked`, `agent:queued`, `factory:retro`, `factory:alarm`, `chain:<n>`) are created by the tickets that introduce them.
+Created by hand so their existence is the owner's decision; workflows only add and remove them (spec §5). The triage labels `ready` and `needs-a-human` exist already (`docs/agents/triage-labels.md`). State labels (`agent:in-progress`, `agent:blocked`, `factory:retro`, `factory:alarm`) are created by the tickets that introduce them; `agent:queued`, `spec:<n>` and `chain:<n>` are created by the decompose and queue runs that first apply them (#39).
 
 ```bash
 gh label create agent:review         --repo "$R" --color 1D76DB --description "Factory: review this PR"

@@ -104,6 +104,17 @@ Factory implement run ended: failure. See ${RUN_URL}; re-apply agent:implement t
     ]);
   });
 
+  test("a queue child names agent:queued as the retry (spec §5 Decompose and queue: the retry stays counted)", () => {
+    const failed = planImplementRelease("failure", RUN, {}, "agent:queued");
+    const answer = { status: "blocked", summary: "s", blocked_reason: "r" } as const;
+    const blockedAnswer = planImplementRelease("success", RUN, { answer }, "agent:queued");
+    const afterPr = planImplementRelease("failure", RUN, { prNumber: 9 }, "agent:queued");
+
+    assert.match(JSON.stringify(failed[2]), /re-apply agent:queued to retry/);
+    assert.match(JSON.stringify(blockedAnswer[2]), /then re-apply agent:queued to retry/);
+    assert.match(JSON.stringify(afterPr[2]), /re-applying agent:queued here would open a second PR/);
+  });
+
   test("a run that failed after opening its PR says to label the PR agent:review, not the issue", () => {
     assert.deepEqual(planImplementRelease("cancelled", RUN, { answer: { status: "done", summary: "s" }, prNumber: 9 }), [
       release,

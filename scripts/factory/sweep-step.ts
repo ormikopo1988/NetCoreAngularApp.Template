@@ -103,7 +103,7 @@ async function alarm(): Promise<void> {
   });
   summary(`alarm: ${runs.length} factory run(s) since ${since}, ${crons.length} watched cron(s); ${plan.kind}`);
   if (plan.kind === "open") {
-    summary(`alarm: opened #${await createIssue(gh, plan.title, plan.body, plan.label)}`);
+    summary(`alarm: opened #${await createIssue(gh, plan.title, plan.body, [plan.label])}`);
   } else if (plan.kind === "comment") {
     await applyActions(gh, plan.issueNumber, [{ kind: "comment", body: plan.body }]);
     summary(`alarm: commented on #${plan.issueNumber}`);
