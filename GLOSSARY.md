@@ -13,3 +13,5 @@ Terms the software factory uses.
 **Retro**: one run per merged factory PR (every PR in month 1, then 1 in 5) that proposes changes to `docs/standards.md` or `AGENTS.md` from what the PR's run and review went through. See [factory retro](docs/factory-retro.md#factory-retroyml----factory-retro).
 
 **Retro PR**: the draft PR a retro opens, labelled `factory:retro` and handed to review; a retro PR never gets a retro of its own. See [factory retro](docs/factory-retro.md#factory-retroyml----factory-retro).
+
+**Loop cap**: the most runs a factory task makes on one issue or PR before it hands it to a human with `needs-a-human` (review 3, implement 2, explore 2, retro 1). See [factory implement](docs/factory-workflows.md#factory-implementyml----factory-implement).
