@@ -172,7 +172,10 @@ export function planRetroRelease(status: JobStatus, runUrl: string, outcome: Ret
       outcome.pushedBranch === undefined
         ? "Re-run the failed jobs of that run to retry"
         : `It pushed ${outcome.pushedBranch} but opened no PR. Delete that branch, then re-run the failed jobs of that run to retry`;
-    return comment("blocked", `${ended}. See ${runUrl}. A merged PR gets one retro: ${retry}.`);
+    return comment(
+      "blocked",
+      `${ended}. See ${runUrl}. A merged PR gets one retro: ${retry}. A re-run reuses that run's workflow file, so a failure the workflow itself caused leaves this PR without a retro.`,
+    );
   }
   if (outcome.answer?.status === "proposed" && outcome.prNumber !== undefined) {
     return comment("done", `Factory retro proposed #${outcome.prNumber} and handed it to review: ${runUrl}`);
