@@ -202,4 +202,5 @@ A change to architecture, patterns, conventions, structure, tech stack or infras
 - [`docs/running.md`](docs/running.md): start command, what comes up where, is-it-up checks, failures
 - [`docs/adr/`](docs/adr/README.md): decision records, format and index
 - [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md): `gh` commands for issues, labels, comments
+- [`GLOSSARY.md`](GLOSSARY.md): terms of the factory's issue flow (spec, child issue, frontier, chain counter)
 - [`.claude/skills/`](.claude/skills/README.md): pinned agent skills (`tdd`, `implement`, `code-review`)

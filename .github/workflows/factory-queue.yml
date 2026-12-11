@@ -15,7 +15,9 @@ name: Factory queue
 # releases the child; `next` dispatches this workflow.
 #
 # Started by events (decided by the owner 2026-12-11, #39): a dispatch when decompose files a spec's children and
-# after each build (`next`), and a spec child closing (its PR merged, which may free the next child). The cron is only
+# after each build (`next`), a spec child closing (its PR merged, which may free the next child), and a person's
+# re-entry: agent:queued re-applied to a spec child, or agent:implement-spec re-applied to a spec (the App's own
+# labels, such as agent:queued on the children it files, start nothing). The cron is only
 # a safety net for a missed event, twice a day so the sweep's 24 h silence alarm (factory-sweep.yml) never fires on a
 # late scheduled run; keep `schedule:` in block style (sweep.ts scheduledWorkflows). Schedule and issues events run
 # this file from the default branch.
@@ -24,22 +26,22 @@ on:
   schedule:
     - cron: '41 5,17 * * *'
   issues:
-    types: [closed]
+    types: [closed, labeled]
   workflow_dispatch:
 
 permissions: {}
 
 # One queue run at a time repository-wide, never cancelled (spec §5 "No double work"), held across all four jobs: the
-# dispatch from `next` waits for this run to end. Closing any other issue gets a group of its own run, so it never
+# dispatch from `next` waits for this run to end. Any other issues event gets a group of its own run, so it never
 # queues behind or replaces a real one (ignore-groups).
 concurrency:
-  group: ${{ (github.event_name != 'issues' || contains(join(github.event.issue.labels.*.name, ' '), 'spec:')) && 'factory-queue' || format('factory-skipped-{0}', github.run_id) }}
+  group: ${{ (github.event_name != 'issues' || (github.event.action == 'closed' && contains(join(github.event.issue.labels.*.name, ' '), 'spec:')) || (github.event.action == 'labeled' && github.event.sender.type != 'Bot' && (github.event.label.name == 'agent:implement-spec' || (github.event.label.name == 'agent:queued' && contains(join(github.event.issue.labels.*.name, ' '), 'spec:'))))) && 'factory-queue' || format('factory-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
   claim:
-    # A closed issue matters only when it is a spec's child (label spec:<n>).
-    if: github.event_name != 'issues' || contains(join(github.event.issue.labels.*.name, ' '), 'spec:')
+    # Issues events that can free or re-queue work: a spec child closed, a person's re-queue or re-label.
+    if: github.event_name != 'issues' || (github.event.action == 'closed' && contains(join(github.event.issue.labels.*.name, ' '), 'spec:')) || (github.event.action == 'labeled' && github.event.sender.type != 'Bot' && (github.event.label.name == 'agent:implement-spec' || (github.event.label.name == 'agent:queued' && contains(join(github.event.issue.labels.*.name, ' '), 'spec:'))))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
