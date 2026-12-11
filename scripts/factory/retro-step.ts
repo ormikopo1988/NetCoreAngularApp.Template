@@ -7,7 +7,7 @@
 //                                                input files (RUNNER_TEMP/factory-input); outputs start-sha, branch (the
 //                                                agent job creates it), runs (whose transcripts to download). Needs
 //                                                GH_TOKEN, BOT_LOGIN, FACTORY_TRUSTED_IDS, GIT_BIN
-//   node scripts/factory/retro-step.ts scope <base> <head>
+//   node scripts/factory/retro-step.ts paths <base> <head>
 //                                                commits <base>..<head> change only docs/standards.md and AGENTS.md,
 //                                                else fail. Run right before the push, beside guard.ts paths. Needs GIT_BIN
 //   node scripts/factory/retro-step.ts answer    re-checks output.json; output status (proposed|none). Needs ANSWER_FILE
@@ -21,12 +21,12 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { agentComments, trigger } from "./decisions.ts";
+import { agentComments, parseJson, trigger } from "./decisions.ts";
 import { applyActions, createPullRequest, readComments, readIssueText, readTextHistory } from "./github.ts";
-import { ensureLabel } from "./github-queue.ts";
+import { ensureLabel } from "./github-labels.ts";
 import { readMergedPullRequest, readPullCommits, readReviews } from "./github-retro.ts";
 import {
-  outOfScope,
+  outsideRetroPaths,
   parseRetroAnswer,
   planRetroClaim,
   planRetroRelease,
@@ -122,16 +122,16 @@ async function inputs(): Promise<void> {
   summary(`inputs: PR #${prNumber}, ${commits.length} commit(s), ${comments.length} trusted comment(s), transcripts of run(s) ${runs.join(", ") || "none"}, branch ${branch}`);
 }
 
-function scope(base: string, head: string): void {
+function checkPaths(base: string, head: string): void {
   // --no-renames: a file moved is listed under its old path too.
   const changed = git("diff", "--name-only", "--no-renames", `${base}..${head}`)
     .split("\n")
     .filter((path) => path !== "");
-  const outside = outOfScope(changed);
+  const outside = outsideRetroPaths(changed);
   if (outside.length > 0) {
-    fail(`scope: push refused, a retro changes only docs/standards.md and AGENTS.md (spec §5 Retro): ${outside.join(", ")}`);
+    fail(`paths: push refused, a retro changes only docs/standards.md and AGENTS.md (spec §5 Retro): ${outside.join(", ")}`);
   }
-  summary(`scope: ${changed.length} path(s) changed in ${base}..${head}, all standards or steering`);
+  summary(`paths: ${changed.length} path(s) changed in ${base}..${head}, all standards or steering`);
 }
 
 async function openPullRequest(): Promise<void> {
@@ -150,14 +150,6 @@ async function openPullRequest(): Promise<void> {
     { kind: "addLabel", label: trigger("review") },
   ]);
   summary(`pr: #${retroPr} labelled ${RETRO_LABEL} and handed to review (${trigger("review")})`);
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
 }
 
 async function release(): Promise<void> {
@@ -184,14 +176,14 @@ switch (command) {
   case "inputs":
     await inputs();
     break;
-  case "scope": {
+  case "paths": {
     const base = process.argv[3] ?? "";
     const head = process.argv[4] ?? "";
     if (base === "" || head === "") {
-      console.error("usage: node scripts/factory/retro-step.ts scope <base> <head>");
+      console.error("usage: node scripts/factory/retro-step.ts paths <base> <head>");
       process.exit(2);
     }
-    scope(base, head);
+    checkPaths(base, head);
     break;
   }
   case "answer": {
@@ -207,6 +199,6 @@ switch (command) {
     await release();
     break;
   default:
-    console.error(`usage: node scripts/factory/retro-step.ts claim|inputs|scope <base> <head>|answer|pr|release (got '${command ?? ""}')`);
+    console.error(`usage: node scripts/factory/retro-step.ts claim|inputs|paths <base> <head>|answer|pr|release (got '${command ?? ""}')`);
     process.exit(2);
 }

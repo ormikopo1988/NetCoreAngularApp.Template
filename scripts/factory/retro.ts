@@ -93,12 +93,13 @@ export function planRetroClaim(pr: MergedPullRequest, comments: readonly { autho
 
 /**
  * Spec §5 Retro outputs: a retro changes `docs/standards.md` (its rules and checks-to-build list) or `AGENTS.md`,
- * nothing else; spec §5 Needs first: never `.github/`. Run before the push beside guard.ts paths.
+ * nothing else; spec §5 Needs first: never `.github/`. `retro-step.ts paths` runs it before the push, beside
+ * guard.ts paths.
  */
 export const RETRO_PATHS: readonly string[] = ["docs/standards.md", "AGENTS.md"];
 
 /** The changed paths (repository-relative, `/`-separated) a retro may not change. */
-export function outOfScope(changed: readonly string[]): string[] {
+export function outsideRetroPaths(changed: readonly string[]): string[] {
   return changed.filter((path) => !RETRO_PATHS.includes(path));
 }
 

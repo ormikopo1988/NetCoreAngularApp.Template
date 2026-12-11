@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { linkedIssue } from "./review.ts";
-import { outOfScope, parseRetroAnswer, planRetroClaim, planRetroRelease, retroPullRequest, reviewsFile, transcriptRuns, type MergedPullRequest, type RetroRun } from "./retro.ts";
+import { outsideRetroPaths, parseRetroAnswer, planRetroClaim, planRetroRelease, retroPullRequest, reviewsFile, transcriptRuns, type MergedPullRequest, type RetroRun } from "./retro.ts";
 
 const RUN_URL = "https://github.com/o/r/actions/runs/42";
 const BOT_ID = 366513017;
@@ -91,14 +91,14 @@ describe("planRetroClaim (spec §5 Retro trigger, loop cap)", () => {
   });
 });
 
-describe("outOfScope (spec §5 Retro outputs: standards and steering only)", () => {
+describe("outsideRetroPaths (spec §5 Retro outputs: standards and steering only)", () => {
   test("lets docs/standards.md and AGENTS.md through", () => {
-    assert.deepEqual(outOfScope(["docs/standards.md", "AGENTS.md"]), []);
+    assert.deepEqual(outsideRetroPaths(["docs/standards.md", "AGENTS.md"]), []);
   });
 
   test("names every other path: code, other docs, and the protected paths guard.ts paths also refuses", () => {
     assert.deepEqual(
-      outOfScope(["AGENTS.md", "src/Api/Program.cs", "docs/architecture.md", ".github/workflows/build.yml", "docs/factory/spec.md", "sub/AGENTS.md"]),
+      outsideRetroPaths(["AGENTS.md", "src/Api/Program.cs", "docs/architecture.md", ".github/workflows/build.yml", "docs/factory/spec.md", "sub/AGENTS.md"]),
       ["src/Api/Program.cs", "docs/architecture.md", ".github/workflows/build.yml", "docs/factory/spec.md", "sub/AGENTS.md"],
     );
   });

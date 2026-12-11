@@ -2,7 +2,7 @@
 // here (retro.ts).
 
 import { getJson, type GitHubClient } from "./github.ts";
-import type { MergedPullRequest } from "./retro.ts";
+import type { MergedPullRequest, ReviewText } from "./retro.ts";
 
 /** The merged PR as read now, with what the inputs step needs besides the claim's facts. */
 export interface MergedPullRequestText extends MergedPullRequest {
@@ -40,16 +40,8 @@ export async function readMergedPullRequest(gh: GitHubClient, number: number): P
   };
 }
 
-/** A submitted review; `association` is the API's `author_association`. */
-export interface Review {
-  author: string;
-  association: string;
-  state: string;
-  body: string;
-}
-
 /** The PR's reviews, 100 per page, every page. */
-export async function readReviews(gh: GitHubClient, number: number, page = 1): Promise<Review[]> {
+export async function readReviews(gh: GitHubClient, number: number, page = 1): Promise<ReviewText[]> {
   const batch = await getJson<{ user: { login: string } | null; author_association: string; state: string; body: string | null }[]>(
     gh,
     `/pulls/${number}/reviews?per_page=100&page=${page}`,

@@ -27,7 +27,7 @@ Meeting the bar opens the throttle: explore may label easy calls `agent:implemen
 
 ## PR log
 
-One line per factory PR. Proof runs (an issue filed to prove a factory step) say `proof` in the Issue column and do not count toward the stop rule. `?`: not recorded yet. Columns:
+One line per factory PR. Proof runs (an issue filed to prove a factory step) say `proof` in the Issue column and do not count toward the stop rule. Retro PRs (label `factory:retro`) are factory PRs too: their Issue column says `retro of #<PR>`, and they do not count toward the stop rule either (decided by the owner 2026-12-11, #40). `?`: not recorded yet. Columns:
 
 - **PR**, **Issue**: links (`#n`).
 - **Merged?**: `yes`, `no` (closed unmerged), or `open`.

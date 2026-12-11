@@ -18,7 +18,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { agentComments, planClaim, trigger, type Run } from "./decisions.ts";
+import { agentComments, parseJson, planClaim, trigger, type Run } from "./decisions.ts";
 import { applyActions, createPullRequest, readComments, readIssue, readIssueText } from "./github.ts";
 import { parseImplementAnswer, planImplementRelease, pullRequest, type ImplementAnswer } from "./implement.ts";
 import { client, commentsFile, env, fail, git, output, releaseStatus, runUrl, summary } from "./step.ts";
@@ -105,14 +105,6 @@ async function openPullRequest(): Promise<void> {
   // Spec §5: the hand-off is a label applied by the App (guard.ts sender lets its bot start review on its own PR).
   await applyActions(gh, prNumber, [{ kind: "addLabel", label: trigger("review") }]);
   summary(`pr: #${prNumber} handed to review (${trigger("review")})`);
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
 }
 
 async function release(): Promise<void> {

@@ -66,13 +66,13 @@ describe("factory-retro.yml (spec §5 Retro)", () => {
     assert.match(agent, /commit-required: 'false'\n/);
   });
 
-  test("bundle, push and PR only on a proposed answer; the scope check runs before the push, beside guard.ts paths", () => {
+  test("bundle, push and PR only on a proposed answer; the retro paths check runs before the push, beside guard.ts paths", () => {
     for (const name of ["Verify bundle", "Push branch", "Open draft retro PR and hand to review"]) {
       assert.match(step(name), /if: needs\.agent\.result == 'success' && steps\.answer\.outputs\.status == 'proposed'\n/, name);
     }
     const push = step("Push branch").split("run: |")[1] ?? "";
     const pushAt = push.search(/\spush\s/);
-    assert.ok(push.indexOf("retro-step.ts scope") >= 0 && push.indexOf("retro-step.ts scope") < pushAt, "scope before push");
+    assert.ok(push.indexOf("retro-step.ts paths") >= 0 && push.indexOf("retro-step.ts paths") < pushAt, "retro paths before push");
     assert.ok(push.indexOf("guard.ts paths") >= 0 && push.indexOf("guard.ts paths") < pushAt, "guard.ts paths before push");
   });
 

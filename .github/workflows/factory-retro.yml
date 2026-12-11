@@ -3,7 +3,7 @@ name: Factory retro
 # Spec §5 "Retro", §7 step 24 (docs/factory/spec.md): a merged factory PR (the App's, merged by a trusted person,
 # not itself a retro PR; month 1 every one, then 1 in 5 by number) gets one retro. The agent reads the PR, its
 # issue, its reviews and the run transcripts, and may commit changes to docs/standards.md and AGENTS.md only; the
-# App pushes them after the scope and protected-path checks, opens a draft PR labelled factory:retro and hands it to
+# App pushes them after the retro-paths and protected-path checks, opens a draft PR labelled factory:retro and hands it to
 # review (agent:review). A retro PR is never retro'd. The result is a comment on the source PR; no label moves there.
 # Decisions: scripts/factory/retro.ts (check `factory`).
 #
@@ -231,8 +231,8 @@ jobs:
           START_SHA: ${{ needs.claim.outputs.start-sha }}
         run: GIT_BIN=/usr/bin/git node scripts/factory/guard.ts bundle "$RUNNER_TEMP/factory-out/work.bundle" "$START_SHA"
 
-      # Spec §5 Retro: standards and steering only (scope), and no protected path (spec §6 item 8). A new branch per
-      # run, never forced.
+      # Spec §5 Retro: standards and steering only (retro-step.ts paths), and no protected path (spec §6 item 8).
+      # A new branch per run, never forced.
       - name: Push branch
         id: push
         if: needs.agent.result == 'success' && steps.answer.outputs.status == 'proposed'
@@ -244,7 +244,7 @@ jobs:
         # No credential stored in .git: the push URL and header are built here, hooks off.
         run: |
           git=/usr/bin/git
-          GIT_BIN="$git" node scripts/factory/retro-step.ts scope "$START_SHA" "$HEAD_SHA"
+          GIT_BIN="$git" node scripts/factory/retro-step.ts paths "$START_SHA" "$HEAD_SHA"
           GIT_BIN="$git" node scripts/factory/guard.ts paths "$START_SHA" "$HEAD_SHA"
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           echo "::add-mask::$auth"

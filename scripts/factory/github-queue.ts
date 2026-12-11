@@ -1,18 +1,7 @@
 // The decompose and queue tasks' GitHub reads and writes (spec §5 "Decompose and queue", #39): a spec's children by
-// label, and the labels those runs create. No decisions here (decompose.ts, queue.ts).
+// label. The labels those runs create: github-labels.ts. No decisions here (decompose.ts, queue.ts).
 
-import { ensureOk, getJson, request, type GitHubClient } from "./github.ts";
-
-/**
- * Creates the label when the repository has none by that name (HTTP 422: it exists already). The queue's labels
- * (`spec:<n>`, `chain:<n>`, `agent:queued`) are made by the run that first applies them.
- */
-export async function ensureLabel(gh: GitHubClient, name: string, description: string): Promise<void> {
-  const response = await request(gh, "POST", "/labels", { name, color: "C5DEF5", description });
-  if (response.status !== 422) {
-    await ensureOk(response, `create label ${name}`);
-  }
-}
+import { getJson, type GitHubClient } from "./github.ts";
 
 /** An issue as the queue lists a spec's children. */
 export interface LabelledIssue {

@@ -169,6 +169,15 @@ export function agentComments<C extends Comment>(comments: readonly C[], botLogi
   );
 }
 
+/** The JSON in `text`, or undefined when it is not JSON (an agent-written file is read as data, never trusted to parse). */
+export function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
 /** `${{ job.status }}` values, parsed at the edge (review-step.ts). */
 export const JOB_STATUSES = ["success", "failure", "cancelled"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];

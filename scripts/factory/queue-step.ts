@@ -16,7 +16,8 @@
 import { IN_PROGRESS, marker } from "./decisions.ts";
 import { QUEUED, specLabel } from "./decompose.ts";
 import { applyActions, readComments, readIssue, readTextHistory, type GitHubClient } from "./github.ts";
-import { ensureLabel, listIssuesWithLabel } from "./github-queue.ts";
+import { ensureLabel } from "./github-labels.ts";
+import { listIssuesWithLabel } from "./github-queue.ts";
 import { chainLabel, planQueue, SPEC_TRIGGER, type ChildFacts, type QueueRun, type SpecFacts } from "./queue.ts";
 import { client, env, inOrder, output, runUrl, summary } from "./step.ts";
 import { lastClaim } from "./sweep.ts";
