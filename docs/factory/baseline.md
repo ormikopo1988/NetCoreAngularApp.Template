@@ -41,5 +41,10 @@ One line per factory PR. Proof runs (an issue filed to prove a factory step) say
 | #94 | #93 (proof, #30) | yes | no | ? | ? |
 | #97 | #96 (proof, #30) | yes | no | ? | ? |
 | #106 | #104 (proof, #88) | yes | no | ? | ? |
+| #137 | #134 (proof, #39) | yes | no | ? | ? |
+| #138 | #135 (proof, #39) | yes | no | ? | ? |
 | #143 | #142 (proof, #40) | yes | no | ? | ? |
 | #146 | #145 (proof, #40) | yes | no | ? | ? |
+| #154 | #152 (proof, #140) | yes | no | ? | ? |
+| #155 | #151 (proof, #140) | yes | no | ? | ? |
+| #156 | #153 (proof, #140) | yes | no | ? | ? |

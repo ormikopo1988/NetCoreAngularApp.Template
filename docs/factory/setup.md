@@ -85,7 +85,7 @@ The built-in `GITHUB_TOKEN` stays read-only and cannot approve or create PRs; ev
 
 ## 6. Outsider account
 
-A second identity that is **not** the owner, not a collaborator and not in `FACTORY_TRUSTED_IDS`, used to prove the trust guards refuse it: the `@claude` gate (step 5), a refused outsider label or comment and an outsider edit after the trigger (step 25), a fork PR (step 22). Not needed before step 14; create it when the first of those proofs comes up.
+A second identity that is **not** the owner, not a collaborator and not in `FACTORY_TRUSTED_IDS`, used to prove the trust guards refuse it: the `@claude` gate (step 5), a refused outsider label or comment and an outsider edit after the trigger (step 25). Not needed before step 14; create it when the first of those proofs comes up.
 
 GitHub's Terms of Service allow one free personal account per person, plus one free **machine account** "used exclusively for performing automated tasks" (read, GitHub Terms of Service B.3). The outsider is that machine account (decided 2026-12-08, #25). Use it only for the factory proofs, from scripted `gh` calls where possible; a hand-typed comment in a proof is a grey area of that wording, a known limit (spec §6).
 
