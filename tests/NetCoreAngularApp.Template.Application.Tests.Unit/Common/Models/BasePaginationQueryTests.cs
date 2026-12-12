@@ -27,6 +27,8 @@ public class BasePaginationQueryTests
     [Theory]
     [InlineData(0, false)]
     [InlineData(1, true)]
+    [InlineData(1_000_000, true)]
+    [InlineData(1_000_001, false)]
     public void Validate_ShouldMatchExpected_WhenPageGiven(int page, bool expected)
     {
         // Arrange
