@@ -14,8 +14,8 @@ name: Factory queue
 # and output.json; `publish` (App token, a fresh runner) verifies the bundle, guards, pushes, opens the PR and
 # releases the child; `next` dispatches this workflow.
 #
-# Started by events (decided by the owner 2026-12-11, #39): a dispatch when decompose files a spec's children and
-# after each build (`next`), a spec child closing (its PR merged, which may free the next child), and a person's
+# Started by events (decided by the owner 2026-12-11, #39): a dispatch when decompose files a spec's children, after
+# each build (`next`) and when an implement run ends (factory-implement.yml's `next`, #140), a spec child closing (its PR merged, which may free the next child), and a person's
 # re-entry: agent:queued re-applied to a spec child, or agent:implement-spec re-applied to a spec (the App's own
 # labels, such as agent:queued on the children it files, start nothing). The cron is only
 # a safety net for a missed event, twice a day so the sweep's 24 h silence alarm (factory-sweep.yml) never fires on a
@@ -64,7 +64,7 @@ jobs:
           node-version: '24.x'
 
       # Spec §6 items 1 and 10: a schedule run goes (no sender); a dispatch needs a trusted sender, or the App's bot
-      # (this workflow's own `next` job and decompose's hand-off). Before any token exists.
+      # (this workflow's and implement's `next` jobs, decompose's hand-off). Before any token exists.
       - name: Gate (trusted sender)
         id: gate
         env:

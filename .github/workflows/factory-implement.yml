@@ -10,7 +10,7 @@ name: Factory implement
 # Three jobs (spec §6 item 6, #88): `claim` (App token, no agent) writes the input files; `agent` (no App token)
 # runs the agent and hands over only a git bundle of its commits and output.json; `publish` (App token, a fresh
 # runner) checks out the commit the agent started from, verifies the bundle, guards, pushes, opens the PR and
-# releases.
+# releases. Then `next` dispatches factory-queue.yml, which yields while an implement run holds an issue (#140).
 #
 # `issues` events run this file and the scripts from the default branch.
 
@@ -20,7 +20,7 @@ on:
 
 permissions: {}
 
-# One implement run at a time repository-wide, never cancelled (spec §5 "No double work"), held across all three
+# One implement run at a time repository-wide, never cancelled (spec §5 "No double work"), held across all four
 # jobs. Any other label (the App's own state labels) gets a group of its own run, so it never queues behind or
 # replaces a real one (ignore-groups).
 concurrency:
@@ -259,3 +259,26 @@ jobs:
           ANSWER_FILE: ${{ runner.temp }}/factory-out/output.json
           PR_NUMBER: ${{ steps.pr.outputs.pr-number }}
         run: node scripts/factory/implement-step.ts release
+
+  # Restarts the queue, which built nothing while this run held its issue (spec §5 throttle). After the release, so
+  # the queue finds the issue free; whatever the result. With no spec on agent:implement-spec the queue does nothing.
+  next:
+    needs: [claim, publish]
+    if: always() && needs.claim.outputs.claimed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Mint App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-actions: write
+
+      - name: Dispatch the queue
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run factory-queue.yml --repo "$GITHUB_REPOSITORY" --ref "$BASE_BRANCH"
