@@ -133,6 +133,27 @@ public class WeatherForecastServiceTests : TestBase, IAsyncLifetime
         result.Data.PageSize.Should().Be(1);
     }
 
+    [Fact]
+    public async Task GetAllAsync_ShouldReturnRowsInDateOrder_WhenInsertedOutOfOrder()
+    {
+        // Arrange
+        DbContext.WeatherForecasts.Add(new() { Date = tomorrow, TemperatureC = 1, Summary = "B" });
+        DbContext.WeatherForecasts.Add(new() { Date = today, TemperatureC = 2, Summary = "A" });
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        // Act
+        var page1 = await _sut.GetAllAsync(
+            new BasePaginationQuery { Page = 1, PageSize = 1 },
+            TestContext.Current.CancellationToken);
+        var page2 = await _sut.GetAllAsync(
+            new BasePaginationQuery { Page = 2, PageSize = 1 },
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        page1.Data!.Items.Single().Date.Should().Be(today);
+        page2.Data!.Items.Single().Date.Should().Be(tomorrow);
+    }
+
     public ValueTask InitializeAsync()
     {
         return ValueTask.CompletedTask;
