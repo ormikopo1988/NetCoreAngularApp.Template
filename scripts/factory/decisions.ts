@@ -52,8 +52,8 @@ export function senderGate(facts: SenderFacts, trustedIds: string, appBotId: str
 /**
  * Spec §6 item 10: a schedule event has no sender; it runs as the repository, and only from the default branch's
  * workflow file, so it goes. Every other event is judged by its sender (senderGate); one without a sender is refused.
- * The App's bot may dispatch a workflow that hands its gate FACTORY_APP_BOT_ID (the queue dispatches itself, spec §5
- * Decompose and queue); that workflow judges each spec's own trigger instead (spec §6 item 2).
+ * The App's bot may dispatch a workflow that hands its gate FACTORY_APP_BOT_ID (the queue, dispatched by itself, decompose
+ * and implement: spec §5 Decompose and queue); that workflow judges each spec's own trigger instead (spec §6 item 2).
  */
 export function eventGate(
   eventName: string,

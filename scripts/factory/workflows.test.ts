@@ -233,17 +233,22 @@ describe("factory workflows", () => {
     assert.ok(scheduledWorkflows(files, ".github/workflows/factory-sweep.yml").includes(".github/workflows/factory-queue.yml"));
   });
 
-  test("factory-queue.yml lets the App's bot dispatch it (its gate reads FACTORY_APP_BOT_ID) and dispatches itself only after a build", () => {
+  test("factory-queue.yml lets the App's bot dispatch it (its gate reads FACTORY_APP_BOT_ID)", () => {
     const yaml = read(".github/workflows/factory-queue.yml");
-    const next = jobsOf(yaml).find((job) => job.id === "next");
 
     assert.match(yaml.slice(0, yaml.indexOf("guard.ts sender")), /^ {10}FACTORY_APP_BOT_ID: \$\{\{ vars\.FACTORY_APP_BOT_ID \}\}$/m);
-    assert.ok(next !== undefined, "no next job");
-    assert.match(next.text, /^ {4}if: always\(\) && needs\.claim\.outputs\.claimed == 'true'$/m);
-    assert.match(next.text, /gh workflow run factory-queue\.yml /);
-    assert.match(next.text, /permission-actions: write/);
-    assert.doesNotMatch(next.text, /permission-(contents|issues|pull-requests):/);
   });
+
+  for (const file of [".github/workflows/factory-queue.yml", ".github/workflows/factory-implement.yml"]) {
+    test(`${file}: job next dispatches the queue when a run that claimed ends, its token actions write only (#39, #140)`, () => {
+      const next = jobsOf(read(file)).find((job) => job.id === "next")?.text ?? "";
+
+      assert.match(next, /^ {4}needs: \[claim, publish\]\n {4}if: always\(\) && needs\.claim\.outputs\.claimed == 'true'$/m);
+      assert.match(next, /^ {4}permissions: \{\}$/m);
+      assert.match(next, /gh workflow run factory-queue\.yml /);
+      assert.deepEqual(next.match(/permission-.*/g), ["permission-actions: write"]);
+    });
+  }
 
   test("factory-queue.yml builds as implement does: same prompt and schema, the child from the claim job (spec §6 item 7)", () => {
     const yaml = read(".github/workflows/factory-queue.yml");
