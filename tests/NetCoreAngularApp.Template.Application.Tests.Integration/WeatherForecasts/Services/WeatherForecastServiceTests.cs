@@ -150,8 +150,8 @@ public class WeatherForecastServiceTests : TestBase, IAsyncLifetime
             TestContext.Current.CancellationToken);
 
         // Assert
-        page1.Data.Items.Single().Date.Should().Be(today);
-        page2.Data.Items.Single().Date.Should().Be(tomorrow);
+        page1.Data!.Items.Single().Date.Should().Be(today);
+        page2.Data!.Items.Single().Date.Should().Be(tomorrow);
     }
 
     public ValueTask InitializeAsync()
