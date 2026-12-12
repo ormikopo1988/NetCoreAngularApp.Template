@@ -2,7 +2,7 @@
 # Inside the local agent container (scripts/factory/local-agent.sh, spec §7 step 19): what the agent-step
 # action (.github/actions/agent-step) does on the runner, on a copy of the repository.
 #
-#   bash /factory/in/entry.sh PROMPT_FILE SCHEMA_FILE INPUT_DIR COMMIT_REQUIRED BRANCH
+#   bash /factory/in/entry.sh PROMPT_FILE SCHEMA_FILE INPUT_DIR COMMIT_REQUIRED BRANCH MUST_READ
 #
 # /factory/in holds repo.bundle, inputs/ and, with --prompt, prompt.md; results go to /factory/out.
 # Exit: the agent step's (0 passed, 1 failed), 2 set-up failure.
@@ -11,7 +11,7 @@ set -euo pipefail
 # A failing set-up command exits 2, not its own code: 1 means the agent step failed.
 trap 'exit 2' ERR
 
-prompt_file="$1" schema_file="$2" input_dir="$3" commit_required="$4" branch="$5"
+prompt_file="$1" schema_file="$2" input_dir="$3" commit_required="$4" branch="$5" must_read="$6"
 in=/factory/in
 out=/factory/out
 mkdir -p "$out"
@@ -55,7 +55,7 @@ echo "local agent: running the agent step"
 trap - ERR
 status=0
 PROMPT_FILE="$prompt_file" SCHEMA_FILE="$schema_file" INPUT_DIR="$input_dir" OUT_DIR="$out" \
-  CLAUDE_BIN="$(command -v claude)" GIT_BIN="$(command -v git)" COMMIT_REQUIRED="$commit_required" \
+  CLAUDE_BIN="$(command -v claude)" GIT_BIN="$(command -v git)" COMMIT_REQUIRED="$commit_required" MUST_READ="$must_read" \
   node scripts/factory/agent-step.ts run || status=$?
 
 # As the action's capture step, plus the commits as a bundle the host can fetch.

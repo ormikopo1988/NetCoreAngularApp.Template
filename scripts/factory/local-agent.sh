@@ -65,12 +65,13 @@ fi
 cd "$ROOT"
 
 # The runner's agent step for each task, one line each: local-agent.test.ts reads these lines and checks them
-# against the workflows.
+# against the workflows. must_read: a file of the input folder the agent must read in full (review only).
 # schema=@inputs/<file>: made by the claim job, read from the downloaded artifact.
 # inputs_sub: where the input files sit in the agent-inputs artifact; issue_file: the issue text there.
+must_read=""
 case "$task" in
   implement) workflow=factory-implement.yml prompt=scripts/factory/prompts/implement.md schema=scripts/factory/schemas/implement.schema.json inputs_sub=. issue_file=issue.md commit_required=true ;;
-  review) workflow=factory-review.yml prompt=scripts/factory/prompts/review.md schema=@inputs/factory-review.schema.json inputs_sub=factory-input issue_file=issue.md commit_required=false ;;
+  review) workflow=factory-review.yml prompt=scripts/factory/prompts/review.md schema=@inputs/factory-review.schema.json inputs_sub=factory-input issue_file=issue.md commit_required=false must_read=standards.md ;;
   explore) workflow=factory-explore.yml prompt=scripts/factory/prompts/explore.md schema=scripts/factory/schemas/explore.schema.json inputs_sub=. issue_file=issues.md commit_required=false ;;
   decompose) workflow=factory-decompose.yml prompt=scripts/factory/prompts/decompose.md schema=scripts/factory/schemas/decompose.schema.json inputs_sub=. issue_file=spec.md commit_required=false ;;
   retro) workflow=factory-retro.yml prompt=scripts/factory/prompts/retro.md schema=scripts/factory/schemas/retro.schema.json inputs_sub=. issue_file=pr.md commit_required=false ;;
@@ -156,7 +157,7 @@ DOCKERFILE
 
 # Spec §6 item 6: the model token is the only variable passed in (by name: its value stays off the command line).
 cid="$(MSYS_NO_PATHCONV=1 docker create --platform linux/amd64 -e CLAUDE_CODE_OAUTH_TOKEN "$tag" \
-  bash /factory/in/entry.sh "$prompt_file" "$schema_file" "$input_dir" "$commit_required" "$branch")"
+  bash /factory/in/entry.sh "$prompt_file" "$schema_file" "$input_dir" "$commit_required" "$branch" "$must_read")"
 tar -C "$stage" -cf - in | MSYS_NO_PATHCONV=1 docker cp - "$cid:/factory"
 
 trap - ERR
