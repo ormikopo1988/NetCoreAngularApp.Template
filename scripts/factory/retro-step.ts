@@ -6,7 +6,7 @@
 //   node scripts/factory/retro-step.ts inputs    the merged PR, its diff, its issue, reviews and trusted comments as
 //                                                input files (RUNNER_TEMP/factory-input); outputs start-sha, branch (the
 //                                                agent job creates it), runs (whose transcripts to download). Needs
-//                                                GH_TOKEN, BOT_LOGIN, FACTORY_TRUSTED_IDS, GIT_BIN
+//                                                GH_TOKEN, BOT_LOGIN, FACTORY_TRUSTED_IDS, FACTORY_APP_BOT_ID, GIT_BIN
 //   node scripts/factory/retro-step.ts paths <base> <head>
 //                                                commits <base>..<head> change only docs/standards.md and AGENTS.md,
 //                                                else fail. Run right before the push, beside guard.ts paths. Needs GIT_BIN
@@ -22,7 +22,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { agentComments, parseJson, trigger } from "./decisions.ts";
-import { applyActions, createPullRequest, readComments, readIssueText, readTextHistory } from "./github.ts";
+import { applyActions, createPullRequest, readComments } from "./github.ts";
 import { ensureLabel } from "./github-labels.ts";
 import { readMergedPullRequest, readPullCommits, readReviews } from "./github-retro.ts";
 import {
@@ -38,6 +38,7 @@ import {
   type RetroAnswer,
   type RetroRun,
 } from "./retro.ts";
+import { readLinkedIssue } from "./linked-issue.ts";
 import { linkedIssue, specFile } from "./review.ts";
 import { client, commentsFile, env, fail, git, output, releaseStatus, runUrl, summary } from "./step.ts";
 
@@ -94,20 +95,10 @@ async function inputs(): Promise<void> {
   // As merged: the merge (or squash) commit against its first parent, the base before the merge.
   writeFileSync(join(inputDir, "pr.diff"), git("diff", `${pr.mergeCommitSha}^1`, pr.mergeCommitSha));
 
-  // Spec §6 item 3: the issue's text only when trusted people wrote and edited it (review's rule).
+  // Spec §6 item 3: the issue's text only when review's rule trusts it (specFile).
   const issueNumber = linkedIssue(pr.body);
-  const issue =
-    issueNumber === undefined
-      ? undefined
-      : await (async () => {
-          const history = await readTextHistory(gh, issueNumber, "");
-          return {
-            ...(await readIssueText(gh, issueNumber)),
-            editorIds: history.edits.map((e) => e.editorId),
-            historyComplete: history.complete,
-          };
-        })();
-  writeFileSync(join(inputDir, "issue.md"), specFile(issueNumber, issue, trustedIds));
+  const issue = issueNumber === undefined ? undefined : await readLinkedIssue(gh, issueNumber);
+  writeFileSync(join(inputDir, "issue.md"), specFile(issueNumber, issue, trustedIds, process.env["FACTORY_APP_BOT_ID"]));
 
   const botLogin = env("BOT_LOGIN");
   writeFileSync(join(inputDir, "reviews.md"), reviewsFile(await readReviews(gh, prNumber), botLogin));
