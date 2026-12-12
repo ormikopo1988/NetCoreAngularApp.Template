@@ -15,12 +15,12 @@ name: Factory queue
 # releases the child; `next` dispatches this workflow.
 #
 # Started by events (decided by the owner 2026-12-11, #39): a dispatch when decompose files a spec's children, after
-# each build (`next`) and when an implement run ends (factory-implement.yml's `next`, #140), a spec child closing (its PR merged, which may free the next child), and a person's
-# re-entry: agent:queued re-applied to a spec child, or agent:implement-spec re-applied to a spec (the App's own
-# labels, such as agent:queued on the children it files, start nothing). The cron is only
-# a safety net for a missed event, twice a day so the sweep's 24 h silence alarm (factory-sweep.yml) never fires on a
-# late scheduled run; keep `schedule:` in block style (sweep.ts scheduledWorkflows). Schedule and issues events run
-# this file from the default branch.
+# each build (`next`) and when an implement run ends (factory-implement.yml's `next`, #140), a spec child closing
+# (its PR merged, which may free the next child), and a person's re-entry: agent:queued re-applied to a spec child,
+# or agent:implement-spec re-applied to a spec (the App's own labels, such as agent:queued on the children it files,
+# start nothing). The cron is only a safety net for a missed event, twice a day so the sweep's 24 h silence alarm
+# (factory-sweep.yml) never fires on a late scheduled run; keep `schedule:` in block style (sweep.ts
+# scheduledWorkflows). Schedule and issues events run this file from the default branch.
 
 on:
   schedule:
