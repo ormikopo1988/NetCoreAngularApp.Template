@@ -24,6 +24,7 @@ interface PaginatedList<T> {
 })
 export class AppComponent implements OnInit {
   public forecasts?: WeatherForecast[];
+  public failed = false;
 
   private readonly http = inject(HttpClient);
 
@@ -32,12 +33,15 @@ export class AppComponent implements OnInit {
   }
 
   getForecasts() {
+    this.failed = false;
     this.http.get<PaginatedList<WeatherForecast>>('/api/weather-forecasts').subscribe({
       next: (result) => {
         this.forecasts = result.items;
+        this.failed = false;
       },
       error: (error) => {
         console.error(error);
+        this.failed = true;
       },
     });
   }

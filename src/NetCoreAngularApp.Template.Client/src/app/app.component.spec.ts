@@ -76,4 +76,42 @@ describe('AppComponent', () => {
     expect(element.textContent).not.toContain('Loading...');
     expect(element.querySelectorAll('tbody tr').length).toBe(2);
   });
+
+  it('should show the error and a retry button when the request fails', () => {
+    spyOn(console, 'error');
+    fixture.detectChanges();
+
+    httpMock
+      .expectOne('/api/weather-forecasts')
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.textContent).not.toContain('Loading...');
+    expect(element.textContent).toContain('Could not load the forecasts.');
+    expect(element.querySelector('button')?.textContent).toContain('Try again');
+  });
+
+  it('should request again on "Try again" and show the table on success', () => {
+    spyOn(console, 'error');
+    fixture.detectChanges();
+    httpMock
+      .expectOne('/api/weather-forecasts')
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement).querySelector('button')!.click();
+    httpMock.expectOne('/api/weather-forecasts').flush({
+      items: [{ date: '2021-10-01', temperatureC: 20, temperatureF: 68, summary: 'Mild' }],
+      total: 1,
+      pageSize: 10,
+      page: 1,
+      hasNextPage: false,
+    });
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.textContent).not.toContain('Could not load the forecasts.');
+    expect(element.querySelectorAll('tbody tr').length).toBe(1);
+  });
 });

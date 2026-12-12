@@ -23,6 +23,9 @@
       }
     </tbody>
   </table>
+} @else if (failed) {
+  <p>Could not load the forecasts.</p>
+  <button type="button" (click)="getForecasts()">Try again</button>
 } @else {
   <p>
     <em
