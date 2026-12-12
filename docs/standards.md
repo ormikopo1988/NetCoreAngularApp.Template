@@ -46,7 +46,7 @@ Every endpoint that returns a collection takes a `BasePaginationQuery` (`Page`, 
 
 Untrusted input is checked once, where it enters: controllers (model binding, data annotations, explicit checks) reject bad input with a validation error before calling Application. Application services trust their arguments and do not re-validate them.
 
-- Today: `BasePaginationQuery.Page` and `PageSize` have no range check; a change that touches pagination adds one at the edge (`Page >= 1`, `PageSize` between 1 and a fixed maximum).
+- Today: `BasePaginationQuery` checks `Page` from 1 to 1,000,000 and `PageSize` from 1 to 100 with data annotations; an out-of-range value returns 400 before the service is called.
 - Enforced by: review.
 
 ## One definition per enum

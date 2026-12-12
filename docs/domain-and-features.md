@@ -36,7 +36,7 @@ BaseEntity (abstract)
 
 | Method | Route | Query Params | Response |
 |--------|-------|-------------|----------|
-| GET | `/api/weather-forecasts` | `page` (default 1), `pageSize` (default 10) | `PaginatedList<WeatherForecastDto>` |
+| GET | `/api/weather-forecasts` | `page` (default 1, 1 to 1,000,000), `pageSize` (default 10, 1 to 100); out of range returns 400 | `PaginatedList<WeatherForecastDto>` |
 
 **Success Response (200):**
 ```json
