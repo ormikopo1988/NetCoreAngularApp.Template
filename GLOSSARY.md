@@ -6,6 +6,8 @@ Terms the software factory uses.
 
 **Child issue**: an issue the split filed, labelled `spec:<n>`. See [factory decompose](docs/factory-workflows.md#factory-decomposeyml----factory-decompose).
 
+**Claim**: the mark that one factory run holds an issue or PR: the label `agent:in-progress` plus the App's status comment. The release takes the label off. See [factory implement](docs/factory-workflows.md#factory-implementyml----factory-implement).
+
 **Frontier**: the open queued children whose dependencies are all closed. See [factory queue](docs/factory-workflows.md#factory-queueyml----factory-queue).
 
 **Chain counter**: the spec's `chain:<n>` label, one per build, capped at 12. See [factory queue](docs/factory-workflows.md#factory-queueyml----factory-queue).
