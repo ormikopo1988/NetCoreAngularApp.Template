@@ -15,3 +15,5 @@ Terms the software factory uses.
 **Retro PR**: the draft PR a retro opens, labelled `factory:retro` and handed to review; a retro PR never gets a retro of its own. See [factory retro](docs/factory-retro.md#factory-retroyml----factory-retro).
 
 **Loop cap**: the most runs a factory task makes on one issue or PR before it hands it to a human with `needs-a-human` (review 3, implement 2, explore 2). Retro's cap is one run per merged PR; a second one skips, with no label. See [factory implement](docs/factory-workflows.md#factory-implementyml----factory-implement).
+
+**Protected path**: a file or folder no factory run may change, listed in `AGENTS.md` ("Documents to leave alone"); a plain step refuses the push of a commit that touches one, so such a task goes to a human. See [factory implement](docs/factory-workflows.md#factory-implementyml----factory-implement).
