@@ -143,6 +143,7 @@ jobs:
           input-dir: ${{ runner.temp }}/factory-input
           transcript-name: review-${{ github.event.pull_request.number }}-${{ github.run_id }}
           commit-required: 'false'
+          must-read: standards.md
 
       # All the publish job takes from this machine: the fix commits as a bundle (none: no file) and the answer.
       - name: Bundle fix commits and answer
