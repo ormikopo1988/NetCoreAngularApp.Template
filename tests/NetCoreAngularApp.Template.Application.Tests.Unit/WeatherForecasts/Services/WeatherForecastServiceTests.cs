@@ -22,7 +22,8 @@ public class WeatherForecastServiceTests
 
         var service = new WeatherForecastService(
             NullLogger<WeatherForecastService>.Instance,
-            dbContext);
+            dbContext,
+            TimeProvider.System);
 
         var queryOptions = new BasePaginationQuery { Page = 1, PageSize = 2 };
 
