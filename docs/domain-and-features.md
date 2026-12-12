@@ -90,10 +90,11 @@ BaseEntity (abstract)
 
 **Implementation** (`WeatherForecastService`):
 1. Counts total forecasts in the database
-2. Applies pagination (Skip/Take)
-3. Maps entities to DTOs via `ToWeatherForecastDtos()` extension
-4. Wraps in `PaginatedList<T>` and returns `Results.Ok(...)`
-5. On exception: logs with `LogEventId.WeatherForecastServiceGetAllFailed` (EventId 10) and returns `Results.InternalServerError<T>`
+2. Orders by `Date` ascending, then `Id`, so pages neither overlap nor skip rows
+3. Applies pagination (Skip/Take)
+4. Maps entities to DTOs via `ToWeatherForecastDtos()` extension
+5. Wraps in `PaginatedList<T>` and returns `Results.Ok(...)`
+6. On exception: logs with `LogEventId.WeatherForecastServiceGetAllFailed` (EventId 10) and returns `Results.InternalServerError<T>`
 
 ## Angular Frontend
 

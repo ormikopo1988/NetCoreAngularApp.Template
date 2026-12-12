@@ -46,6 +46,8 @@ public class WeatherForecastService : IWeatherForecastService
             totalCount = await query.CountAsync(ct);
 
             query = query
+                .OrderBy(x => x.Date)
+                .ThenBy(x => x.Id)
                 .Skip((queryOptions.Page - 1) * queryOptions.PageSize)
                 .Take(queryOptions.PageSize);
 
