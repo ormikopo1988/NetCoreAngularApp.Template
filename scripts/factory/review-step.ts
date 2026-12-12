@@ -65,7 +65,7 @@ async function claim(): Promise<void> {
   const gh = client();
   const run = currentRun();
   const pr = await readPullRequest(gh, prNumber);
-  // Spec §5: in-repo heads only (the job's `if` says so too); fork PRs get the no-tools design (step 22).
+  // Spec §5: in-repo heads only (the job's `if` says so too); the owner reviews fork PRs by hand (#38).
   if (pr.headRepo !== gh.repo) {
     fail(`claim: refused, the head of #${prNumber} is in ${pr.headRepo || "a deleted fork"}, not ${gh.repo}`);
   }
