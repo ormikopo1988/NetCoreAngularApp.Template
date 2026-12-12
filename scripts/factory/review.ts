@@ -3,6 +3,7 @@
 
 import { gate, marker } from "./decisions.ts";
 import type { MutationResult, Survivor } from "./mutation.ts";
+import { parseChildHeader } from "./queue.ts";
 
 /** The list at the end of docs/standards.md: rules still to build, not rules to cite. */
 const NOT_A_RULE = "Checks to build";
@@ -88,32 +89,59 @@ export interface LinkedIssue {
   editorIds: (number | null)[];
   /** False when the issue has more label and title events than one read returns: earlier renames are unseen. */
   historyComplete: boolean;
+  /** The spec its lines say it is part of (`Part of #n`), when it opens with a spec's child lines. */
+  parent?: LinkedIssue | undefined;
+}
+
+/** Why an issue's text cannot be trusted with no label to approve it; undefined when `ids` alone wrote and edited it. */
+function distrust(issueNumber: number, issue: LinkedIssue, ids: string): string | undefined {
+  if (!gate(issue.authorId, ids).go) {
+    return `issue #${issueNumber} was written by user ${issue.authorId}, who is not in FACTORY_TRUSTED_IDS`;
+  }
+  if (!issue.historyComplete) {
+    return `issue #${issueNumber} has more label and title events than the factory reads (100), so its editors are unknown`;
+  }
+  const outsider = issue.editorIds.find((id) => id === null || !gate(id, ids).go);
+  if (outsider !== undefined) {
+    const who = outsider === null ? "an unknown user" : `user ${outsider}`;
+    return `issue #${issueNumber} was edited by ${who}, who is not in FACTORY_TRUSTED_IDS`;
+  }
+  return undefined;
 }
 
 /**
  * Spec §6 item 3: the spec input file. The linked issue carries no trigger label to approve its text, so its text
  * reaches the agent only when a trusted person wrote it and every edit was a trusted person's; else "No spec".
+ * One exception (#158): a child the App filed from a spec (decompose.ts childIssue), when that spec passes the same
+ * rule and only the App or trusted people edited the child.
  */
-export function specFile(issueNumber: number | undefined, issue: LinkedIssue | undefined, trustedIds: string): string {
-  if (issueNumber === undefined || issue === undefined) {
+export function specFile(issueNumber: number | undefined, issue: LinkedIssue | undefined, trustedIds: string, appBotId = ""): string {
+  if (issueNumber === undefined) {
     return "No spec: the PR body names no issue with a closing keyword (`Closes #n`).\n";
+  }
+  if (issue === undefined) {
+    return `No spec: there is no issue #${issueNumber}.\n`;
   }
   if (issue.isPullRequest) {
     return `No spec: #${issueNumber} is a pull request, not an issue.\n`;
   }
-  if (!gate(issue.authorId, trustedIds).go) {
-    return `No spec: issue #${issueNumber} was written by user ${issue.authorId}, who is not in FACTORY_TRUSTED_IDS.\n`;
+  const spec = parseChildHeader(issue.body)?.spec;
+  const filedByApp = appBotId.trim() !== "" && issue.authorId === Number(appBotId.trim());
+  if (!filedByApp || spec === undefined || issue.parent === undefined) {
+    return render(issueNumber, issue, distrust(issueNumber, issue, trustedIds));
   }
-  if (!issue.historyComplete) {
-    return `No spec: issue #${issueNumber} has more label and title events than the factory reads (100), so its editors are unknown.\n`;
-  }
-  const outsider = issue.editorIds.find((id) => id === null || !gate(id, trustedIds).go);
-  if (outsider !== undefined) {
-    const who = outsider === null ? "an unknown user" : `user ${outsider}`;
-    return `No spec: issue #${issueNumber} was edited by ${who}, who is not in FACTORY_TRUSTED_IDS.\n`;
-  }
-  return `# ${issue.title} (#${issueNumber})\n\n${issue.body}\n`;
+  const parentProblem = distrust(spec, issue.parent, trustedIds);
+  return render(
+    issueNumber,
+    issue,
+    parentProblem === undefined
+      ? distrust(issueNumber, issue, `${trustedIds},${appBotId}`)
+      : `issue #${issueNumber} is part of #${spec}, and ${parentProblem}`,
+  );
 }
+
+const render = (issueNumber: number, issue: LinkedIssue, problem: string | undefined): string =>
+  problem === undefined ? `# ${issue.title} (#${issueNumber})\n\n${issue.body}\n` : `No spec: ${problem}.\n`;
 
 export interface Finding {
   path: string;

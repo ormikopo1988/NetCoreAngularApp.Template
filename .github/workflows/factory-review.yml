@@ -94,6 +94,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          FACTORY_APP_BOT_ID: ${{ vars.FACTORY_APP_BOT_ID }}
           BASE_REF: ${{ steps.claim.outputs.base-ref }}
         run: GIT_BIN="$(command -v git)" node scripts/factory/review-step.ts inputs
 
