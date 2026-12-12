@@ -49,6 +49,12 @@ Untrusted input is checked once, where it enters: controllers (model binding, da
 - Today: `BasePaginationQuery` checks `Page` from 1 to 1,000,000 and `PageSize` from 1 to 100 with data annotations; an out-of-range value returns 400 before the service is called.
 - Enforced by: review.
 
+## Bound numbers by what they feed
+
+A numeric input's range is chosen with the arithmetic it feeds in view, not just its type: `Range(1, int.MaxValue)` on `Page` let `(Page - 1) * PageSize` overflow `int` into a negative offset (PR #176; the maintainer and the review both had to catch it). Pick an upper bound under which every product and sum computed from it fits, and test the bound and one past it.
+
+- Enforced by: review.
+
 ## One definition per enum
 
 Each enum is defined once, in Domain (example: `ErrorCode` in `src/NetCoreAngularApp.Template.Domain/Common/ErrorCode.cs`). The client never re-declares its values by hand from memory; it mirrors the API contract (the DTO and its serialized form), and a change to the enum updates the mirror in the same PR.
@@ -84,3 +90,4 @@ Rules and brakes with no automated check yet. Review verdicts ("rules wanted and
 | ASP.NET Core constants in Domain or Application | [Errors travel as results](#errors-travel-as-results): `arch` reads IL, so a `const` such as `StatusCodes.Status404NotFound` is inlined and escapes it; the `Microsoft.AspNetCore.App` framework reference it needs does not | Architecture test that the Application and Domain projects carry no `Microsoft.AspNetCore.App` `FrameworkReference` |
 | Clock | [Inject the clock](#inject-the-clock) | Banned-API analyzer (`BannedSymbols.txt` for `DateTime.Now`/`UtcNow`, `DateTimeOffset.Now`/`UtcNow`) outside seed data |
 | Pagination bounds | [Parse at the edge](#parse-at-the-edge), [Paginate every list endpoint](#paginate-every-list-endpoint) | Range validation on `BasePaginationQuery` plus an API test that a list endpoint rejects `PageSize=0` |
+| HTTP endpoint tests | [Parse at the edge](#parse-at-the-edge) (PR #176: the maintainer asked for a 400 test over HTTP; the integration project has no Api reference or `WebApplicationFactory`, so unit tests prove only the annotations) | Decide which test project references Api and hosts the `WebApplicationFactory`; then a test that `page=0` and `pageSize=0` each return 400 |
