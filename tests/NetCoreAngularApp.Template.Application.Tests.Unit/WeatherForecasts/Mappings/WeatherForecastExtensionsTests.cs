@@ -37,6 +37,7 @@ public class WeatherForecastExtensionsTests
         dto.Id.Should().Be(id);
         dto.Date.Should().Be(new DateOnly(2025, 9, 6));
         dto.TemperatureC.Should().Be(25);
+        dto.TemperatureF.Should().Be(77);
         dto.Summary.Should().Be("Sunny");
     }
 
