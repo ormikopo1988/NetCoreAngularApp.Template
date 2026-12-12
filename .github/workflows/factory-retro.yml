@@ -89,6 +89,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
           FACTORY_TRUSTED_IDS: ${{ vars.FACTORY_TRUSTED_IDS }}
+          FACTORY_APP_BOT_ID: ${{ vars.FACTORY_APP_BOT_ID }}
         run: GIT_BIN="$(command -v git)" node scripts/factory/retro-step.ts inputs
 
       # The transcript artifacts only (implement-, queue-, review-), of the runs the code named. Kept 14 days: an

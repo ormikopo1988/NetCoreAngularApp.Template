@@ -89,6 +89,10 @@ describe("specFile", () => {
     assert.equal(specFile(undefined, undefined, "4105189"), "No spec: the PR body names no issue with a closing keyword (`Closes #n`).\n");
   });
 
+  test("says no spec when the issue the PR names does not exist", () => {
+    assert.equal(specFile(29, undefined, "4105189"), "No spec: there is no issue #29.\n");
+  });
+
   test("says no spec, and why, when an outsider wrote or edited the issue (spec §6 item 3)", () => {
     assert.equal(
       specFile(29, { ...issue, authorId: 999 }, "4105189"),
@@ -109,6 +113,48 @@ describe("specFile", () => {
 
   test("says no spec when the number names a pull request", () => {
     assert.equal(specFile(29, { ...issue, isPullRequest: true }, "4105189"), "No spec: #29 is a pull request, not an issue.\n");
+  });
+
+  describe("a spec's child, filed by the App (#158)", () => {
+    const BOT = "77";
+    const child = {
+      ...issue,
+      authorId: 77,
+      body: "Part of #12\nPosition: 1 of 2\nDepends on: none\nShape: one endpoint\n\nAdd paging.",
+      editorIds: [] as (number | null)[],
+      parent: issue,
+    };
+
+    test("is the spec when a trusted person wrote the spec it is part of", () => {
+      assert.equal(specFile(29, child, "4105189", BOT), `# Page the list (#29)\n\n${child.body}\n`);
+      assert.match(specFile(29, { ...child, editorIds: [77, 4105189] }, "4105189", BOT), /^# Page the list/);
+    });
+
+    test("is not when an outsider edited it", () => {
+      assert.equal(
+        specFile(29, { ...child, editorIds: [999] }, "4105189", BOT),
+        "No spec: issue #29 was edited by user 999, who is not in FACTORY_TRUSTED_IDS.\n",
+      );
+    });
+
+    test("is not when an outsider wrote or edited the spec it is part of, or the App wrote that too", () => {
+      const part = "No spec: issue #29 is part of #12, and issue #12 was";
+      for (const [parent, why] of [
+        [{ ...issue, authorId: 999 }, "written by user 999"],
+        [{ ...issue, editorIds: [999] }, "edited by user 999"],
+        [{ ...issue, authorId: 77 }, "written by user 77"],
+      ] satisfies [typeof issue, string][]) {
+        assert.equal(specFile(29, { ...child, parent }, "4105189", BOT), `${part} ${why}, who is not in FACTORY_TRUSTED_IDS.\n`);
+      }
+    });
+
+    test("is not when the App's issue is no spec's child, such as its alarm, or the App's id is unset", () => {
+      assert.equal(
+        specFile(29, { ...child, body: "Factory sweep found:", parent: undefined }, "4105189", BOT),
+        "No spec: issue #29 was written by user 77, who is not in FACTORY_TRUSTED_IDS.\n",
+      );
+      assert.match(specFile(29, child, "4105189", ""), /^No spec: issue #29 was written by user 77/);
+    });
   });
 });
 

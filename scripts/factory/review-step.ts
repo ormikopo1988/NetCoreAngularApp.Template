@@ -5,7 +5,8 @@
 //                                                head-ref, base-ref. Needs GH_TOKEN, BOT_LOGIN, FACTORY_TRUSTED_IDS
 //   node scripts/factory/review-step.ts inputs   input files for the agent (diff, base standards, linked issue,
 //                                                trusted comments) in RUNNER_TEMP/factory-input, the answer schema in
-//                                                RUNNER_TEMP/factory-review.schema.json; outputs start-sha, base-sha. Needs GH_TOKEN, FACTORY_TRUSTED_IDS, BASE_REF, GIT_BIN
+//                                                RUNNER_TEMP/factory-review.schema.json; outputs start-sha, base-sha. Needs GH_TOKEN,
+//                                                FACTORY_TRUSTED_IDS, FACTORY_APP_BOT_ID, BASE_REF, GIT_BIN
 //   node scripts/factory/review-step.ts post     re-checks output.json, posts the verdict as a COMMENT review with
 //                                                inline comments, then marks the PR ready. Needs GH_TOKEN, BASE_SHA,
 //                                                START_SHA, HEAD_SHA (the agent's last commit, or START_SHA),
@@ -25,10 +26,9 @@ import {
   postReview,
   readComments,
   readIssue,
-  readIssueText,
   readPullRequest,
-  readTextHistory,
 } from "./github.ts";
+import { readLinkedIssue } from "./linked-issue.ts";
 import { parseMutationSummary, type MutationResult } from "./mutation.ts";
 import { linkedIssue, parseReviewAnswer, planReview, reviewSchema, specFile, standardsRules } from "./review.ts";
 import { client, commentsFile, env, fail, git, output, releaseStatus, runUrl, summary } from "./step.ts";
@@ -78,11 +78,6 @@ async function claim(): Promise<void> {
   await applyActions(gh, prNumber, decision.actions);
 }
 
-/** The linked issue's editors and whether all were read (specFile). */
-function linkedHistory(history: Awaited<ReturnType<typeof readTextHistory>>): { editorIds: (number | null)[]; historyComplete: boolean } {
-  return { editorIds: history.edits.map((e) => e.editorId), historyComplete: history.complete };
-}
-
 async function inputs(): Promise<void> {
   const gh = client();
   const inputDir = join(env("RUNNER_TEMP"), "factory-input");
@@ -94,15 +89,8 @@ async function inputs(): Promise<void> {
 
   const pr = await readPullRequest(gh, prNumber);
   const issueNumber = linkedIssue(pr.body);
-  const issue =
-    issueNumber === undefined
-      ? undefined
-      : {
-          ...(await readIssueText(gh, issueNumber)),
-          // No trigger label on the linked issue: only its editors matter (specFile).
-          ...linkedHistory(await readTextHistory(gh, issueNumber, "")),
-        };
-  const spec = specFile(issueNumber, issue, trustedIds);
+  const issue = issueNumber === undefined ? undefined : await readLinkedIssue(gh, issueNumber);
+  const spec = specFile(issueNumber, issue, trustedIds, process.env["FACTORY_APP_BOT_ID"]);
   writeFileSync(join(inputDir, "issue.md"), spec);
 
   // Spec §6 item 3: comments only from people with write access, without the factory's markers.
