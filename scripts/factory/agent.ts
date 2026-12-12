@@ -30,9 +30,10 @@ export function readAnswer(cliOutput: string): Answer {
     // The CLI's own words, e.g. error_max_structured_output_retries: "Failed to provide valid structured output
     // after 3 attempts — last StructuredOutput error: ...".
     const errors = Array.isArray(cli.errors) ? cli.errors.map(String) : [];
+    const detail = errors.length > 0 ? `: ${errors.join("; ")}` : "";
     return {
       ok: false,
-      reason: `the CLI run ended in ${cli.subtype ?? "an error"}${errors.length > 0 ? `: ${errors.join("; ")}` : ""}`,
+      reason: `the CLI run ended in ${cli.subtype ?? "an error"}${detail}`,
     };
   }
   if (cli.structured_output === undefined) {

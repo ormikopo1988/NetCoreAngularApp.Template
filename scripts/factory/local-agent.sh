@@ -39,26 +39,26 @@ usage() { sed -n '2,/^[^#]/p' "${BASH_SOURCE[0]}" | sed -n 's/^# \{0,1\}//p'; }
 die() { echo "local-agent.sh: $*" >&2; exit 2; }
 
 task="" inputs="" prompt_override="" out=""
-while [ $# -gt 0 ]; do
+while [[ $# -gt 0 ]]; do
   case "$1" in
     -h | --help) usage; exit 0 ;;
-    --prompt) [ $# -ge 2 ] || die "--prompt needs a file"; prompt_override="$2"; shift 2 ;;
-    --out) [ $# -ge 2 ] || die "--out needs a folder"; out="$2"; shift 2 ;;
+    --prompt) [[ $# -ge 2 ]] || die "--prompt needs a file"; prompt_override="$2"; shift 2 ;;
+    --out) [[ $# -ge 2 ]] || die "--out needs a folder"; out="$2"; shift 2 ;;
     -*) die "unknown option '$1'" ;;
     *)
-      if [ -z "$task" ]; then task="$1"; elif [ -z "$inputs" ]; then inputs="$1"; else die "too many arguments"; fi
+      if [[ -z "$task" ]]; then task="$1"; elif [[ -z "$inputs" ]]; then inputs="$1"; else die "too many arguments"; fi
       shift ;;
   esac
 done
-[ -n "$task" ] && [ -n "$inputs" ] || { usage >&2; exit 2; }
+[[ -n "$task" ]] && [[ -n "$inputs" ]] || { usage >&2; exit 2; }
 # Paths given relative to where the script was called from, before moving to the repository.
-[ -d "$inputs" ] || die "no input folder $inputs"
+[[ -d "$inputs" ]] || die "no input folder $inputs"
 inputs="$(cd "$inputs" && pwd)"
-if [ -n "$prompt_override" ]; then
-  [ -f "$prompt_override" ] || die "no prompt file $prompt_override"
+if [[ -n "$prompt_override" ]]; then
+  [[ -f "$prompt_override" ]] || die "no prompt file $prompt_override"
   prompt_override="$(cd "$(dirname "$prompt_override")" && pwd)/$(basename "$prompt_override")"
 fi
-if [ -n "$out" ]; then
+if [[ -n "$out" ]]; then
   mkdir -p "$out"
   out="$(cd "$out" && pwd)"
 fi
@@ -80,23 +80,26 @@ case "$task" in
 esac
 echo "task $task: the agent step of .github/workflows/$workflow"
 
-[ -d "$inputs/$inputs_sub" ] || die "no input folder $inputs/$inputs_sub"
-[ -f "$inputs/$inputs_sub/$issue_file" ] || die "no $issue_file in $inputs/$inputs_sub"
-case "$schema" in @inputs/*) [ -f "$inputs/${schema#@inputs/}" ] || die "no ${schema#@inputs/} in $inputs" ;; esac
-[ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || die "CLAUDE_CODE_OAUTH_TOKEN is not set (claude setup-token)"
+[[ -d "$inputs/$inputs_sub" ]] || die "no input folder $inputs/$inputs_sub"
+[[ -f "$inputs/$inputs_sub/$issue_file" ]] || die "no $issue_file in $inputs/$inputs_sub"
+case "$schema" in @inputs/*) [[ -f "$inputs/${schema#@inputs/}" ]] || die "no ${schema#@inputs/} in $inputs" ;; *) ;; esac
+[[ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]] || die "CLAUDE_CODE_OAUTH_TOKEN is not set (claude setup-token)"
 docker info >/dev/null 2>&1 || die "Docker is not running"
 
 # Pins, read from the commit that is copied in.
-pin() { git show "HEAD:$1" | sed -n "$2" | head -n 1; }
+pin() {
+  local file="$1" expression="$2"
+  git show "HEAD:$file" | sed -n "$expression" | head -n 1
+}
 dotnet_sdk="$(pin global.json 's/.*"version": *"\([^"]*\)".*/\1/p')"
 claude_code="$(pin .github/actions/agent-step/action.yml 's/.*@anthropic-ai\/claude-code-linux-x64@\([0-9.]*\).*/\1/p')"
 gitleaks="$(pin scripts/check-secrets.sh 's/^IMAGE="zricethezav\/gitleaks:v\([0-9.]*\)"$/\1/p')"
-[ -n "$dotnet_sdk" ] && [ -n "$claude_code" ] && [ -n "$gitleaks" ] || die "could not read the pins"
+[[ -n "$dotnet_sdk" ]] && [[ -n "$claude_code" ]] && [[ -n "$gitleaks" ]] || die "could not read the pins"
 
 stage="$(mktemp -d)"
 cid=""
 cleanup() {
-  [ -z "$cid" ] || docker rm -f "$cid" >/dev/null 2>&1 || true
+  [[ -z "$cid" ]] || docker rm -f "$cid" >/dev/null 2>&1 || true
   rm -rf "$stage"
 }
 trap cleanup EXIT
@@ -113,7 +116,7 @@ cp scripts/factory/local-agent-entry.sh "$stage/in/entry.sh"
 
 # Paths as the container sees them: the repository at /work, the copied files under /factory/in.
 prompt_file="$prompt"
-if [ -n "$prompt_override" ]; then
+if [[ -n "$prompt_override" ]]; then
   cp "$prompt_override" "$stage/in/prompt.md"
   prompt_file=/factory/in/prompt.md
 fi
@@ -164,7 +167,7 @@ trap - ERR
 status=0
 MSYS_NO_PATHCONV=1 docker start --attach "$cid" || status=$?
 
-[ -n "$out" ] || out="$(mktemp -d "${TMPDIR:-/tmp}/factory-local-agent-XXXXXX")"
+[[ -n "$out" ]] || out="$(mktemp -d "${TMPDIR:-/tmp}/factory-local-agent-XXXXXX")"
 mkdir -p "$out"
 MSYS_NO_PATHCONV=1 docker cp "$cid:/factory/out" - | tar -xf - -C "$out" --strip-components=1 \
   || echo "local-agent.sh: no results to copy out" >&2
