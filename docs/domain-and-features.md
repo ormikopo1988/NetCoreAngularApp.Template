@@ -25,7 +25,7 @@ BaseEntity (abstract)
 | Id | Guid | Yes | From BaseEntity, auto-generated |
 | Date | DateOnly | Yes | Forecast date |
 | TemperatureC | int | Yes | Temperature in Celsius |
-| TemperatureF | int | No | Computed: `32 + (int)(TemperatureC / 0.5556)` |
+| TemperatureF | int | No | Computed: `(int)Math.Round(TemperatureC * 9.0 / 5.0 + 32, MidpointRounding.AwayFromZero)` (exact C × 9/5 + 32, rounded to nearest) |
 | Summary | string? | Yes | Description (e.g., "Warm", "Cold") |
 
 **EF Core Configuration** (`WeatherForecastConfiguration`): Ignores the computed `TemperatureF` property so it is not mapped to the database.

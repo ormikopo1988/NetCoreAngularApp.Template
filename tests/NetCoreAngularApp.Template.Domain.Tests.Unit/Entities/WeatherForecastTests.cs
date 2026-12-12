@@ -9,7 +9,11 @@ public class WeatherForecastTests
 
     [Theory]
     [InlineData(0, 32)]
-    [InlineData(100, 211)]
+    [InlineData(12, 54)]
+    [InlineData(20, 68)]
+    [InlineData(100, 212)]
+    [InlineData(-10, 14)]
+    [InlineData(-40, -40)]
     public void TemperatureF_ShouldBeDerivedFromTemperatureC_WhenTemperatureCIsSet(
         int temperatureC, int expectedTemperatureF)
     {
@@ -33,6 +37,6 @@ public class WeatherForecastTests
         _sut.TemperatureC = 100;
 
         // Assert
-        _sut.TemperatureF.Should().Be(211);
+        _sut.TemperatureF.Should().Be(212);
     }
 }
