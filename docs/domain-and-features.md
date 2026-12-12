@@ -105,6 +105,7 @@ BaseEntity (abstract)
 - Fetches weather forecasts on initialization via `HttpClient`
 - Displays forecasts in an HTML table (Date, Temp C, Temp F, Summary)
 - Shows loading indicator during fetch
+- On failure shows "Could not load the forecasts." and a "Try again" button that repeats the request
 
 ### Modules
 
