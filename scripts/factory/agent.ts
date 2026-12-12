@@ -30,15 +30,48 @@ export function readAnswer(cliOutput: string): Answer {
     // The CLI's own words, e.g. error_max_structured_output_retries: "Failed to provide valid structured output
     // after 3 attempts — last StructuredOutput error: ...".
     const errors = Array.isArray(cli.errors) ? cli.errors.map(String) : [];
+    const detail = errors.length > 0 ? `: ${errors.join("; ")}` : "";
     return {
       ok: false,
-      reason: `the CLI run ended in ${cli.subtype ?? "an error"}${errors.length > 0 ? `: ${errors.join("; ")}` : ""}`,
+      reason: `the CLI run ended in ${cli.subtype ?? "an error"}${detail}`,
     };
   }
   if (cli.structured_output === undefined) {
     return { ok: false, reason: "the CLI run ended without a structured answer" };
   }
   return { ok: true, answer: cli.structured_output };
+}
+
+interface StreamMessage {
+  type?: string;
+  /** The Agent call a subagent's message belongs to; null in the main session. */
+  parent_tool_use_id?: string | null;
+  message?: { content?: unknown };
+}
+
+/** The text of every tool result the main session got, from a pass's `--output-format stream-json` output. */
+function toolResults(transcript: string): string[] {
+  return transcript
+    .split("\n")
+    .map((line) => parseJson(line) as StreamMessage | undefined)
+    .filter((message) => message?.type === "user" && (message.parent_tool_use_id ?? null) === null)
+    .flatMap((message) => (Array.isArray(message?.message?.content) ? (message.message.content as unknown[]) : []))
+    .map((block) => block as { type?: string; content?: string | { text?: string }[] })
+    .filter((block) => block.type === "tool_result")
+    .map((block) => (Array.isArray(block.content) ? block.content.map((part) => part.text ?? "").join("\n") : (block.content ?? "")));
+}
+
+/**
+ * Spec §5 Review (#105): the lines of an input file that no tool result showed the agent; none when it read the file
+ * in full. By content, not by command: an agent that only lists the folder, greps the headings or says it read the
+ * file has not seen the rules' text.
+ */
+export function unreadLines(transcript: string, text: string): string[] {
+  const seen = toolResults(transcript).join("\n");
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && !seen.includes(line));
 }
 
 /** First 200 characters, one line: enough to see what came back without flooding the log. */

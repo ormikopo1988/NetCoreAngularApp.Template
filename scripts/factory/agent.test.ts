@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { agentEnv, ANSWER_ATTEMPTS, readAnswer, verifyWork } from "./agent.ts";
+import { agentEnv, ANSWER_ATTEMPTS, readAnswer, unreadLines, verifyWork } from "./agent.ts";
 
 /** What `claude -p --output-format json --json-schema` prints; `structured_output` holds the validated answer. */
 function cliOutput(overrides: Record<string, unknown> = {}): string {
@@ -59,6 +59,37 @@ describe("verifyWork", () => {
     assert.deepEqual(verifyWork(blocked, "aaa", "aaa", "?? tmp.txt\n", []), [
       "dirty tree: uncommitted changes left behind: tmp.txt",
     ]);
+  });
+});
+
+describe("unreadLines", () => {
+  const rules = "# Standards\n\n## Inject the clock\n\nUse `TimeProvider`.\n";
+  /** The work pass's stream-json: one tool result, in the main session unless `parent` names a subagent's call. */
+  const transcript = (content: unknown, parent: string | null = null): string =>
+    [
+      JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: rules }] } }),
+      JSON.stringify({ type: "user", parent_tool_use_id: parent, message: { content: [{ type: "tool_result", content }] } }),
+      JSON.stringify({ type: "result", subtype: "success" }),
+    ].join("\n");
+
+  test("none when a tool result shows the whole file, line numbers or not (#105)", () => {
+    const numbered = "1\t# Standards\n2\t\n3\t## Inject the clock\n4\t\n5\tUse `TimeProvider`.";
+
+    assert.deepEqual(unreadLines(transcript(rules), rules), []);
+    assert.deepEqual(unreadLines(transcript([{ type: "text", text: numbered }]), rules), []);
+  });
+
+  test("none when the work tree's copy has CRLF line ends", () => {
+    assert.deepEqual(unreadLines(transcript(rules), rules.replaceAll("\n", "\r\n")), []);
+  });
+
+  test("lists the rules' text when only the headings were looked at", () => {
+    assert.deepEqual(unreadLines(transcript("## Inject the clock"), rules), ["# Standards", "Use `TimeProvider`."]);
+  });
+
+  test("counts only what a tool showed the main session: not its own words, not a subagent's read", () => {
+    assert.equal(unreadLines(transcript("comments.md\nstandards.md"), rules).length, 3);
+    assert.equal(unreadLines(transcript(rules, "toolu_1"), rules).length, 3);
   });
 });
 

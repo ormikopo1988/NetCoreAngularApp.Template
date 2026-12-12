@@ -6,7 +6,8 @@
 //   node agent-step.ts run      work pass; answer pass the CLI validates against the schema (--json-schema,
 //                               3 attempts); then at least one commit and a clean tree. Needs CLAUDE_CODE_OAUTH_TOKEN, PROMPT_FILE,
 //                               SCHEMA_FILE, INPUT_DIR, OUT_DIR, CLAUDE_BIN, GIT_BIN (absolute paths); COMMIT_REQUIRED=false
-//                               lets a run end with no commit (review)
+//                               lets a run end with no commit (review); MUST_READ names a file of INPUT_DIR the work
+//                               pass must have read in full, or the run fails with no answer (review: standards.md)
 //
 // `run` judges the agent in the process that started it: this code, the prompt and the schema are read before
 // the work pass, so edits the agent makes to them in the work tree change nothing about this run. (The agent
@@ -15,7 +16,7 @@
 import { spawnSync } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { agentEnv, ANSWER_PROMPT, ANSWER_ATTEMPTS, readAnswer, verifyWork } from "./agent.ts";
+import { agentEnv, ANSWER_PROMPT, ANSWER_ATTEMPTS, readAnswer, unreadLines, verifyWork } from "./agent.ts";
 import { agentComments, gate } from "./decisions.ts";
 import { readComments, readIssueText } from "./github.ts";
 import { client, commentsFile, env, fail, git, output, summary } from "./step.ts";
@@ -100,6 +101,8 @@ function run(): void {
   // Parsed here so a broken schema fails before the work pass, not after it; the CLI checks it is a JSON Schema.
   const schema = JSON.stringify(JSON.parse(readFileSync(env("SCHEMA_FILE"), "utf8")));
   const prompt = `${readFileSync(env("PROMPT_FILE"), "utf8").trim()}\n\nYour input files are in ${inputDir}.\n`;
+  const mustRead = process.env["MUST_READ"] ?? "";
+  const mustReadText = mustRead === "" ? "" : readFileSync(join(inputDir, mustRead), "utf8");
   const baseSha = git("rev-parse", "HEAD").trim();
 
   const work = claude("work", prompt, ["--output-format", "stream-json", "--verbose", "--add-dir", inputDir]);
@@ -108,6 +111,11 @@ function run(): void {
     fail(`work: the pass ended without a successful result (${work.result?.subtype ?? "no result message"}); see the transcript`);
   }
   output("work-seconds", String(work.seconds));
+  // Before the answer pass: a judgement by rules the agent never saw must not become an answer (#105).
+  const unread = unreadLines(work.stdout, mustReadText);
+  if (unread.length > 0) {
+    fail(`read: the agent did not read ${mustRead} in full (${unread.length} line(s) never shown to it, first: ${unread[0]})`);
+  }
 
   // Spec §3: the structured answer is a second pass over the same session, with no tools of its own. The CLI
   // validates it against the schema and retries with the errors; the transcript (answer.out) shows each attempt.

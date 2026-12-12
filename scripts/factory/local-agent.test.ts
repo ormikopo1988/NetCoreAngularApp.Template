@@ -89,6 +89,14 @@ describe("local-agent.sh", () => {
     });
   }
 
+  test("only the review must read a file, the base branch's standards (#105): the same rule here and on the runner", () => {
+    for (const [name, task] of tasks()) {
+      const onRunner = agentStepInput(read(`.github/workflows/${task["workflow"]}`), "must-read");
+      assert.equal(onRunner, name === "review" ? "standards.md" : undefined, name);
+      assert.equal(task["must_read"], onRunner, name);
+    }
+  });
+
   test("the container gets the model token and no other variable (spec §6 item 6)", () => {
     const passed = [...script.matchAll(/(?:^|\s)(?:-e|--env)[ =](\S+)/gm)].map((match) => match[1]);
     assert.deepEqual(passed, ["CLAUDE_CODE_OAUTH_TOKEN"]);
